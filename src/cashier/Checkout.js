@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Assets } from '../world/models/Assets.js';
-import { createPaperBag, createTray, createCashDrawer, layoutMoney, createCoffeeCup } from './cashierProps.js';
-import { paymentFor, breakDown, CHANGE_RULES } from '../data/money.js';
+import { createPaperBag, createTray, createCashDrawer, layoutMoney, createCoffeeCup, createMoneyPiece } from './cashierProps.js';
+import { paymentFor, breakDown, CHANGE_RULES, DENOMINATION_BY_VALUE } from '../data/money.js';
 import { QUESTIONS, QUESTION_CHANCE } from '../data/questions.js';
 import { MYSTERY_CONFIG, COFFEE_CONFIG } from '../data/gameConfig.js';
 import { gradeCoffee, describeCoffee } from './CoffeeStation.js';
@@ -155,6 +155,8 @@ export class Checkout {
     this.drawerTray = this.drawer.userData.tray;
     this.drawerHits = this.drawer.userData.hits;
     this.drawerFront = this.drawer.userData.front;
+    this.drawerPieces = this.drawer.userData.pieces;
+    this._money = { hover: null, state: {}, flyers: [], lastSound: 0, time: 0 };
 
     // Zonas de clic de los aparatos del mueble de atrás.
     this.prepHits = [];
@@ -425,15 +427,51 @@ export class Checkout {
     if (this.isOverBag(item)) {
       item.bagged = true;
       const k = this.items.filter((it) => it.bagged).length - 1;
-      const target = new THREE.Vector3((k % 2 ? 0.06 : -0.06), 0.01 + Math.floor(k / 2) * 0.05, (k % 3 - 1) * 0.03);
       this.bagContents.attach(item.object);
-      item.object.scale.setScalar(1);
+      const target = this._fitInBag(item.object, k);
       this._tween(item.object, target, 0.18);
       this._emit();
       this._checkReady(); // pequeña pausa antes de pagar
     } else {
       item.object.position.y = COUNTER.top;
     }
+  }
+
+  /**
+   * Acomoda un producto DENTRO de la bolsa: lo gira para que el lado largo vaya a lo ancho y, si es muy grande
+   * (garrafón, paquete de refrescos), lo encoge lo necesario para que no atraviese el papel.
+   * Puede asomarse un poco por arriba, como en la vida real. Regresa la posición final (local de la bolsa).
+   */
+  _fitInBag(obj, k) {
+    const { w, d, h } = this.bag.userData.size;
+    const parent = obj.parent;
+    parent.remove(obj);
+    obj.position.set(0, 0, 0);
+    obj.rotation.set(0, 0, 0);
+    obj.scale.setScalar(1);
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    let sx = size.x;
+    let sz = size.z;
+    const turn = sz > sx; // el lado largo a lo ancho de la bolsa
+    if (turn) [sx, sz] = [sz, sx];
+    const room = { w: w - 0.04, d: d - 0.04, h: h * 1.15 };
+    const f = Math.min(1, room.w / Math.max(sx, 1e-3), room.d / Math.max(sz, 1e-3), room.h / Math.max(size.y, 1e-3));
+    obj.scale.setScalar(f);
+    obj.rotation.y = turn ? Math.PI / 2 : 0;
+    parent.add(obj);
+    // Lo que ya hay adentro levanta un poco al siguiente (sin pasar de media bolsa).
+    this._bagFill = k === 0 ? 0 : this._bagFill ?? 0;
+    const y = 0.01 + Math.min(this._bagFill, h * 0.5) - box.min.y * f;
+    this._bagFill += size.y * f * 0.45;
+    // Centro del producto dentro de la bolsa, con un poco de juego a los lados que le quede.
+    const cx = turn ? center.z : center.x;
+    const cz = turn ? -center.x : center.z;
+    const spareX = Math.max(0, (room.w - sx * f) / 2);
+    const spareZ = Math.max(0, (room.d - sz * f) / 2);
+    return new THREE.Vector3((k % 2 ? 1 : -1) * spareX * 0.6 - cx * f, y, ((k % 3) - 1) * spareZ * 0.6 - cz * f);
   }
 
   _pay() {
@@ -465,7 +503,111 @@ export class Checkout {
   takeFromDrawer(value) {
     if (this.phase !== 'paying' || !this.drawerOpen) return;
     this.hand.push(value);
+    this._flyMoney(value);
     this._emit();
+  }
+
+  // ------------------------------------------------- Dinero con vida (hover, sonido y vuelo a la mano)
+
+  _isCoin(value) {
+    return DENOMINATION_BY_VALUE[value]?.kind === 'coin';
+  }
+
+  /** El mouse está sobre un compartimento del cajón (o null): las piezas se levantan apenas y suenan. */
+  hoverDrawer(value) {
+    const m = this._money;
+    if (!m) return;
+    if (!this.drawerOpen || this.phase !== 'paying') value = null;
+    if (value === m.hover) return;
+    m.hover = value;
+    if (value == null) return;
+    this._excite(value, 1);
+    if (m.time - m.lastSound > 0.08) {
+      m.lastSound = m.time;
+      if (this._isCoin(value)) SFX.coinHover(value);
+      else SFX.billHover();
+    }
+  }
+
+  /** Sacude las piezas de un compartimento (amp 1 = hover, 2 = al tomar una). */
+  _excite(value, amp) {
+    const st = (this._money.state[value] ??= { lift: 0, t: 9, amp: 1 });
+    st.t = 0;
+    st.amp = amp;
+  }
+
+  /** Una pieza sale del compartimento hacia el cajero: anticipación, sube con rebote, gira y se encoge (ya está en tu mano). */
+  _flyMoney(value) {
+    const list = this.drawerPieces?.[value];
+    if (!list?.length) return;
+    const coin = this._isCoin(value);
+    const top = list[list.length - 1];
+    const obj = createMoneyPiece(value);
+    obj.position.copy(top.userData.base);
+    obj.position.y += 0.006;
+    this.drawerTray.add(obj);
+    this._money.flyers.push({ obj, from: obj.position.clone(), t: 0, coin, spin: Math.random() < 0.5 ? 1 : -1 });
+    this._excite(value, 2);
+    if (coin) SFX.coinTake(value);
+    else SFX.billTake();
+  }
+
+  _updateMoney(dt) {
+    const m = this._money;
+    if (!m) return;
+    m.time += dt;
+    for (const [v, list] of Object.entries(this.drawerPieces ?? {})) {
+      const st = m.state[v];
+      if (!st) continue;
+      const hovered = m.hover != null && String(m.hover) === v;
+      st.lift += ((hovered ? 1 : 0) - st.lift) * Math.min(1, dt * 12);
+      st.t += dt;
+      if (st.lift < 0.001 && st.t > 1.2) continue;
+      const coin = this._isCoin(Number(v));
+      for (const p of list) {
+        const { base, k } = p.userData;
+        // Rebote amortiguado (cada pieza un poco desfasada: no se mueven como un bloque).
+        const wob = Math.exp(-st.t * 7) * Math.sin(st.t * 24 - k * 0.8) * st.amp;
+        const breathe = st.lift * Math.sin(m.time * 5 + k) * 0.5;
+        p.position.y = base.y + st.lift * (0.003 + k * 0.0006) + wob * 0.003;
+        if (coin) {
+          p.rotation.z = wob * 0.1 + breathe * 0.06;
+          p.rotation.x = wob * 0.06;
+        } else {
+          p.rotation.x = wob * 0.07 + breathe * 0.05; // el papel ondea
+          p.rotation.z = wob * 0.03;
+        }
+      }
+    }
+    // Piezas que vuelan a la mano del cajero.
+    for (const f of m.flyers) {
+      f.t = Math.min(1, f.t + dt / 0.5);
+      const t = f.t;
+      const o = f.obj;
+      if (t < 0.14) {
+        // Anticipación: se hunde un poquito antes de salir.
+        const a = t / 0.14;
+        o.position.copy(f.from);
+        o.position.y -= Math.sin(a * Math.PI) * 0.004;
+        o.scale.setScalar(1 + Math.sin(a * Math.PI) * 0.08);
+      } else {
+        const a = (t - 0.14) / 0.86;
+        const c1 = 1.7;
+        const back = 1 + (c1 + 1) * Math.pow(a - 1, 3) + c1 * Math.pow(a - 1, 2); // easeOutBack: se pasa y regresa
+        o.position.set(f.from.x, f.from.y + back * 0.17, f.from.z + back * 0.15);
+        o.scale.setScalar(a < 0.6 ? 1 + a * 0.4 : 1.24 * (1 - (a - 0.6) / 0.4));
+        if (f.coin) o.rotation.x = f.spin * a * Math.PI * 2; // la moneda da una vuelta en el aire
+        else {
+          o.rotation.x = -back * 0.9; // el billete se levanta hacia el cajero
+          o.rotation.z = Math.sin(a * Math.PI * 3) * 0.08 * (1 - a);
+        }
+      }
+    }
+    m.flyers = m.flyers.filter((f) => {
+      if (f.t < 1) return true;
+      f.obj.removeFromParent();
+      return false;
+    });
   }
 
   removeFromHand(index) {
@@ -594,6 +736,7 @@ export class Checkout {
 
   setDrawerOpen(open) {
     this.drawerOpen = open;
+    if (!open && this._money) this._money.hover = null;
     if (open && this.phase === 'paying') this._collectPayment();
     this.events.emit('checkout:drawer', { open });
     this._emit();
@@ -605,6 +748,7 @@ export class Checkout {
     this.prep?.update(dt);
     this.scanner?.userData.update(dt);
     this.coffee?.update(dt);
+    this._updateMoney(dt);
     // Cajón: se desliza hacia el cajero.
     if (this.drawerTray) {
       const target = this.drawerOpen ? 1 : 0;

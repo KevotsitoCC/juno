@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CURSORS } from '../ui/cursors.js';
 import { mat } from '../world/materials.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Letrero colgante de la puerta: "ABIERTO" de un lado y "CERRADO" del otro.
@@ -35,8 +36,8 @@ export class OpenSign {
     this.plate = new THREE.Group();
     this.plate.position.y = 0.06;
     const geo = new THREE.PlaneGeometry(0.42, 0.2).translate(0, -0.1, 0);
-    const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: plateTexture('ABIERTO', '#2f9a5a', 'Pase usted'), roughness: 0.7 }));
-    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: plateTexture('CERRADO', '#c8432f', 'Vuelva pronto'), roughness: 0.7 }));
+    const front = new THREE.Mesh(geo, crisp(new THREE.MeshStandardMaterial({ map: plateTexture('ABIERTO', '#2f9a5a', 'Pase usted'), roughness: 0.7 })));
+    const back = new THREE.Mesh(geo, crisp(new THREE.MeshStandardMaterial({ map: plateTexture('CERRADO', '#c8432f', 'Vuelva pronto'), roughness: 0.7 })));
     back.rotation.y = Math.PI;
     front.position.z = 0.003;
     back.position.z = -0.003;

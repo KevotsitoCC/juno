@@ -306,5 +306,17 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   (pincel, borrador, sellos ★ ♥ ✦ ● ☀ ➜), latas de pintura, estilos rápidos (Clásico, Neón, Tradicional, Pastel, Fonda, Nocturno).
 - En el cajón, la etiqueta "Caja del cambio" ya no se encima con "⌃ Mostrador".
 
+### Etapa 14 — tercera vuelta
+- **Textos nítidos con pixel art** (`core/crisp.js`): letrero, precios, pantalla de la caja, billetes, monedas, etiquetas y
+  cartelitos marcan su material con `crisp()` (escribe alfa 0). En pixel art la escena se dibuja a 1 px CSS y PixelArt.js
+  arma los bloques leyendo el centro de cada bloque; donde el alfa es 0 usa el píxel completo y no aplica tramado.
+- **Anti z-fighting automático** (`tools/blender/zfight.py`): al construir cada pieza (store_kit y city_kit) se buscan caras
+  en el mismo plano que se enciman y se separa 3 mm la caja más chica. El log de Blender dice cuántas se separaron por pieza.
+- **Caja registradora**: más cerca del centro (0.68, 1.01, -0.2), girada hacia el cajero y con la pantalla en un brazo elevado:
+  se lee desde la vista del mostrador sin tapar la charola.
+- **Bolsa**: `Checkout._fitInBag` gira cada producto (lado largo a lo ancho) y lo encoge si no cabe; ya no atraviesa el papel.
+- **Dinero con vida**: hover en el cajón (las piezas se levantan, ondean y suenan: tintineo en monedas, papel en billetes);
+  al tomar una pieza, sale con anticipación, sube con rebote hacia el cajero (las monedas giran) y suena. Sonidos sintetizados en `audio/sfx.js`.
+
 ## Estilo visual
 - Render HD con filtro **pixel art** opcional (activo por defecto, pedido del equipo el 2026-12-14). Los estilos PS1 y CRT se quitaron antes.

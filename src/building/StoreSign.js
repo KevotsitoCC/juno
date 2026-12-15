@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, PALETTE } from '../world/materials.js';
 import { surface, meterBox } from '../world/surfaces.js';
+import { crisp } from '../core/crisp.js';
 
 /** Diseño inicial del letrero. */
 export const DEFAULT_SIGN = { title: 'JUNO', subtitle: 'MINI SÚPER', bg: '#e85d4a', fg: '#fff8e7', accent: '#f6c344' };
@@ -25,7 +26,7 @@ export class StoreSign {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
 
-    const face = new THREE.MeshStandardMaterial({ map: this.texture, roughness: 0.7, emissive: 0xffffff, emissiveMap: this.texture, emissiveIntensity: 0.12 });
+    const face = crisp(new THREE.MeshStandardMaterial({ map: this.texture, roughness: 0.7, emissive: 0xffffff, emissiveMap: this.texture, emissiveIntensity: 0.12 }));
     const side = surface('paint', PALETTE.frame);
     // Orden de caras de BoxGeometry: +x, -x, +y, -y, +z (frente), -z
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), [side, side, side, side, face, side]);

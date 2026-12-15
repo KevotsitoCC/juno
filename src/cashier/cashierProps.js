@@ -4,6 +4,7 @@ import { surfaceBox } from '../world/surfaces.js';
 import { mat, PALETTE } from '../world/materials.js';
 import { DENOMINATIONS, DENOMINATION_BY_VALUE } from '../data/money.js';
 import { createDenominationLabel } from './counterProps.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Objetos 3D de la caja: bolsa de papel abierta, charola del cambio,
@@ -87,7 +88,7 @@ function labelMaterial(value) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  const material = new THREE.MeshStandardMaterial({ map: tex, roughness: coin ? 0.45 : 0.85, metalness: coin ? 0.35 : 0 });
+  const material = crisp(new THREE.MeshStandardMaterial({ map: tex, roughness: coin ? 0.45 : 0.85, metalness: coin ? 0.35 : 0 }));
   labelCache.set(value, material);
   return material;
 }
@@ -169,6 +170,7 @@ export function createCashDrawer() {
   [W / 2, -W / 2].forEach((x) => tray.add(box({ w: 0.012, h: 0.06, d: D, material: dark, x })));
 
   const hits = [];
+  const pieces = {}; // valor → piezas del compartimento (se animan con el hover)
   const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
   const bills = DENOMINATIONS.filter((d) => d.kind === 'bill');
   const coins = DENOMINATIONS.filter((d) => d.kind === 'coin');
@@ -179,10 +181,14 @@ export function createCashDrawer() {
     const x = -W / 2 + billW * (i + 0.5);
     const z = -D / 2 + 0.13;
     if (i > 0) tray.add(box({ w: 0.008, h: 0.05, d: 0.24, material: dark, x: x - billW / 2, z }));
+    pieces[d.value] = [];
     for (let k = 0; k < 4; k++) {
       const p = createMoneyPiece(d.value);
       p.position.set(x + (k - 1.5) * 0.003, 0.012 + k * 0.004, z + (k - 1.5) * 0.012);
+      p.userData.base = p.position.clone();
+      p.userData.k = k;
       tray.add(p);
+      pieces[d.value].push(p);
     }
     hits.push(addHit(tray, hitMaterial, d.value, x, z, billW - 0.01, 0.24));
     // Letrero del valor en la pared que separa billetes y monedas (se lee desde arriba).
@@ -199,10 +205,14 @@ export function createCashDrawer() {
     const x = -W / 2 + coinW * (i + 0.5);
     const z = D / 2 - 0.1;
     if (i > 0) tray.add(box({ w: 0.008, h: 0.04, d: 0.18, material: dark, x: x - coinW / 2, z }));
+    pieces[d.value] = [];
     for (let k = 0; k < 7; k++) {
       const p = createMoneyPiece(d.value);
       p.position.set(x + Math.cos(k * 2.4) * 0.05 * (k / 7), 0.012 + (k % 3) * 0.004, z - 0.02 + Math.sin(k * 2.4) * 0.04 * (k / 7));
+      p.userData.base = p.position.clone();
+      p.userData.k = k;
       tray.add(p);
+      pieces[d.value].push(p);
     }
     hits.push(addHit(tray, hitMaterial, d.value, x, z, coinW - 0.01, 0.18));
     // Letrero del valor sobre el borde del frente del cajón.
@@ -219,6 +229,7 @@ export function createCashDrawer() {
   g.userData.front = front;
   g.userData.tray = tray;
   g.userData.hits = hits;
+  g.userData.pieces = pieces;
   g.userData.depth = D;
   return g;
 }

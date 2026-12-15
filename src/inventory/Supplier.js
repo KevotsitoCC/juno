@@ -4,6 +4,7 @@ import { PALETTE } from '../world/materials.js';
 import { PRODUCTS_BY_ID } from '../data/products.js';
 import { ECONOMY_CONFIG } from '../data/gameConfig.js';
 import { SUPPLIERS_BY_ID, supplierUnitCost } from '../data/suppliers.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Proveedor (documento: "Clic en las cajas del proveedor para meter mercancía").
@@ -142,7 +143,7 @@ export class Supplier {
     g.add(box({ w: CRATE.w + 0.02, h: 0.05, d: CRATE.d + 0.02, color: PALETTE.cream, y: CRATE.h - 0.07, cast: false }));
     // Etiqueta con el producto, del lado de la calle.
     const label = makeLabel(PRODUCTS_BY_ID[productId].name, units);
-    const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), new THREE.MeshStandardMaterial({ map: label, roughness: 0.9 }));
+    const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), crisp(new THREE.MeshStandardMaterial({ map: label, roughness: 0.9 })));
     sticker.position.set(0, CRATE.h * 0.45, CRATE.d / 2 + 0.003);
     g.add(sticker);
     g.userData.label = label;

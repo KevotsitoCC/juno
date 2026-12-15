@@ -9,11 +9,15 @@ import * as THREE from 'three';
  *  - Sombras que tiran a lila/azul en lugar de gris, y un poco más de color: el juego no se ve "oscuro",
  *    pero tiene su propia paleta.
  *
- * Con el filtro pixel art (pedido del equipo, se apaga en Mercado):
- *  - El mundo se dibuja a 1/2–1/4 de resolución y se amplía sin suavizar, con paleta reducida y tramado (dither).
+ * Con el filtro pixel art (pedido del equipo):
+ *  - El mundo se ve en bloques de 2–4 px, con paleta reducida y tramado (dither).
+ *  - Los textos y números (materiales marcados con crisp(), ver core/crisp.js) NO se pixelean: el render
+ *    se hace a resolución de pantalla (1 px CSS) y los bloques se arman aquí, leyendo el centro de cada bloque.
+ *    Donde el alfa es 0 (material nítido) se usa el píxel completo. Así el letrero, los precios, los billetes
+ *    y la pantalla de la caja se leen aunque el resto sea pixel art.
  *
- * Rendimiento: en pixel art la escena se dibuja a menor resolución (más barato que sin filtro).
- * Sin filtro se dibuja a resolución completa con MSAA ×4 y el pase cuesta 5 lecturas de profundidad por píxel.
+ * Rendimiento: en pixel art la escena se dibuja a 1 px CSS sin MSAA (más barato que sin filtro).
+ * Sin filtro se dibuja a resolución completa con MSAA ×4. El pase cuesta 5 lecturas de profundidad por píxel.
  */
 /**
  * Tamaño del "pixel" del arte en píxeles CSS. Antes era fijo (4) y en pantallas grandes los textos y lo lejano
@@ -46,6 +50,7 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uSize;       // tamaño del render target en píxeles
   uniform float uLevels;
   uniform float uPixel;     // 1 = pixel art
+  uniform float uBlock;     // tamaño del bloque de pixel art, en texeles
   uniform float uNear;
   uniform float uFar;
   uniform float uThick;     // grosor del contorno en texeles
@@ -75,7 +80,18 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    gl_FragColor = texture2D(tDiffuse, vUv);
+    // Pixel art: cada bloque toma el color del centro del bloque, salvo los textos (alfa 0 = nítido).
+    vec2 uv = vUv;
+    float crispPx = 0.0;
+    vec2 t = uThick / uSize;
+    if (uPixel > 0.5) {
+      vec2 blk = uBlock / uSize;
+      vec2 center = (floor(vUv / blk) + 0.5) * blk;
+      crispPx = step(texture2D(tDiffuse, vUv).a, 0.5);
+      uv = mix(center, vUv, crispPx);
+      t = mix(blk, vec2(1.5) / uSize, crispPx);
+    }
+    gl_FragColor = texture2D(tDiffuse, uv);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     vec3 c = gl_FragColor.rgb;
@@ -87,13 +103,12 @@ const fragmentShader = /* glsl */ `
     c = mix(c, c * uShadowTint, shadow * 0.65);
 
     // Contorno: el píxel está en el borde si sus vecinos están, en promedio, bastante más lejos que él.
-    vec2 t = uThick / uSize;
-    float z = viewZ(vUv);
+    float z = viewZ(uv);
     if (z < 1e4) {
-      float zl = viewZ(vUv - vec2(t.x, 0.0));
-      float zr = viewZ(vUv + vec2(t.x, 0.0));
-      float zu = viewZ(vUv + vec2(0.0, t.y));
-      float zd = viewZ(vUv - vec2(0.0, t.y));
+      float zl = viewZ(uv - vec2(t.x, 0.0));
+      float zr = viewZ(uv + vec2(t.x, 0.0));
+      float zu = viewZ(uv + vec2(0.0, t.y));
+      float zd = viewZ(uv - vec2(0.0, t.y));
       // Segunda diferencia: en un plano (piso visto de lado) casi no cambia, en una silueta salta.
       // Así el piso inclinado no se llena de rayas falsas.
       float jump = max(min(zl, 1e3) + min(zr, 1e3) - 2.0 * z, min(zu, 1e3) + min(zd, 1e3) - 2.0 * z);
@@ -102,8 +117,8 @@ const fragmentShader = /* glsl */ `
       c = mix(c, mix(c * 0.35, uOutline, 0.7), edge * fade * 0.9);
     }
 
-    if (uPixel > 0.5) {
-      vec2 px = floor(vUv * uSize);
+    if (uPixel > 0.5 && crispPx < 0.5) {
+      vec2 px = floor(vUv * uSize / uBlock);
       c += bayer(px) / uLevels;
       c = floor(c * uLevels + 0.5) / uLevels;
     }
@@ -126,6 +141,7 @@ export class PixelArt {
         uSize: { value: new THREE.Vector2(1, 1) },
         uLevels: { value: LEVELS },
         uPixel: { value: 1 },
+        uBlock: { value: 2 },
         uNear: { value: 0.1 },
         uFar: { value: 500 },
         uThick: { value: 1 },
@@ -161,7 +177,7 @@ export class PixelArt {
     const pixel = this._enabled;
     this.target = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
-      minFilter: pixel ? THREE.NearestFilter : THREE.LinearFilter,
+      minFilter: THREE.NearestFilter,
       magFilter: pixel ? THREE.NearestFilter : THREE.LinearFilter,
       depthBuffer: true,
       samples: pixel ? 0 : 4, // sin filtro: bordes suaves
@@ -180,12 +196,14 @@ export class PixelArt {
     this._h = h;
     const pr = this.renderer.getPixelRatio();
     const px = pixelSize(h);
-    const tw = Math.max(1, Math.round(this._enabled ? w / px : w * pr));
-    const th = Math.max(1, Math.round(this._enabled ? h / px : h * pr));
+    // Pixel art: 1 px CSS (los bloques se arman en el shader); sin filtro: resolución completa.
+    const tw = Math.max(1, Math.round(this._enabled ? w : w * pr));
+    const th = Math.max(1, Math.round(this._enabled ? h : h * pr));
     this.target.setSize(tw, th);
     this.material.uniforms.uSize.value.set(tw, th);
     // Contorno: 1 "pixel de arte" en pixel art; ~1.5 px CSS sin filtro.
     this.material.uniforms.uThick.value = this._enabled ? 1 : Math.max(1, 1.5 * pr);
+    this.material.uniforms.uBlock.value = px;
   }
 
   /** Dibuja la escena con el pase de estilo. */
@@ -195,7 +213,10 @@ export class PixelArt {
     u.uNear.value = camera.near;
     u.uFar.value = camera.far;
     r.setRenderTarget(this.target);
+    const alpha = r.getClearAlpha();
+    r.setClearAlpha(1); // el alfa del render target es la máscara de textos: el fondo no es texto
     r.render(scene, camera);
+    r.setClearAlpha(alpha);
     r.setRenderTarget(null);
     r.render(this.scene, this.camera);
   }

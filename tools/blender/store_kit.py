@@ -25,6 +25,10 @@ import sys
 
 import bpy
 import numpy as np
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from zfight import separate_coplanar  # noqa: E402
 
 # --------------------------------------------------------------------------- Atlas
 
@@ -467,9 +471,11 @@ class Piece:
     def __init__(self, name):
         self.name = name
         self.verts, self.faces, self.uvs, self.mats = [], [], [], []
+        self.groups, self._gid = [], 0  # caja a la que pertenece cada cara (anti z-fighting)
 
     def box(self, w, h, d, x=0, y=0, z=0, tile=3, faces=None, rot=(0, 0, 0), mat=0, xform=None, skip=()):
         """Caja con la base en y (como meshUtils.box). faces: {'+z': cuadro} por cara."""
+        self._gid += 1
         faces = faces or {}
         half = np.array([w / 2, h / 2, d / 2])
         center = np.array([x, y + h / 2, z])
@@ -509,11 +515,13 @@ class Piece:
                     base = len(self.verts)
                     self.verts.extend(quad)
                     self.faces.append((base, base + 1, base + 2, base + 3))
+                    self.groups.append(self._gid)
                     self.uvs.extend(uv)
                     self.mats.append(mat)
 
     def prism(self, r_top, r_bottom, h, seg=8, x=0, y=0, z=0, tile=0, cap=None, open_top=False):
         """Cilindro low poly con la base en y. Cada lado toma un pedazo del cuadro (sin estirar)."""
+        self._gid += 1
         su, sv = TILES[tile][1] or (1.0, 1.0)
         side = 2 * math.pi * r_bottom / seg
         for i in range(seg):
@@ -544,13 +552,16 @@ class Piece:
             self.verts.extend([np.array(q, float) for q in pts[:3]])
             self.uvs.extend(uvs[:3])
             self.faces.append((base, base + 1, base + 2))
+            self.groups.append(self._gid)
         else:
             self.verts.extend([np.array(q, float) for q in pts])
             self.uvs.extend(uvs)
             self.faces.append((base, base + 1, base + 2, base + 3))
+            self.groups.append(self._gid)
         self.mats.append(mat)
 
     def build(self, materials):
+        self.verts = separate_coplanar(self.verts, self.faces, self.groups, name=self.name)
         mesh = bpy.data.meshes.new(self.name)
         # Three (X, Y, Z) → Blender (X, -Z, Y); el exportador glTF lo regresa a Y arriba.
         verts = [(p[0], -p[2], p[1]) for p in self.verts]
@@ -624,8 +635,9 @@ def make_counter():
     p.box(0.32, 0.06, 0.22, x=-1.18, y=1.01, z=-0.2, tile=6)  # bolsas de papel
 
     # Caja registradora: se arma con el teclado hacia +Z y se gira 180° (queda hacia el cajero, −Z).
-    R = rot_matrix(0, math.pi, 0)
-    origin = np.array([1.12, 1.01, -0.12])
+    # Etapa 14: más cerca del centro y girada hacia el cajero, para que la pantalla se vea desde la vista del mostrador.
+    R = rot_matrix(0, math.pi + 0.6, 0)
+    origin = np.array([0.68, 1.01, -0.2])
 
     def reg(pt):
         return R @ pt + origin
@@ -633,8 +645,11 @@ def make_counter():
     p.box(0.5, 0.14, 0.42, tile=3, xform=reg)
     p.box(0.44, 0.012, 0.005, y=0.05, z=0.212, tile=5, xform=reg)
     p.box(0.36, 0.05, 0.2, y=0.14, z=0.05, tile=3, faces={'+y': 10}, xform=reg)
-    p.box(0.06, 0.12, 0.04, y=0.14, z=-0.14, tile=3, xform=reg)
-    p.box(0.36, 0.24, 0.04, y=0.22, z=-0.14, rot=(-0.35, 0, 0), tile=3, faces={'+z': 11}, xform=reg)
+    # Pantalla en un brazo elevado (como las cajas de hoy): se ve desde la vista del mostrador sin tapar la charola.
+    # Centro de la pantalla en (0.16, 0.42, -0.12) local, girada (-0.12, 0.25) — igual que RegisterScreen.js.
+    p.box(0.07, 0.025, 0.07, x=0.16, y=0.14, z=-0.16, tile=3, xform=reg)
+    p.box(0.035, 0.19, 0.035, x=0.16, y=0.16, z=-0.16, tile=3, xform=reg)
+    p.box(0.36, 0.24, 0.04, x=0.16, y=0.30, z=-0.12, rot=(-0.12, 0.25, 0), tile=3, faces={'+z': 11}, xform=reg)
     return p
 
 

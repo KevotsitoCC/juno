@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { formatMoney } from '../data/money.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Pantalla de la caja registradora (la que ve el cajero).
@@ -7,7 +8,8 @@ import { formatMoney } from '../data/money.js';
  * Con el "modo reto" (Settings.showChange = false) el cambio sale como "¿?": lo calculas tú.
  *
  * Se monta sobre la pantalla del modelo del mostrador (misma posición que en store_kit.py:
- * caja en (1.12, 1.01, -0.12) girada 180°, pantalla inclinada -0.35 rad).
+ * caja en (0.68, 1.01, -0.2) girada 180° + 0.6 rad hacia el cajero; pantalla en un brazo elevado,
+ * centro en (0.16, 0.42, -0.12) local, girada (-0.12, 0.25) en orden YXZ (como rot_matrix de Blender).
  */
 export class RegisterScreen {
   constructor({ counter, events, settings }) {
@@ -21,12 +23,12 @@ export class RegisterScreen {
     this.texture.anisotropy = 4;
 
     const reg = new THREE.Group();
-    reg.position.set(1.12, 1.01, -0.12);
-    reg.rotation.y = Math.PI;
+    reg.position.set(0.68, 1.01, -0.2);
+    reg.rotation.y = Math.PI + 0.6;
     const pivot = new THREE.Group();
-    pivot.position.set(0, 0.34, -0.14);
-    pivot.rotation.x = -0.35;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }));
+    pivot.position.set(0.16, 0.42, -0.12);
+    pivot.rotation.set(-0.12, 0.25, 0, 'YXZ');
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), crisp(new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false })));
     screen.position.z = 0.0215;
     this.mesh = screen;
     pivot.add(screen);

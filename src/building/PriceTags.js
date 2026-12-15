@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PRODUCTS_BY_ID } from '../data/products.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Etiquetas de precio en el filo de cada sección (como en una tienda de verdad):
@@ -67,7 +68,7 @@ export class PriceTags {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.25 });
+    const mat = crisp(new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.25 }));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'PriceTags';
     fill.add(mesh);

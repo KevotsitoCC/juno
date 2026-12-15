@@ -29,6 +29,10 @@ import sys
 import bmesh
 import bpy
 import numpy as np
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from zfight import separate_coplanar  # noqa: E402
 
 # --------------------------------------------------------------------------- Atlas
 
@@ -353,8 +357,10 @@ class Piece:
     def __init__(self, name):
         self.name = name
         self.verts, self.faces, self.uvs, self.mats = [], [], [], []
+        self.groups, self._gid = [], 0  # caja a la que pertenece cada cara (anti z-fighting)
 
     def box(self, w, h, d, x=0, y=0, z=0, tile=7, faces=None, rot=(0, 0, 0), mat=0, skip=('-y',), pivot=None):
+        self._gid += 1
         faces = faces or {}
         half = np.array([w / 2, h / 2, d / 2])
         center = np.array([x, y + h / 2, z], float)
@@ -383,6 +389,7 @@ class Piece:
                     self._add(quad, uv, mat)
 
     def cyl(self, r_top, r_bot, h, seg=8, x=0, y=0, z=0, tile=9, cap_tile=None, tilt=(0, 0)):
+        self._gid += 1
         R = rot_matrix(tilt[0], 0, tilt[1])
         base = np.array([x, y, z], float)
         tf = lambda p: base + R @ np.array(p, float)
@@ -409,9 +416,11 @@ class Piece:
         self.verts.extend([np.array(p, float) for p in pts])
         self.uvs.extend(uvs)
         self.faces.append(tuple(range(base, base + len(pts))))
+        self.groups.append(self._gid)
         self.mats.append(mat)
 
     def build(self, materials):
+        self.verts = separate_coplanar(self.verts, self.faces, self.groups, name=self.name)
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata([(p[0], -p[2], p[1]) for p in self.verts], [], self.faces)
         uvl = mesh.uv_layers.new(name='UVMap')

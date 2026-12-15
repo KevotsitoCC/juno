@@ -98,6 +98,7 @@ export class CashierInput {
       return;
     }
     const over = this._pick(this._targets(look));
+    this.checkout.hoverDrawer(look === 'drawer' ? over?.userData.denomination ?? null : null);
     this.canvas.style.cursor = over ? (over.userData.denomination || over.userData.isTray || over.userData.prepDevice ? CURSORS.point : CURSORS.grab) : '';
   }
 

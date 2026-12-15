@@ -3,6 +3,7 @@ import { CURSORS } from '../ui/cursors.js';
 import { PRODUCTS_BY_ID } from '../data/products.js';
 import { setSectionQty } from '../world/models/productFill.js';
 import { Assets } from '../world/models/Assets.js';
+import { crisp } from '../core/crisp.js';
 
 const CARDBOARD = 0xc89b62;
 const TAPE = 0xe9d9b4;
@@ -194,7 +195,7 @@ export class RestockMode {
     canvas.height = 88;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    const label = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })));
     label.scale.set(0.38, 0.13, 1);
     label.position.copy(anchor).add(_v.set(0, 0.2, 0));
     label.renderOrder = 5;
@@ -279,7 +280,7 @@ export class RestockMode {
     ctx.fillText(text, 64, 34);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    const sprite = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })));
     sprite.scale.set(0.3, 0.15, 1);
     sprite.position.copy(at).add(_v.set(0, 0.25, 0));
     sprite.renderOrder = 11;

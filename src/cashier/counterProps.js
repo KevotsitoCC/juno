@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { box } from '../world/meshUtils.js';
 import { mat } from '../world/materials.js';
 import { DENOMINATION_BY_VALUE } from '../data/money.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Piezas nuevas del mostrador (Etapa 12): escáner de código de barras y letreros
@@ -35,7 +36,7 @@ export function createScanner() {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const glass = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.6, roughness: 0.15 });
+  const glass = crisp(new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.6, roughness: 0.15 }));
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.04, D - 0.04), glass);
   plate.rotation.x = -Math.PI / 2;
   plate.position.y = 0.0125;
@@ -86,5 +87,5 @@ export function createDenominationLabel(value, w = 0.12) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), crisp(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })));
 }

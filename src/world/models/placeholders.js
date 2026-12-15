@@ -54,13 +54,13 @@ export function createCounter() {
   const reg = new THREE.Group();
   reg.add(box({ w: 0.5, h: 0.14, d: 0.42, color: PALETTE.register }));
   reg.add(box({ w: 0.36, h: 0.06, d: 0.2, color: PALETTE.metal, y: 0.14, z: 0.05 }));
-  const screen = box({ w: 0.36, h: 0.24, d: 0.04, color: PALETTE.screen, y: 0.22, z: -0.14 });
-  screen.rotation.x = -0.35;
-  reg.add(screen, box({ w: 0.06, h: 0.12, d: 0.04, color: PALETTE.register, y: 0.14, z: -0.14 }));
+  const screen = box({ w: 0.36, h: 0.24, d: 0.04, color: PALETTE.screen, x: 0.16, y: 0.3, z: -0.12 });
+  screen.rotation.set(-0.12, 0.25, 0, 'YXZ');
+  reg.add(screen, box({ w: 0.035, h: 0.19, d: 0.035, color: PALETTE.register, x: 0.16, y: 0.16, z: -0.16 }));
   // Teclado y pantalla hacia el cajero (-Z); el cliente ve la parte de atrás.
-  reg.rotation.y = Math.PI;
+  reg.rotation.y = Math.PI + 0.6; // girada hacia el cajero (se ve desde la vista del mostrador)
   // A la izquierda del cajero: deja libre el centro para cobrar (bolsa, charola, productos).
-  reg.position.set(1.12, 1.01, -0.12);
+  reg.position.set(0.68, 1.01, -0.2);
   g.add(reg);
   // Bolsas de papel apiladas
   g.add(box({ w: 0.32, h: 0.06, d: 0.22, color: 0xd9b382, x: -1.18, y: 1.01, z: -0.2 }));

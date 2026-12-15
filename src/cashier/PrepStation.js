@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Assets } from '../world/models/Assets.js';
 import { createCoffeeCup } from './cashierProps.js';
+import { crisp } from '../core/crisp.js';
 
 const DOOR_OPEN = -1.75; // rad: la puerta del microondas gira hacia afuera
 const DOOR_TIME = 0.22;
@@ -307,7 +308,7 @@ export class PrepStation {
     ctx.fillText(text, 96, 38);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    const sprite = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })));
     sprite.scale.set(0.32, 0.12, 1);
     sprite.position.copy(at).add(_v.set(0, 0.32, -0.1));
     sprite.renderOrder = 12;

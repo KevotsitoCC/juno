@@ -3,6 +3,7 @@ import { box, cylinder } from '../world/meshUtils.js';
 import { mat } from '../world/materials.js';
 import { createCoffeeCup } from './cashierProps.js';
 import { SFX } from '../audio/sfx.js';
+import { crisp } from '../core/crisp.js';
 
 /**
  * Cafetera de la caja (documento "JUNO 2D", apartado 2. Café).
@@ -79,7 +80,7 @@ export class CoffeeStation {
     hit('cups', 0.12, 0.2, 0.12, STACK.x, STACK.y + 0.1, STACK.z);
 
     // Panel de botones al frente del cabezal: NEGRO (botón oscuro) y LECHE (botón crema).
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), new THREE.MeshBasicMaterial({ map: panelTexture(), toneMapped: false }));
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), crisp(new THREE.MeshBasicMaterial({ map: panelTexture(), toneMapped: false })));
     panel.position.set(MX - 0.02, TOP + 0.44, 0.1215);
     g.add(panel);
     this.buttons = {};
@@ -506,5 +507,5 @@ function labelPlane(text) {
   ctx.fillText(text, 64, 21);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.028), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.028), crisp(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })));
 }
