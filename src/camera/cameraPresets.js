@@ -14,7 +14,8 @@ const CASHIER_EYE = [CASHIER_SPOT[0], 1.78, CASHIER_SPOT[2]];
 
 export const CAMERA_PRESETS = {
   // Desde la banqueta de enfrente, un poco elevada: fachada, letrero y calle.
-  market: { position: [0.5, 6.4, 19.5], target: [0.5, 1.9, 4.5], fov: 42 },
+  // Etapa 14: mira un poco más arriba para que se vean el cielo, las nubes y las gaviotas bajo la barra de arriba.
+  market: { position: [0.5, 5.6, 22], target: [0.5, 3.6, 4.5], fov: 44 },
   // Panorámica alta para administrar (grid, estantes, basura).
   manage: { position: [0, 18.5, -12.5], target: [0, 0, 0.6], fov: 44 },
 };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { box, freeze } from './meshUtils.js';
 import { mat } from './materials.js';
 import { surface, meterBox } from './surfaces.js';
+import { CityKit } from './CityKit.js';
 
 /**
  * Fondo de la colonia (Etapa 12): otras tiendas alrededor de JUNO.
@@ -28,7 +29,49 @@ const SHOPS = [
   { x: 20, z: -0.5, w: 6.6, d: 7, h: 4.0, face: 1, wall: 0xa9c4d8, trim: 0x355a7a, sign: 'LAVANDERÍA', sub: 'Burbujas', awning: ['#3a86c8', '#ffffff'] },
 ];
 
-/** Edificios altos del centro, al fondo (detrás de JUNO). */
+/**
+ * Edificios del fondo hechos en Blender (Etapa 14, tools/blender/city_kit.py): kit = nombre de la pieza.
+ * Dejan un hueco alrededor de x = -11 para que se vea el Arco de Tijuana.
+ */
+const KIT_SKYLINE = [
+  { kit: 'bldg_0', x: -33, z: -37, s: 0.85, ry: 0.18 },
+  { kit: 'bldg_3', x: -23, z: -43, s: 0.8, ry: 0.06 },
+  { kit: 'bldg_2', x: -1.5, z: -35, s: 0.85, ry: -0.05 },
+  { kit: 'bldg_1', x: 8.5, z: -41, s: 0.8, ry: 0 },
+  { kit: 'bldg_5', x: 18.5, z: -35.5, s: 0.85, ry: -0.08 },
+  { kit: 'bldg_4', x: 29, z: -41, s: 0.8, ry: -0.2 },
+  { kit: 'bldg_3', x: 41, z: -36, s: 0.75, ry: -0.35 },
+];
+
+/**
+ * Más ciudad alrededor (Etapa 14, segunda vuelta): anillo de edificios más lejos, todos mirando hacia la tienda
+ * (los del kit no tienen cara trasera). Con el mundo curvo se van hundiendo en el horizonte.
+ * [x, z, escala]; el modelo se escoge en orden.
+ */
+const KIT_RING = [
+  // atrás, segunda fila
+  [-52, -62, 1], [-38, -68, 0.95], [-25, -60, 1.05], [-2, -66, 1], [12, -60, 0.95], [27, -66, 1.05], [43, -60, 1],
+  // costados
+  [-50, -30, 0.95], [-56, -10, 1], [-48, 12, 0.9], [52, -28, 1], [57, -6, 0.95], [49, 14, 0.9],
+  // detrás de los locales de enfrente (se ven por las ventanas desde la caja)
+  [-34, 40, 0.9], [-19, 44, 1], [-5, 39, 0.85], [9, 45, 1], [23, 40, 0.9], [37, 45, 0.95],
+];
+const KIT_NAMES = ['bldg_1', 'bldg_4', 'bldg_0', 'bldg_5', 'bldg_3', 'bldg_2'];
+
+/** Piezas en las azoteas de los locales vecinos: [pieza, x relativo (0-1 del ancho), z relativo]. */
+const ROOF_DRESSING = [
+  [['roof_tinaco', 0.25, -0.2], ['roof_rebar', 0.85, 0.3]],
+  [['roof_dish', 0.7, 0.1]],
+  [['roof_tinaco', 0.7, -0.1], ['roof_rebar', 0.1, 0.35], ['roof_rebar', 0.9, 0.35]],
+  [['roof_rebar', 0.15, 0.3], ['roof_rebar', 0.85, 0.3]],
+  [['roof_tinaco', 0.3, 0], ['roof_dish', 0.8, 0.25]],
+  [['roof_tinaco', 0.75, -0.15]],
+  [['roof_dish', 0.3, 0.2], ['roof_rebar', 0.9, 0.3]],
+  [['roof_tinaco', 0.5, -0.2]],
+  [['roof_tinaco', 0.35, -0.1], ['roof_dish', 0.8, 0.2]],
+];
+
+/** Edificios procedurales del centro (respaldo si el kit no carga). */
 const SKYLINE = [
   { x: -30, z: -36, w: 9, d: 7, h: 6, wall: 0xb8b2a6 },
   { x: -17, z: -40, w: 8, d: 7, h: 8, wall: 0x9aa7b4 },
@@ -46,9 +89,49 @@ export class Neighborhood {
     this.windowMat = new THREE.MeshStandardMaterial({ color: 0x5c7486, roughness: 0.25, metalness: 0.1, emissive: 0xffd896, emissiveIntensity: 0 });
     this.towerMat = new THREE.MeshStandardMaterial({ map: towerTexture(), emissive: 0xffffff, emissiveMap: towerTexture(true), emissiveIntensity: 0, roughness: 0.8 });
     this.signs = [];
+    this._shopGroups = [];
+    this.towers = new THREE.Group();
+    this.group.add(this.towers);
     SHOPS.forEach((s) => this._shop(s));
     SKYLINE.forEach((s) => this._tower(s));
     freeze(this.group);
+    CityKit.ready.then((ok) => ok && this._useKit());
+  }
+
+  /** Cambia los edificios del centro por los del kit y viste las azoteas de los locales. */
+  _useKit() {
+    this.group.remove(this.towers);
+    for (const b of KIT_SKYLINE) {
+      const m = CityKit.clone(b.kit);
+      if (!m) continue;
+      m.position.set(b.x, 0, b.z);
+      m.rotation.y = b.ry;
+      m.scale.setScalar(b.s);
+      this.group.add(m);
+      m.updateMatrixWorld(true);
+      m.traverse((o) => (o.matrixAutoUpdate = false));
+    }
+    KIT_RING.forEach(([x, z, sc], i) => {
+      const m = CityKit.clone(KIT_NAMES[i % KIT_NAMES.length]);
+      if (!m) return;
+      m.position.set(x, 0, z);
+      m.rotation.y = Math.atan2(-x, 4 - z) + ((i * 0.37) % 0.3) - 0.15; // mira a la tienda, un poco chueco
+      m.scale.setScalar(sc);
+      this.group.add(m);
+      m.updateMatrixWorld(true);
+      m.traverse((o) => (o.matrixAutoUpdate = false));
+    });
+    this._shopGroups.forEach(({ g, s }, i) => {
+      for (const [name, u, v] of ROOF_DRESSING[i % ROOF_DRESSING.length]) {
+        const piece = CityKit.clone(name);
+        if (!piece) continue;
+        piece.position.set((u - 0.5) * (s.w - 0.6), s.h + 0.25, v * s.d);
+        piece.rotation.y = (i * 1.7 + u * 3) % 0.6 - 0.3;
+        g.add(piece);
+        piece.updateMatrixWorld(true);
+        piece.traverse((o) => (o.matrixAutoUpdate = false));
+      }
+    });
   }
 
   /** 0 = día · 1 = noche: se encienden ventanas y letreros de los vecinos. */
@@ -56,6 +139,7 @@ export class Neighborhood {
     this.windowMat.emissiveIntensity = n * 0.9;
     for (const m of this._towers ?? []) m.emissiveIntensity = n * 0.55; // cada torre tiene su tono
     for (const m of this.signs) m.emissiveIntensity = 0.1 + n * 0.6;
+    CityKit.setNight(n);
   }
 
   _shop(s) {
@@ -102,6 +186,7 @@ export class Neighborhood {
     g.rotation.y = s.face > 0 ? 0 : Math.PI;
     g.traverse((o) => o.isMesh && (o.receiveShadow = true));
     this.group.add(g);
+    this._shopGroups.push({ g, s });
   }
 
   _tower(s) {
@@ -123,10 +208,10 @@ export class Neighborhood {
     const m = new THREE.Mesh(geo, tint);
     m.position.set(s.x, 0, s.z);
     m.castShadow = false;
-    this.group.add(m);
-    this.group.add(meterBox({ w: s.w + 0.2, h: 0.3, d: s.d + 0.2, material: surface('concrete', 0xc9c4ba), x: s.x, y: s.h, z: s.z, cast: false }));
+    this.towers.add(m);
+    this.towers.add(meterBox({ w: s.w + 0.2, h: 0.3, d: s.d + 0.2, material: surface('concrete', 0xc9c4ba), x: s.x, y: s.h, z: s.z, cast: false }));
     // Tinaco en la azotea
-    this.group.add(box({ w: 1.0, h: 1.1, d: 1.0, color: 0x2f3a45, x: s.x + s.w / 4, y: s.h + 0.3, z: s.z, cast: false }));
+    this.towers.add(box({ w: 1.0, h: 1.1, d: 1.0, color: 0x2f3a45, x: s.x + s.w / 4, y: s.h + 0.3, z: s.z, cast: false }));
   }
 }
 

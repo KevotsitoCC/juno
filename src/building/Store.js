@@ -5,6 +5,7 @@ import { PALETTE, mat, glassMaterial } from '../world/materials.js';
 import { box } from '../world/meshUtils.js';
 import { makeTileTexture } from '../world/textures.js';
 import { surface, hasSurface, meterBox } from '../world/surfaces.js';
+import { CityKit } from '../world/CityKit.js';
 
 // Superficies con textura (si no cargaron, surface() regresa el color liso de antes).
 const S = {
@@ -33,6 +34,57 @@ export class Store {
     this._frontOpenings();
     this._sign();
     this._roof();
+    CityKit.ready.then((ok) => ok && this._dress());
+  }
+
+  /**
+   * Detalles que le dan personalidad a la tienda (Etapa 14, piezas de tools/blender/city_kit.py):
+   * frontón escalonado detrás del letrero, barda pintada ABARROTES en el costado, minisplit, medidor de luz,
+   * cilindro de gas, y en la azotea tinaco, castillos con varilla y antena.
+   * Cada pieza va en el grupo de su pared o del techo, así baja con el corte (Manage) o se desvanece con el techo.
+   */
+  _dress() {
+    const { width: W, depth: D, wallHeight: H, wallThickness: t } = STORE;
+    const put = (name, parent, x, y, z, ry = 0) => {
+      const o = CityKit.clone(name);
+      if (!o) return null;
+      o.position.set(x, y, z);
+      o.rotation.y = ry;
+      parent.add(o);
+      return o;
+    };
+    const front = this.walls.front;
+    // (El frontón escalonado se quitó: asomaba por encima del techo como si estuviera metido en la azotea.)
+    put('store_meter', front, -7.4, 0.9, D / 2 + 0.06);
+    const face = D / 2 + 0.06; // frente del recubrimiento de la fachada
+    for (const x of [-7.95, 0.2, 7.95]) put('store_pilaster', front, x, 0, face); // (no donde corren las hojas de la puerta)
+    put('store_zoclo', front, 0, 0, face);
+    const win = STORE.windows[0];
+    put('store_awning', front, win.x, win.y1 + 0.45, face);
+    // El toldo de rayas reemplaza a la placa roja lisa de la puerta (la placa queda de respaldo si el kit no carga).
+    if (put('store_awning_door', front, STORE.door.x, STORE.door.y1 + 0.45, face) && this._doorAwning) this._doorAwning.visible = false;
+    // Carteles pegados por dentro del vidrio
+    put('poster_hielo', front, win.x - 2.2, 1.25, D / 2 - t / 2 + 0.02, 0.04);
+    put('poster_recargas', front, STORE.windows[1].x + 0.4, 1.35, D / 2 - t / 2 + 0.02, -0.05);
+    put('store_mural', this.walls.left, -W / 2 - 0.07, 1.0, 0.2, -Math.PI / 2);
+    put('gas_tank', this.walls.left, -W / 2 - 0.45, 0.08 - STORE.floorHeight, -4.2); // sobre la banqueta (0.08), no metido en ella
+    put('wall_ac', this.walls.right, W / 2 + 0.06, 2.35, -1.5, Math.PI / 2);
+    // Azotea: sus materiales se clonan para el fundido del techo (como el resto del techo).
+    const roofY = 0.22;
+    const added = [
+      put('roof_tinaco', this.roof, -5.2, roofY, -3.4, 0.3),
+      put('roof_rebar', this.roof, -W / 2 + 0.35, roofY, -D / 2 + 0.35),
+      put('roof_rebar', this.roof, W / 2 - 0.35, roofY, -D / 2 + 0.35, 1.2),
+      put('roof_dish', this.roof, 6.2, roofY, 2.4, -0.5),
+    ];
+    for (const o of added) {
+      o?.traverse((m) => {
+        if (!m.isMesh) return;
+        m.material = m.material.clone();
+        this._roofMaterials.push(m.material);
+      });
+    }
+    this._setRoofOpacity(this._roofOpacity);
   }
 
   _floor() {
@@ -120,7 +172,8 @@ export class Store {
     // Cornisa de color sobre la fachada.
     front.add(meterBox({ w: width + 0.2, h: 0.3, d: t + 0.2, material: S.facade(), y: H - 0.3, z }));
     // Toldo sobre la puerta.
-    front.add(meterBox({ w: door.w + 0.8, h: 0.08, d: 0.9, material: surface('paint', PALETTE.red), x: door.x, y: door.y1 + 0.25, z: depth / 2 + 0.45 }));
+    this._doorAwning = meterBox({ w: door.w + 0.8, h: 0.08, d: 0.9, material: surface('paint', PALETTE.red), x: door.x, y: door.y1 + 0.25, z: depth / 2 + 0.45 });
+    front.add(this._doorAwning);
   }
 
   /** Marco + vidrio de un hueco. La puerta lleva dos hojas de vidrio. */

@@ -10,6 +10,7 @@ import { ViewActions } from './ViewActions.js';
 import { Notices } from './Notices.js';
 import { CheckoutPanel } from './CheckoutPanel.js';
 import { SpeechBubbles } from './SpeechBubbles.js';
+import { DialogBox } from './DialogBox.js';
 import { OrderPanel } from './OrderPanel.js';
 import { ShelfPanel } from './ShelfPanel.js';
 import { SignEditor } from './SignEditor.js';
@@ -77,7 +78,8 @@ export class HUD {
     this.actions = new ViewActions(root.querySelector('.hud-actions'), game);
     this.notices = new Notices(root.querySelector('.hud-notices'), game);
     this.checkoutPanel = new CheckoutPanel(root, game);
-    this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game);
+    this.dialog = new DialogBox(root, game);
+    this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game, this.dialog);
     this.orderPanel = new OrderPanel(root, game);
     this.shelfPanel = new ShelfPanel(root, game);
     this.signEditor = new SignEditor(root, game);
@@ -180,6 +182,7 @@ export class HUD {
       this.lookLabel.textContent = stop ? `${stop.label} · ${index + 1}/${total}` : 'No hay muebles con productos';
       this.tiltDown.hidden = true;
       this.tiltUp.hidden = true;
+      this.lookLabel.classList.remove('is-low');
       this.root.querySelectorAll('.hud-turn-zone').forEach((z) => (z.hidden = total < 2));
     });
     game.events.on('cashier:look', (look) => {
@@ -187,12 +190,14 @@ export class HUD {
       // Desde el mostrador se mira abajo; desde el cajón, arriba. Al cajón no se voltea a los lados.
       this.tiltDown.hidden = look.id !== 'counter';
       this.tiltUp.hidden = look.id !== 'drawer'; // en la cafetera no: la pila de vasos queda arriba (salir con W o los bordes)
+      this.lookLabel.classList.toggle('is-low', look.id === 'drawer'); // no encimar con '⌃ Mostrador'
       this.root.querySelectorAll('.hud-turn-zone').forEach((z) => (z.hidden = look.id === 'drawer'));
     });
   }
 
   /** Por frame: globos de diálogo. */
   update(dt) {
+    this.dialog.update(dt);
     this.bubbles.update(dt);
   }
 

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CityKit } from './CityKit.js';
+import { Gull } from './Gulls.js';
 
 /**
  * Cielo con vida (Etapa 13): degradado, sol, luna, estrellas, nubes que avanzan y parvadas de pájaros
@@ -36,6 +38,7 @@ export class Sky {
     this._stars();
     this._clouds();
     this._birds();
+    CityKit.ready.then((ok) => ok && this._useKitClouds());
   }
 
   // ------------------------------------------------------------------ Piezas
@@ -105,6 +108,7 @@ export class Sky {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    this.starMat.defines = { JU_FLAT: '' }; // siguen a la cámara: no se doblan con el mundo
     this.stars = new THREE.Points(geo, this.starMat);
     this.stars.renderOrder = -9;
     this.stars.frustumCulled = false;
@@ -113,6 +117,7 @@ export class Sky {
 
   _clouds() {
     this.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.25, fog: false });
+    this.cloudMat.defines = { JU_FLAT: '' };
     this.clouds = [];
     for (let i = 0; i < CLOUDS; i++) {
       const parts = [];
@@ -135,51 +140,57 @@ export class Sky {
   }
 
   _birds() {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x2f3a45, side: THREE.DoubleSide });
-    const wingGeo = new THREE.BufferGeometry();
-    wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.12, 0, 0, 0.12, 0.55, 0, 0.02], 3));
-    const bodyGeo = new THREE.BoxGeometry(0.42, 0.08, 0.1);
-    this.birds = Array.from({ length: 7 }, () => {
-      const b = new THREE.Group();
-      b.add(new THREE.Mesh(bodyGeo, mat));
-      const l = new THREE.Mesh(wingGeo, mat);
-      const r = new THREE.Mesh(wingGeo, mat);
-      l.rotation.y = Math.PI / 2;
-      r.rotation.y = -Math.PI / 2;
-      const wl = new THREE.Group();
-      const wr = new THREE.Group();
-      wl.add(l);
-      wr.add(r);
-      b.add(wl, wr);
-      b.visible = false;
-      b.userData = { wl, wr, phase: Math.random() * 6 };
-      this.group.add(b);
-      return b;
-    });
+    // Gaviotas del kit de la ciudad (se crean cuando carga; mientras, no hay parvadas).
+    this.birds = [];
     this.flock = null;
     this._nextFlock = 6 + Math.random() * 10;
+    CityKit.ready.then((ok) => {
+      if (!ok || !CityKit.has('gull')) return;
+      for (let i = 0; i < 7; i++) {
+        const g = new Gull(CityKit.clone('gull'));
+        this.group.add(g.root);
+        this.birds.push(g);
+      }
+    });
+  }
+
+  /** Cambia las nubes procedurales por las del kit (base plana, 3 tonos pintados). */
+  _useKitClouds() {
+    const names = ['cloud_0', 'cloud_1', 'cloud_2'].filter((n) => CityKit.has(n));
+    if (!names.length) return;
+    this.cloudKitMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    this.cloudKitMat.defines = { JU_FLAT: '' }; // las nubes no se hunden en el horizonte
+    this.clouds.forEach((c, i) => {
+      const src = CityKit.pieces.get(names[i % names.length]);
+      c.geometry = src.geometry;
+      c.material = this.cloudKitMat;
+      c.scale.setScalar(1.1 + Math.random() * 0.8);
+      c.rotation.y = Math.random() < 0.5 ? 0 : Math.PI;
+      c.userData.base = c.scale.x;
+      c.userData.phase = Math.random() * 6;
+    });
   }
 
   /** Parvada nueva: cruza el cielo de lado a lado (detrás de la tienda o sobre la calle). */
   spawnFlock() {
+    if (!this.birds.length) return;
     const n = 3 + Math.floor(Math.random() * 5);
     const dir = Math.random() < 0.5 ? 1 : -1;
     const street = Math.random() < 0.4; // sobre la calle: se ve desde la caja por las ventanas
     const y = street ? 5.5 + Math.random() * 2.5 : 6.5 + Math.random() * 3;
     const z = street ? 15 + Math.random() * 10 : -9 + Math.random() * 10;
-    this.flock = { dir, birds: this.birds.slice(0, n), x: -dir * 75 };
-    this.flock.birds.forEach((b, i) => {
-      // Formación en V
+    this.flock = { dir, birds: this.birds.slice(0, n), x: -dir * 75, y, z };
+    this.flock.birds.forEach((g, i) => {
+      // Formación en V (con un poco de desorden)
       const row = Math.ceil(i / 2);
       const side = i % 2 ? 1 : -1;
-      b.userData.off = new THREE.Vector3(-dir * row * 1.1, Math.random() * 0.4, side * row * 0.9);
-      b.position.set(this.flock.x, y, z).add(b.userData.off);
-      b.rotation.y = dir > 0 ? 0 : Math.PI;
-      b.scale.setScalar(1.2 + Math.random() * 0.4);
-      b.visible = true;
+      g.off = new THREE.Vector3(-dir * row * 1.6 + Math.random() * 0.5, Math.random() * 0.6, side * row * 1.3);
+      g.reset();
+      g.root.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; // el modelo mira a +Z
+      g.root.scale.setScalar(1.1 + Math.random() * 0.35);
+      g.root.position.set(this.flock.x, y, z).add(g.off);
+      g.root.visible = true;
     });
-    this.flock.y = y;
-    this.flock.z = z;
   }
 
   // ------------------------------------------------------------------ Bucle
@@ -207,9 +218,11 @@ export class Sky {
     this.stars.visible = night > 0.02;
     this.cloudMat.emissiveIntensity = 0.25 * (1 - night) + 0.04;
     this.cloudMat.color.copy(_c.set(0xffffff).lerp(CLOUD_NIGHT, night)); // de noche, nubes gris azulado
+    this.cloudKitMat?.color.copy(_c.set(0xffffff).lerp(CLOUD_NIGHT, night * 0.85));
 
     for (const c of this.clouds) {
       c.position.x += CLOUD_SPEED * dt;
+      if (c.userData.base) c.scale.y = c.userData.base * (1 + Math.sin(this._time * 0.25 + c.userData.phase) * 0.03); // respiran despacito
       if (c.position.x > CLOUD_SPAN) c.position.x -= CLOUD_SPAN * 2;
     }
 
@@ -222,15 +235,12 @@ export class Sky {
     }
     const f = this.flock;
     f.x += f.dir * BIRD_SPEED * dt;
-    for (const b of f.birds) {
-      const u = b.userData;
-      const flap = Math.sin(this._time * 11 + u.phase) * 0.7;
-      u.wl.rotation.x = flap;
-      u.wr.rotation.x = -flap;
-      b.position.set(f.x, f.y + Math.sin(this._time * 1.3 + u.phase) * 0.3, f.z).add(u.off);
+    for (const g of f.birds) {
+      g.update(dt, this._time);
+      g.root.position.set(f.x, f.y, f.z).add(g.off);
     }
     if (Math.abs(f.x) > 80) {
-      f.birds.forEach((b) => (b.visible = false));
+      f.birds.forEach((g) => (g.root.visible = false));
       this.flock = null;
     }
   }

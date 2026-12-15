@@ -564,3 +564,181 @@ canvas.is-pointing { cursor: pointer; }
   .hud-checkout { top: 236px; right: 14px; }
   .hud-notices, *:has(> .hud-turn:not([hidden])) > .hud-notices { top: 186px; }
 }
+
+/* ---------------------------------------------------------------- Diálogo retro (Etapa 14) */
+/* Caja abajo al centro, como en los juegos retro: el texto se escribe letra por letra (DialogBox.js). */
+.hud-dialog {
+  position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
+  width: min(640px, calc(100vw - 460px)); min-width: 300px;
+  background: #2a1d45; color: #fff4e0; padding: 16px 22px 14px; pointer-events: none !important;
+  border-radius: 4px; z-index: 6;
+  box-shadow: 0 0 0 3px #f3e6ff, 0 0 0 6px #2a1d45, 0 10px 0 6px rgba(42, 29, 69, 0.35);
+  font: 700 17px/1.45 ui-monospace, 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  letter-spacing: 0.02em; image-rendering: pixelated;
+  animation: dlg-in 0.18s steps(3) both;
+}
+.hud-dialog[hidden] { display: none; }
+.dlg-name {
+  position: absolute; left: 14px; top: -15px; padding: 3px 10px; border-radius: 3px;
+  background: #ff7eb6; color: #2a1d45; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;
+  box-shadow: 0 0 0 3px #2a1d45;
+}
+.hud-dialog.is-happy .dlg-name { background: #7fe0a8; }
+.hud-dialog.is-sad .dlg-name { background: #ffd36e; }
+.hud-dialog.is-angry .dlg-name { background: #ff6b5b; color: #fff; }
+.dlg-text { margin: 0; min-height: 1.45em; }
+.dlg-rest { visibility: hidden; }
+.dlg-next {
+  position: absolute; right: 12px; bottom: 6px; font-style: normal; font-size: 12px; color: #ff7eb6; opacity: 0;
+}
+.hud-dialog.is-done .dlg-next { opacity: 1; animation: dlg-blink 0.8s steps(2) infinite; }
+@keyframes dlg-in { from { transform: translate(-50%, 14px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes dlg-blink { 50% { opacity: 0; } }
+
+/* Globito "…" sobre el cliente que habla */
+.hud-bubble.is-marker {
+  max-width: none; padding: 6px 9px; border-radius: 10px; display: flex; gap: 4px;
+  background: #fff4e0; border-color: #fff4e0; box-shadow: 0 0 0 2px #2a1d45;
+}
+.hud-bubble.is-marker i {
+  width: 6px; height: 6px; background: #2a1d45; border-radius: 1px; animation: dlg-dot 0.9s infinite ease-in-out;
+}
+.hud-bubble.is-marker i:nth-child(2) { animation-delay: 0.15s; }
+.hud-bubble.is-marker i:nth-child(3) { animation-delay: 0.3s; }
+.hud-bubble.is-marker.is-angry { background: #ff6b5b; border-color: #ff6b5b; }
+.hud-bubble.is-marker.is-happy { background: #c9f3d9; border-color: #c9f3d9; }
+@keyframes dlg-dot { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px); } }
+
+@media (max-width: 900px) {
+  .hud-dialog { width: calc(100vw - 32px); bottom: 46px; font-size: 15px; padding: 12px 16px 10px; }
+}
+
+/* ---------------------------------------------------------------- Girar el teléfono (Etapa 14) */
+.rotate-hint {
+  position: fixed; inset: 0; z-index: 1000; display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 24px; text-align: center; background: #2a1d45; color: #fff4e0;
+  font: 700 16px/1.4 system-ui, sans-serif;
+}
+.rotate-hint h2 { margin: 18px 0 0; font-size: 24px; color: #ff7eb6; }
+.rotate-hint p { margin: 0; max-width: 280px; }
+.rotate-hint .rotate-tip { margin-top: 10px; font-size: 13px; font-weight: 600; opacity: 0.85; }
+.rotate-phone {
+  width: 52px; height: 88px; border-radius: 10px; border: 4px solid #fff4e0; position: relative;
+  animation: rotate-phone 2.2s cubic-bezier(0.6, -0.3, 0.3, 1.4) infinite;
+}
+.rotate-phone i { position: absolute; left: 50%; bottom: 5px; width: 10px; height: 4px; margin-left: -5px; border-radius: 2px; background: #fff4e0; }
+@keyframes rotate-phone { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-hint { display: flex; }
+}
+
+/* Celular en horizontal (pantalla baja): la interfaz se encoge para dejar ver la tienda.
+   Arreglo provisional: el equipo va a rediseñar la interfaz (la computadora del escritorio). */
+@media (max-height: 500px) {
+  #ui-root { zoom: 0.62; }
+}
+.hud-look.is-low { top: 160px; }
+
+/* ---------------------------------------------------------------- Taller de rótulos (Etapa 14) */
+/* Editor del letrero a pantalla casi completa: se ve el letrero sobre una fachada en miniatura. */
+.hud-sign.sg-studio {
+  position: absolute; inset: 14px; width: auto; height: auto; max-height: none; margin: 0; z-index: 8;
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 14px; overflow: auto;
+  border: 0; border-radius: 8px; color: #fff4e0; font-weight: 700;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.07) 1.2px, transparent 1.3px) 0 0 / 18px 18px,
+    linear-gradient(160deg, #33245a, #22183c);
+  box-shadow: 0 0 0 3px #f3e6ff, 0 0 0 7px #2a1d45, 0 20px 50px rgba(20, 10, 40, 0.5);
+  animation: sg-in 0.22s steps(4) both;
+}
+.sg-studio[hidden] { display: none; }
+@keyframes sg-in { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.sg-top { display: flex; align-items: center; gap: 14px; }
+.sg-tag {
+  background: #ff7eb6; color: #2a1d45; padding: 4px 12px; border-radius: 3px; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 0.08em; box-shadow: 0 0 0 3px #2a1d45, 0 0 0 5px #ff7eb6;
+}
+.sg-top h2 { margin: 0; font-size: 22px; flex: 1; letter-spacing: 0.01em; }
+.sg-studio .sg-close { background: #fff4e0; color: #2a1d45; width: 38px; height: 38px; font-size: 18px; border-radius: 6px; }
+.sg-body { flex: 1; display: grid; grid-template-columns: 140px 1fr 230px; gap: 16px; min-height: 0; }
+
+/* Herramientas (izquierda) */
+.sg-tools { display: flex; flex-direction: column; gap: 8px; }
+.sg-tool {
+  display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 0; border-radius: 6px; cursor: pointer;
+  background: #3f2f6b; color: #fff4e0; font: inherit; font-size: 14px; text-align: left;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25); transition: transform 0.08s;
+}
+.sg-tool b { width: 26px; height: 26px; display: grid; place-items: center; background: #2a1d45; border-radius: 4px; font-size: 15px; }
+.sg-tool:hover { transform: translateX(3px); }
+.sg-tool.is-active { background: #ff7eb6; color: #2a1d45; }
+.sg-tool.sg-small { margin-top: auto; background: #2a1d45; font-size: 12px; }
+.sg-group { background: #2a1d45; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #c9b8f0; }
+.sg-group > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.sg-studio .se-sizes button { background: #3f2f6b; width: 34px; height: 34px; border-radius: 6px; }
+.sg-studio .se-sizes button i { background: #fff4e0; }
+.sg-studio .se-sizes button.is-active { background: #ffd36e; }
+.sg-studio .se-sizes button.is-active i { background: #2a1d45; }
+.sg-stamps button { width: 30px; height: 30px; border: 0; border-radius: 5px; background: #3f2f6b; color: #fff4e0; font-size: 16px; cursor: pointer; }
+.sg-stamps button.is-active { background: #ffd36e; color: #2a1d45; }
+
+/* Escenario: fachada en miniatura con el letrero */
+.sg-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.sg-facade {
+  width: 100%; max-width: 1200px; padding: 26px 22px 0; border-radius: 6px 6px 0 0; position: relative;
+  background:
+    linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(0, 0, 0, 0.08) 0) 0 0 / 46px 22px,
+    linear-gradient(0deg, transparent 0 calc(100% - 1px), rgba(0, 0, 0, 0.08) 0) 0 0 / 46px 22px,
+    #f4cf86;
+  box-shadow: 0 0 0 4px #2a1d45;
+}
+.sg-sign { background: #2f3a45; padding: 8px; border-radius: 4px; box-shadow: 0 8px 0 rgba(0, 0, 0, 0.25), 0 0 0 3px #2a1d45; position: relative; z-index: 1; }
+.sg-studio .se-canvas { display: block; width: 100%; height: auto; border-radius: 2px; touch-action: none; cursor: crosshair; }
+.sg-studio .se-canvas[data-mode='erase'] { cursor: cell; }
+.sg-studio .se-canvas[data-mode='stamp'] { cursor: copy; }
+.sg-awning {
+  height: 34px; margin: 14px -6px 0; border-radius: 0 0 14px 14px;
+  background: repeating-linear-gradient(90deg, #e0453b 0 34px, #fff1d8 34px 68px);
+  box-shadow: 0 0 0 3px #2a1d45; -webkit-mask: radial-gradient(17px at 17px 100%, transparent 98%, #000) 0 0 / 34px 100%;
+}
+.sg-front { display: flex; gap: 14px; padding: 12px 10px 0; height: 70px; }
+.sg-front i { flex: 1; background: linear-gradient(135deg, #bfe6ff 0 40%, #9fd2f2 40% 55%, #bfe6ff 55%); border: 4px solid #2f4858; border-bottom: 0; }
+.sg-front i.is-door { flex: 0.45; background: #9fd2f2; }
+.sg-hint { margin: 0; font-size: 13px; color: #c9b8f0; font-weight: 600; text-align: center; }
+.sg-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 14px; background: #2a1d45; border-radius: 30px; }
+.sg-studio .se-swatches button {
+  width: 34px; height: 34px; border-radius: 50% 50% 46% 46%; border: 3px solid #fff4e0; background: var(--sw); cursor: pointer;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.2); transition: transform 0.1s;
+}
+.sg-studio .se-swatches button:hover { transform: translateY(-3px); }
+.sg-studio .se-swatches button.is-active { transform: translateY(-5px) scale(1.12); box-shadow: 0 0 0 3px #ff7eb6, inset 0 -5px 0 rgba(0, 0, 0, 0.2); }
+.sg-more { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 3px dashed #fff4e0; display: grid; place-items: center; font-size: 20px; cursor: pointer; }
+.sg-more input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* Lado derecho: texto, pintura y estilos */
+.sg-side { background: #2a1d45; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sg-side h3 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #ff7eb6; }
+.sg-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #c9b8f0; }
+.sg-field input {
+  font: 800 18px/1 ui-monospace, Consolas, monospace; text-transform: uppercase; padding: 8px 10px; border-radius: 5px;
+  border: 0; background: #fff4e0; color: #2a1d45; box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.12);
+}
+.sg-pots { display: flex; gap: 8px; }
+.sg-pot { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #c9b8f0; cursor: pointer; }
+.sg-pot input { width: 52px; height: 46px; border: 3px solid #fff4e0; border-radius: 6px 6px 14px 14px; padding: 0; background: none; cursor: pointer; }
+.sg-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sg-presets button {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 5px; cursor: pointer;
+  background: #3f2f6b; color: #fff4e0; font: inherit; font-size: 12px;
+}
+.sg-presets button i { width: 26px; height: 16px; border-radius: 3px; background: linear-gradient(90deg, var(--a) 0 50%, var(--b) 50% 75%, var(--c) 75%); box-shadow: 0 0 0 2px #fff4e0; }
+.sg-presets button:hover { background: #ff7eb6; color: #2a1d45; }
+.sg-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.sg-foot .hud-action { width: auto; padding: 10px 18px; font-size: 15px; }
+.sg-foot .se-apply { padding: 12px 26px; font-size: 16px; }
+
+@media (max-width: 1000px) {
+  .sg-body { grid-template-columns: 1fr; }
+  .sg-tools { flex-direction: row; flex-wrap: wrap; }
+  .sg-tool.sg-small { margin-top: 0; }
+}

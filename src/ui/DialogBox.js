@@ -1,0 +1,108 @@
+import { SFX } from '../audio/sfx.js';
+
+/**
+ * Caja de diálogo estilo retro (Etapa 14, idea del equipo): lo que dicen los clientes sale ABAJO,
+ * letra por letra, con un "bip" por cada par de letras. Cada tipo de cliente tiene su tono de voz.
+ *
+ * - Una sola línea a la vez; si llegan varias, se forman (máximo QUEUE) y la más vieja se descarta.
+ * - Si el mismo cliente dice algo nuevo, reemplaza lo que tenía formado.
+ * - Sobre la cabeza del cliente que habla aparece un globito "…" (SpeechBubbles en modo marcador)
+ *   para saber quién es.
+ */
+const CPS = 42; // letras por segundo
+const HOLD = 1.3; // s que se queda el texto completo (+ un poco por letra)
+const QUEUE = 2;
+
+/** Tono base de voz por tipo de cliente (Hz). */
+const VOICE = { agresivo: 170, desconfiado: 260, fiel: 330, impulsivo: 440, indeciso: 300, silencioso: 220 };
+
+export class DialogBox {
+  constructor(mount, game) {
+    this.game = game;
+    this.el = document.createElement('div');
+    this.el.className = 'hud-dialog';
+    this.el.hidden = true;
+    this.el.innerHTML = '<div class="dlg-name"></div><p class="dlg-text"><span class="dlg-shown"></span><span class="dlg-rest"></span></p><i class="dlg-next">▼</i>';
+    mount.appendChild(this.el);
+    this.nameEl = this.el.querySelector('.dlg-name');
+    this.shownEl = this.el.querySelector('.dlg-shown');
+    this.restEl = this.el.querySelector('.dlg-rest');
+    this.queue = [];
+    this.current = null;
+    game.events.on('customer:say', ({ customer, text, mood }) => this.say(customer, text, mood));
+    game.events.on('day:start', () => this.clear());
+  }
+
+  say(customer, text, mood = 'neutral') {
+    if (!text) return;
+    this.queue = this.queue.filter((l) => l.customer !== customer);
+    const line = { customer, text: String(text), mood, typed: 0, hold: 0 };
+    if (this.current?.customer === customer) {
+      this._start(line); // el mismo cliente cambia de idea: se reemplaza ya
+      return;
+    }
+    this.queue.push(line);
+    if (this.queue.length > QUEUE) this.queue.shift();
+    if (!this.current) this._start(this.queue.shift());
+  }
+
+  clear() {
+    this.queue = [];
+    this.current = null;
+    this.el.hidden = true;
+  }
+
+  /** Quién está hablando ahora (para el globito sobre su cabeza). */
+  get speaker() {
+    return this.current?.customer ?? null;
+  }
+
+  _start(line) {
+    this.current = line;
+    const type = line.customer?.type;
+    this.nameEl.textContent = type?.label ? `Cliente ${type.label.toLowerCase()}` : 'Cliente';
+    this.el.className = `hud-dialog is-${line.mood}`;
+    this.el.hidden = false;
+    this._render();
+  }
+
+  _render() {
+    const l = this.current;
+    const n = Math.floor(l.typed);
+    // El resto va invisible: la caja no cambia de tamaño mientras se escribe.
+    this.shownEl.textContent = l.text.slice(0, n);
+    this.restEl.textContent = l.text.slice(n);
+    this.el.classList.toggle('is-done', n >= l.text.length);
+  }
+
+  update(dt) {
+    const l = this.current;
+    if (!l) return;
+    if (l.customer?.state === 'gone' && l.typed >= l.text.length) l.hold = 99;
+    const before = Math.floor(l.typed);
+    if (before < l.text.length) {
+      l.typed = Math.min(l.text.length, l.typed + CPS * dt);
+      const now = Math.floor(l.typed);
+      for (let i = before; i < now; i++) {
+        const ch = l.text[i];
+        if (i % 2 === 0 && /[\p{L}\p{N}]/u.test(ch)) this._blip(l);
+      }
+      this._render();
+      return;
+    }
+    l.hold += dt;
+    if (l.hold >= HOLD + l.text.length * 0.025 || (this.queue.length && l.hold > 0.6)) {
+      const next = this.queue.shift();
+      if (next) this._start(next);
+      else this.clear();
+    }
+  }
+
+  _blip(line) {
+    // Solo después de que el jugador interactuó (si no, el navegador bloquea el audio y avisa en consola).
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    const base = VOICE[line.customer?.typeId] ?? 300;
+    const moodShift = line.mood === 'angry' ? 0.85 : line.mood === 'happy' ? 1.12 : 1;
+    SFX.blip(base * moodShift * (0.92 + Math.random() * 0.16));
+  }
+}

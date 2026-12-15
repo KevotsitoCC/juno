@@ -78,4 +78,11 @@ Etapa 13 (Tijuana y ambiente):
 - Muy de vez en cuando pasa la burrocebra por la banqueta.
 - Modelos del equipo más ligeros: `blender -b --factory-startup --python tools/blender/optimize_glb.py -- entrada.glb salida.glb 512`.
 
+Etapa 14 (dirección de arte):
+- Contornos y sombras de color al estilo pixel art 3D; edificios de Tijuana, nubes y gaviotas nuevas hechas en Blender.
+- La tienda tiene toldos de rayas, pilastras, zoclo pintado, carteles HAY HIELO / RECARGAS y cosas en la azotea.
+- Los clientes hablan en una caja abajo, letra por letra y con sonidito.
+- En celular pide girar a horizontal.
+- Regenerar el kit: `blender -b --factory-startup --python tools/blender/city_kit.py -- public/models/world [carpeta_renders]`.
+
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

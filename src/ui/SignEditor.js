@@ -1,7 +1,18 @@
 import { StoreSign, DEFAULT_SIGN } from '../building/StoreSign.js';
 
 const BRUSH_SIZES = [6, 14, 28];
-const SWATCHES = ['#fff8e7', '#1f2a36', '#e85d4a', '#f6c344', '#3fa7a0', '#4b55d9', '#5fd17a', '#c04fd9'];
+const SWATCHES = ['#fff8e7', '#1f2a36', '#e85d4a', '#f6c344', '#3fa7a0', '#4b55d9', '#5fd17a', '#c04fd9', '#ff7eb6', '#f28b3c'];
+/** Sellos: se estampan con un clic, del color del pincel. */
+const STAMPS = ['★', '♥', '✦', '●', '☀', '➜'];
+/** Estilos rápidos: solo cambian colores (el texto se queda). */
+const PRESETS = [
+  { name: 'Clásico', bg: '#e85d4a', fg: '#fff8e7', accent: '#f6c344' },
+  { name: 'Neón', bg: '#2a1d45', fg: '#ff7eb6', accent: '#7fe3ff' },
+  { name: 'Tradicional', bg: '#f6c344', fg: '#c0392b', accent: '#2e8b57' },
+  { name: 'Pastel', bg: '#bfe9dc', fg: '#3a4a8a', accent: '#ff9ec4' },
+  { name: 'Fonda', bg: '#2e8b57', fg: '#fff4e0', accent: '#e85d4a' },
+  { name: 'Nocturno', bg: '#1f2a36', fg: '#f6c344', accent: '#e85d4a' },
+];
 
 /**
  * Editor tipo Paint del letrero (vista Mercado → "Editar letrero").
@@ -20,25 +31,46 @@ export class SignEditor {
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', 'Editar letrero');
+    this.el.className = 'hud-sign sg-studio';
     this.el.innerHTML = `
-      <header class="md-head"><h2>Editar letrero</h2><button type="button" class="md-close" aria-label="Cerrar">×</button></header>
-      <p class="md-sub">Cambia el texto y los colores, o dibuja encima con el pincel. Se ve en la tienda al aplicar.</p>
-      <div class="se-stage"><canvas class="se-canvas" width="${width}" height="${height}"></canvas></div>
-      <div class="se-tools">
-        <label>Nombre <input type="text" class="se-title" maxlength="14"></label>
-        <label>Subtítulo <input type="text" class="se-subtitle" maxlength="16"></label>
-        <label>Fondo <input type="color" class="se-bg"></label>
-        <label>Letras <input type="color" class="se-fg"></label>
-        <label>Detalles <input type="color" class="se-accent"></label>
+      <div class="sg-top">
+        <span class="sg-tag">Taller de rótulos</span>
+        <h2>Pinta el letrero de tu tienda</h2>
+        <button type="button" class="sg-close md-close" aria-label="Cerrar">✕</button>
       </div>
-      <div class="se-tools se-brush">
-        <span>Pincel</span>
-        <div class="se-swatches">${SWATCHES.map((c) => `<button type="button" data-color="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('')}<input type="color" class="se-color" value="#1f2a36" aria-label="Otro color"></div>
-        <div class="se-sizes">${BRUSH_SIZES.map((s, i) => `<button type="button" data-size="${s}" aria-label="Tamaño ${i + 1}"><i style="--s:${4 + i * 5}px"></i></button>`).join('')}</div>
-        <button type="button" class="hud-action se-eraser">Borrador</button>
-        <button type="button" class="hud-action se-wipe">Borrar dibujo</button>
+      <div class="sg-body">
+        <aside class="sg-tools" aria-label="Herramientas">
+          <button type="button" class="sg-tool" data-mode="brush" title="Pincel"><b>✎</b>Pincel</button>
+          <button type="button" class="sg-tool se-eraser" data-mode="erase" title="Borrador"><b>◧</b>Borrador</button>
+          <button type="button" class="sg-tool" data-mode="stamp" title="Sellos"><b>★</b>Sellos</button>
+          <div class="sg-group"><span>Tamaño</span><div class="se-sizes">${BRUSH_SIZES.map((sz, i) => `<button type="button" data-size="${sz}" aria-label="Tamaño ${i + 1}"><i style="--s:${5 + i * 6}px"></i></button>`).join('')}</div></div>
+          <div class="sg-group sg-stamps"><span>Sello</span><div>${STAMPS.map((st) => `<button type="button" data-stamp="${st}">${st}</button>`).join('')}</div></div>
+          <button type="button" class="sg-tool sg-small se-wipe"><b>⌫</b>Borrar dibujo</button>
+        </aside>
+        <main class="sg-stage">
+          <div class="sg-facade">
+            <div class="sg-sign"><canvas class="se-canvas" width="${width}" height="${height}"></canvas></div>
+            <div class="sg-awning"></div>
+            <div class="sg-front"><i></i><i class="is-door"></i><i></i></div>
+          </div>
+          <p class="sg-hint">Dibuja directo sobre el letrero. Así se verá en la calle cuando le des <b>Aplicar</b>.</p>
+          <div class="se-swatches sg-palette" aria-label="Colores del pincel">${SWATCHES.map((c) => `<button type="button" data-color="${c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="sg-more" title="Otro color"><input type="color" class="se-color" value="#1f2a36" aria-label="Otro color">+</label></div>
+        </main>
+        <aside class="sg-side">
+          <h3>Texto</h3>
+          <label class="sg-field">Nombre <input type="text" class="se-title" maxlength="14"></label>
+          <label class="sg-field">Subtítulo <input type="text" class="se-subtitle" maxlength="16"></label>
+          <h3>Pintura</h3>
+          <div class="sg-pots">
+            <label class="sg-pot"><input type="color" class="se-bg"><span>Fondo</span></label>
+            <label class="sg-pot"><input type="color" class="se-fg"><span>Letras</span></label>
+            <label class="sg-pot"><input type="color" class="se-accent"><span>Detalles</span></label>
+          </div>
+          <h3>Estilos rápidos</h3>
+          <div class="sg-presets">${PRESETS.map((pr, i) => `<button type="button" data-preset="${i}" style="--a:${pr.bg};--b:${pr.fg};--c:${pr.accent}"><i></i>${pr.name}</button>`).join('')}</div>
+        </aside>
       </div>
-      <footer class="md-foot">
+      <footer class="sg-foot">
         <button type="button" class="hud-action se-reset">Diseño original</button>
         <button type="button" class="hud-action is-primary se-apply">Aplicar al letrero</button>
       </footer>
@@ -52,9 +84,31 @@ export class SignEditor {
     this.paint.height = height;
     this.paintCtx = this.paint.getContext('2d');
     this.inputs = { title: $('.se-title'), subtitle: $('.se-subtitle'), bg: $('.se-bg'), fg: $('.se-fg'), accent: $('.se-accent') };
-    this.brush = { color: '#1f2a36', size: BRUSH_SIZES[1], erase: false };
+    this.brush = { color: '#1f2a36', size: BRUSH_SIZES[1], erase: false, mode: 'brush', stamp: STAMPS[0] };
 
     $('.md-close').addEventListener('click', () => this.close());
+    $('.sg-tools').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-mode]');
+      if (t) {
+        this.brush.mode = t.dataset.mode;
+        this.brush.erase = t.dataset.mode === 'erase';
+        this._renderTools();
+      }
+      const st = e.target.closest('[data-stamp]');
+      if (st) {
+        this.brush.stamp = st.dataset.stamp;
+        this.brush.mode = 'stamp';
+        this.brush.erase = false;
+        this._renderTools();
+      }
+    });
+    $('.sg-presets').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-preset]');
+      if (!b) return;
+      const pr = PRESETS[Number(b.dataset.preset)];
+      for (const k of ['bg', 'fg', 'accent']) this.inputs[k].value = pr[k];
+      this._redraw();
+    });
     Object.values(this.inputs).forEach((input) => input.addEventListener('input', () => this._redraw()));
     $('.se-swatches').addEventListener('click', (e) => {
       const b = e.target.closest('[data-color]');
@@ -65,10 +119,6 @@ export class SignEditor {
       const b = e.target.closest('[data-size]');
       if (!b) return;
       this.brush.size = Number(b.dataset.size);
-      this._renderTools();
-    });
-    $('.se-eraser').addEventListener('click', () => {
-      this.brush.erase = !this.brush.erase;
       this._renderTools();
     });
     $('.se-wipe').addEventListener('click', () => {
@@ -91,6 +141,11 @@ export class SignEditor {
     this.view.addEventListener('pointerdown', (e) => {
       this.view.setPointerCapture(e.pointerId);
       last = pos(e);
+      if (this.brush.mode === 'stamp') {
+        this._stamp(last);
+        last = null; // un sello por clic
+        return;
+      }
       this._stroke(last, last);
     });
     this.view.addEventListener('pointermove', (e) => {
@@ -131,13 +186,16 @@ export class SignEditor {
   _setColor(c) {
     this.brush.color = c;
     this.brush.erase = false;
+    if (this.brush.mode === 'erase') this.brush.mode = 'brush';
     this._renderTools();
   }
 
   _renderTools() {
     this.el.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('is-active', !this.brush.erase && b.dataset.color === this.brush.color));
     this.el.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.size) === this.brush.size));
-    this.el.querySelector('.se-eraser').classList.toggle('is-primary', this.brush.erase);
+    this.el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === this.brush.mode));
+    this.el.querySelectorAll('[data-stamp]').forEach((b) => b.classList.toggle('is-active', this.brush.mode === 'stamp' && b.dataset.stamp === this.brush.stamp));
+    this.view.dataset.mode = this.brush.mode;
   }
 
   _stroke(a, b) {
@@ -152,6 +210,21 @@ export class SignEditor {
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x + 0.01, b.y);
     ctx.stroke();
+    ctx.restore();
+    this._redraw();
+  }
+
+  /** Sello: el símbolo elegido, del color del pincel, del tamaño del pincel (×4), un poco girado. */
+  _stamp(p) {
+    const ctx = this.paintCtx;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate((Math.random() - 0.5) * 0.4);
+    ctx.fillStyle = this.brush.color;
+    ctx.font = `900 ${this.brush.size * 4}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.brush.stamp, 0, 0);
     ctx.restore();
     this._redraw();
   }

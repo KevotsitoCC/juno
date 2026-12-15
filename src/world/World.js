@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './CurvedWorld.js'; // antes de compilar cualquier material: dobla el horizonte
 import { PALETTE } from './materials.js';
 import { Lighting } from './Lighting.js';
 import { Environment } from './Environment.js';
@@ -11,7 +12,7 @@ export class World {
   constructor() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(PALETTE.sky);
-    this.scene.fog = new THREE.Fog(PALETTE.sky, 45, 95);
+    this.scene.fog = new THREE.Fog(PALETTE.sky, 70, 175); // menos niebla: la curvatura ya esconde lo lejano
 
     this.lighting = new Lighting();
     this.environment = new Environment();

@@ -42,4 +42,6 @@ export const SFX = {
   },
   /** Algo encaja (tapa, palito, protector, vaso en la cafetera). */
   click: () => tone(900, 0.05, { type: 'triangle', gain: 0.07 }),
+  /** Voz retro de los diálogos: un bip cortito por letra (freq = tono del cliente). */
+  blip: (freq) => tone(freq, 0.045, { type: 'square', gain: 0.022 }),
 };

@@ -105,8 +105,9 @@ export function meterUV(geometry, offset = new THREE.Vector3()) {
  * Cada caja tiene su geometría (no se comparte) porque sus UV dependen de su posición.
  * `origin` suma la posición del grupo padre para alinear texturas entre grupos.
  */
-export function meterBox({ w, h, d, material, x = 0, y = 0, z = 0, cast = true, receive = true, origin = null }) {
-  const geo = new THREE.BoxGeometry(w, h, d);
+export function meterBox({ w, h, d, material, x = 0, y = 0, z = 0, cast = true, receive = true, origin = null, segW = 1 }) {
+  // segW: cortes a lo largo de X (las piezas largas los necesitan para doblarse con el mundo curvo).
+  const geo = new THREE.BoxGeometry(w, h, d, segW);
   const off = new THREE.Vector3(x, y + h / 2, z);
   if (origin) off.add(origin);
   meterUV(geo, off);

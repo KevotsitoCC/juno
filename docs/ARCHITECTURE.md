@@ -275,5 +275,36 @@ El equipo eligió el estilo **B · low poly con texturas gastadas**. Ya está ap
 - **Cielo:** `world/Sky.js`: domo con degradado (horizonte = color de `DayCycle`), sol y luna (sprites), estrellas de noche,
   10 nubes que avanzan y parvadas de pájaros cada 14–40 s de día (`sky.spawnFlock()` para probar).
 
+## Etapa 14 — Dirección de arte: Tijuana con personalidad (2026-12-15)
+Referencia del equipo: el pixel art 3D de *Lia's Rolling Club* (contornos, sombras de color, texturas marcadas),
+pero de día y con paleta de colonia tijuanense: no tan oscuro.
+- **Pase de estilo** (`core/PixelArt.js`, siempre activo): contorno lila oscuro en las siluetas (segunda diferencia de la
+  profundidad, así los pisos inclinados no se rayan; se desvanece de 45 a 120 m), sombras que tiran a lila y +12 % de color.
+  El filtro pixel art sigue siendo opcional encima. Ajustes en `STYLE`.
+- **Kit de la ciudad** (`tools/blender/city_kit.py` → `public/models/world/city_kit.glb`, 0.9 MB, cargado por `world/CityKit.js`
+  sin detener la pantalla de carga): 6 edificios por pisos (cornisas, ventanas con marco, repisa y cortina, herrería,
+  minisplits, balcones, tinacos, castillos con varilla, antenas, letreros DENTISTA / CAMBIO $ / TACOS / LLANTERA),
+  3 nubes de base plana con 3 tonos pintados, la gaviota y las piezas para vestir la tienda. Atlas pixel art de 60 px ×4.
+- **Tienda**: `Store._dress()` agrega frontón escalonado, pilastras, zoclo en zigzag, toldos de rayas con orilla de ondas,
+  carteles HAY HIELO / RECARGAS, medidor de luz, minisplit, cilindro de gas, barda ABARROTES y en la azotea tinaco, varillas y antena.
+- **Vecinos**: los edificios del centro se cambian por los del kit (hueco para el Arco) y las azoteas de los locales se visten.
+- **Gaviotas** (`world/Gulls.js`): aleteo asimétrico con overshoot, puntas con retraso, planeo con anticipación, balanceo.
+- **Diálogos** (`ui/DialogBox.js`): caja retro abajo, letra por letra, bip con tono por tipo de cliente (`SFX.blip`).
+  `ui/SpeechBubbles.js` ahora solo muestra un globito … sobre quien habla.
+- **Celular**: `ui/RotateHint.js` pide girar a horizontal (en Android intenta fijar la orientación; iPhone no lo permite
+  desde la web y se explica el bloqueo de rotación). En pantallas bajas la interfaz se encoge (provisional).
+
+### Etapa 14 — segunda vuelta (revisión del equipo)
+- **Pixel art más fino**: el tamaño del pixel ya no es fijo (4); se buscan ~380 filas de arte (2–4 px CSS), así los textos y lo lejano se leen.
+- **Mundo curvo** (`world/CurvedWorld.js`): el horizonte se cae como en un planeta chiquito. Parche global de `project_vertex`,
+  plano en 18 m alrededor de la tienda (clics exactos). Menos niebla (70–175 m), piso de 320 m y calle subdivididos,
+  y un anillo de 19 edificios más mirando a la tienda. `JU_FLAT` deja planos estrellas y nubes.
+- **Mercado**: la cámara mira un poco más arriba (se ven nubes y gaviotas bajo la barra) y sigue al mouse; hacia arriba gira más.
+- **Z-fighting**: near de la cámara 0.05 → 0.1; en el kit, vidrios, cortinas, cortinas metálicas y zoclos separados ≥ 2 cm de la pared;
+  se quitó el frontón escalonado (asomaba por la azotea) y el cilindro de gas quedó sobre la banqueta.
+- **Taller de rótulos** (`ui/SignEditor.js`): editor del letrero a pantalla completa con fachada en miniatura, herramientas
+  (pincel, borrador, sellos ★ ♥ ✦ ● ☀ ➜), latas de pintura, estilos rápidos (Clásico, Neón, Tradicional, Pastel, Fonda, Nocturno).
+- En el cajón, la etiqueta "Caja del cambio" ya no se encima con "⌃ Mostrador".
+
 ## Estilo visual
 - Render HD con filtro **pixel art** opcional (activo por defecto, pedido del equipo el 2026-12-14). Los estilos PS1 y CRT se quitaron antes.

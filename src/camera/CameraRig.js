@@ -25,7 +25,7 @@ function lookQuaternion(eye, target, out = new THREE.Quaternion()) {
  */
 export class CameraRig {
   constructor(aspect) {
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.05, 150);
+    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 150); // near 0.1: el doble de precisión de profundidad de lejos (menos z-fighting)
     this.aspect = aspect;
     this._pos = new THREE.Vector3();
     this._quat = new THREE.Quaternion();

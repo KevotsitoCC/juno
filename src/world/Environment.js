@@ -21,8 +21,8 @@ export class Environment {
   }
 
   _ground() {
-    // Pasto con textura (UV en metros); si no cargó, color liso.
-    const ground = new THREE.Mesh(meterUV(new THREE.PlaneGeometry(120, 120, 24, 24)), surface('grass'));
+    // Pasto con textura (UV en metros); si no cargó, color liso. Grande y con muchos vértices: se dobla con el mundo curvo.
+    const ground = new THREE.Mesh(meterUV(new THREE.PlaneGeometry(320, 320, 64, 64)), surface('grass'));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.group.add(ground);
@@ -39,13 +39,13 @@ export class Environment {
     this.group.add(meterBox({ w: 40, h: 0.16, d: 0.25, material: surface('concrete', PALETTE.curb), z: front + 4.1, cast: false }));
     // Calle.
     const roadZ = front + 8;
-    this.group.add(meterBox({ w: 120, h: 0.07, d: 7.5, material: surface('asphalt'), z: roadZ, cast: false }));
+    this.group.add(meterBox({ w: 240, h: 0.07, d: 7.5, material: surface('asphalt'), z: roadZ, cast: false, segW: 48 }));
     const stripe = surface('paint', PALETTE.stripe);
-    for (let x = -36; x <= 36; x += 4) {
+    for (let x = -60; x <= 60; x += 4) {
       this.group.add(meterBox({ w: 2, h: 0.085, d: 0.18, material: stripe, x, z: roadZ, cast: false }));
     }
     // Banqueta del otro lado de la calle.
-    this.group.add(meterBox({ w: 120, h: 0.12, d: 3, material: sidewalk, z: roadZ + 5.25, cast: false }));
+    this.group.add(meterBox({ w: 240, h: 0.12, d: 3, material: sidewalk, z: roadZ + 5.25, cast: false, segW: 48 }));
   }
 
   _tree(x, z, scale = 1, alt = false) {

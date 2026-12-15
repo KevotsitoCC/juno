@@ -5,6 +5,9 @@
 import './ui/styles.css';
 import { Game } from './core/Game.js';
 import { Assets } from './world/models/Assets.js';
+import { installRotateHint } from './ui/RotateHint.js';
+
+installRotateHint();
 
 const loading = document.createElement('div');
 loading.className = 'juno-loading';
