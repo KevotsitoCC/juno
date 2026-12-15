@@ -16,7 +16,7 @@ const STEPS = [
   {
     art: 'market',
     title: 'Abre la tienda',
-    text: 'Haz clic en el letrerito <b>ABIERTO / CERRADO</b> que cuelga en la puerta (o en "Abrir mercado"). Ojo: el reloj corre aunque esté cerrada.',
+    text: 'Haz clic en el letrerito <b>ABIERTO / CERRADO</b> que cuelga en la puerta (o en el botón <b>Abrir tienda</b> de abajo). Ojo: el reloj corre aunque esté cerrada.',
     wait: 'market:status',
     when: ({ isOpen }) => isOpen,
   },
@@ -43,7 +43,7 @@ const STEPS = [
   {
     art: 'restock',
     title: 'Mantén la tienda surtida',
-    text: 'Pide mercancía desde Mercado y acomódala a mano en la vista <b>Reponer</b>. El mayorista te fía más unidades si tu <b>reputación</b> sube. Al cerrar verás el resumen del día.',
+    text: 'En la caja, voltea a la derecha: ahí está la <b>computadora</b>. Con ella pides mercancía, ves tu dinero, revisas los estantes y acomodas la tienda. Las cajas del pedido llegan afuera: haz clic en ellas. Si tu <b>reputación</b> sube, el mayorista te fía más.',
     next: '¡A vender!',
   },
 ];

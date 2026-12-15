@@ -67,8 +67,24 @@ function clink(base, gain, delay = 0) {
 }
 
 export const SFX = {
+  /** Algo aparece de golpe (unidad que cae en la repisa, caja que entra). step sube el tono. */
+  pop: (step = 0) => {
+    const f = 520 * 2 ** (Math.min(step, 14) / 12);
+    tone(f, 0.05, { type: 'triangle', gain: 0.045 });
+    tone(f * 1.5, 0.05, { type: 'sine', gain: 0.03, delay: 0.03 });
+  },
+  /** Caja que se mete a la bodega: "fup" de cartón. */
+  whoosh: () => noise(0.22, { gain: 0.06, from: 600, to: 2400, q: 0.7 }),
+  /** Puerta de refri que se abre (succión del empaque). */
+  fridgeOpen: () => noise(0.18, { gain: 0.05, from: 300, to: 900, q: 1.2 }),
   /** "Bip" del escáner de la caja. */
   scan: () => tone(1760, 0.09, { type: 'square', gain: 0.05 }),
+  // Impresora de tickets: un "chu" corto por renglón (Etapa 16: cierre del día).
+  print: () => {
+    noise(0.05, { gain: 0.035, from: 1400, to: 2600, q: 2 });
+    tone(190, 0.04, { type: 'square', gain: 0.018 });
+  },
+  tear: () => noise(0.16, { gain: 0.05, from: 2600, to: 900, q: 0.8 }),
   /** Error: producto sin escanear. */
   error: () => {
     tone(220, 0.14, { type: 'sawtooth', gain: 0.04 });

@@ -70,4 +70,7 @@ export const ECONOMY_CONFIG = {
   dailyUnits: { base: 60, perRep: 2.4 },
   // "Reponer toda la tienda" de golpe cuesta tiempo: de min a max horas según cuánto acomodas.
   restockAllHours: { min: 2, max: 3, unitsForMax: 300 },
+  // Recibo de luz (gasto fijo, Etapa 15): se cobra al cerrar CADA día, abras o no la tienda.
+  // Los refris nunca se apagan; las lámparas y la caja, casi. Pesos por día.
+  electricity: { base: 30, perFridge: 18, perCoffee: 8 },
 };

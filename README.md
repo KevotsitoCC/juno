@@ -75,7 +75,7 @@ Etapa 12 (café del documento JUNO 2D y pendientes del equipo):
 Etapa 13 (Tijuana y ambiente):
 - Los clientes también piden pizza, hot dog o maruchan aunque no tengas: si no hay, pierdes esa venta. Pídelos en Mercado → Pedir mercancía.
 - El Arco de Tijuana se ve al fondo. El cielo tiene nubes, sol, luna, estrellas y de vez en cuando pasan pájaros.
-- Muy de vez en cuando pasa la burrocebra por la banqueta.
+- Muy de vez en cuando pasa la burrocebra por la calle.
 - Modelos del equipo más ligeros: `blender -b --factory-startup --python tools/blender/optimize_glb.py -- entrada.glb salida.glb 512`.
 
 Etapa 14 (dirección de arte):
@@ -84,5 +84,22 @@ Etapa 14 (dirección de arte):
 - Los clientes hablan en una caja abajo, letra por letra y con sonidito.
 - En celular pide girar a horizontal.
 - Regenerar el kit: `blender -b --factory-startup --python tools/blender/city_kit.py -- public/models/world [carpeta_renders]`.
+
+Etapa 15 (lista del equipo, primera parte):
+- Manage: arrastra en el piso para girar la vista, rueda o pellizco para acercar, Q / E y + / −, o los botones del panel. Arrastra un mueble para moverlo.
+- Toca la reputación (⭐) para ver qué la sube, qué la baja, para qué sirve y qué pasó hoy. Cada cambio sale flotando con su motivo.
+- Recibo de luz: se cobra al cerrar cada día, abras o no ($30 + $18 por refri + $8 la cafetera). Un día sin abrir sale en pérdida.
+- Los postes alumbran de noche.
+
+Etapa 16 (la computadora y una interfaz más limpia):
+- En la caja, voltea a la derecha (o `D`): ahí está la computadora. "Usar computadora" (o clic en el monitor, o `S`) la prende.
+  Apps: Mayorista (pedir), Banco (dinero, días y reputación), Estantes (mapa → Reponer), Plano (→ Manage), Libreta y Ajustes. El reloj sigue corriendo: si llega un cliente sale un aviso.
+- Mercado solo tiene dos botones grandes abajo (abrir/cerrar o empezar el día, y el letrero). Las cajas del proveedor tienen una flecha: clic y entran brincando a la bodega.
+- Ya no está la cajita de abajo a la izquierda. Reponer tiene un minimapa para saltar entre muebles y esconde lo que tapa; los refris abren sus puertas y los productos caen uno por uno.
+- La libreta es una libreta: hojas rayadas, espiral, separadores y letra a mano (Gochi Hand, licencia OFL, en `public/fonts`).
+- Mayorista en lista: tocas un producto y lo ves girando en 3D (arrástralo para girarlo) con lo que cuesta, en cuánto lo vendes y + / −.
+- Arriba ya no están dinero ni reputación (viven en la compu y en la pantallita del monitor: ★ y $). El reloj es un reloj de pared con "Día N" y sol o luna.
+- "Empezar día": la cámara mira al cielo y amanece. "Abrir tienda" (la primera vez del día): acercamiento al letrero que pasa a ABIERTO.
+- Mercado tiene "Entrar a la tienda". El cierre del día sale impreso como ticket, renglón por renglón (clic = sale todo).
 
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

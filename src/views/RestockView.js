@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { BaseView } from './BaseView.js';
 import { CASHIER_SPOT } from '../camera/cameraPresets.js';
 import { computeRestockStops, nearestStop, arcPath } from '../restock/restockStops.js';
@@ -27,6 +28,8 @@ export class RestockView extends BaseView {
     });
     this.stops = [];
     this.index = 0;
+    this.startAt = null; // mueble con el que empezar (desde la compu)
+    this._hidden = []; // muebles que tapaban la vista (Etapa 16)
   }
 
   get stop() {
@@ -47,8 +50,57 @@ export class RestockView extends BaseView {
   enter(opts = {}) {
     this.refreshStops();
     if (opts.previous?.id === 'cashier') this.index = nearestStop(this.stops, CASHIER_SPOT[0], CASHIER_SPOT[2]);
+    if (this.startAt) {
+      const i = this.stops.findIndex((s) => s.furnitureId === this.startAt);
+      if (i >= 0) this.index = i;
+      this.startAt = null;
+    }
     super.enter(opts);
     this._emit();
+  }
+
+  exit(opts) {
+    this._occlude(null);
+    super.exit?.(opts);
+  }
+
+  /**
+   * Esconde los muebles que quedan entre la cámara y el mueble que se repone
+   * (p. ej. un refri tapado por unas canastas). Se vuelven a ver al cambiar de mueble o salir.
+   */
+  _occlude(stop) {
+    for (const o of this._hidden) o.visible = true;
+    this._hidden = [];
+    if (!stop) return;
+    const { furniture } = this.game;
+    const target = furniture.items.get(stop.furnitureId)?.object;
+    if (!target) return;
+    const eye = new THREE.Vector3(...stop.position);
+    const tBox = new THREE.Box3().setFromObject(target);
+    const c = tBox.getCenter(new THREE.Vector3());
+    // Puntos del frente del mueble: centro y orillas, abajo y arriba.
+    const pts = [];
+    for (const fx of [0.08, 0.5, 0.92]) for (const fy of [0.2, 0.75]) pts.push(new THREE.Vector3(
+      THREE.MathUtils.lerp(tBox.min.x, tBox.max.x, fx), THREE.MathUtils.lerp(tBox.min.y, tBox.max.y, fy), THREE.MathUtils.lerp(tBox.min.z, tBox.max.z, fx)));
+    pts.push(c);
+    const ray = new THREE.Ray();
+    const hit = new THREE.Vector3();
+    const box = new THREE.Box3();
+    for (const it of furniture.items.values()) {
+      if (it.exterior || it.id === stop.furnitureId) continue;
+      box.setFromObject(it.object).expandByScalar(-0.03);
+      const blocks = box.containsPoint(eye) || pts.some((p) => {
+        ray.origin.copy(eye);
+        ray.direction.subVectors(p, eye);
+        const len = ray.direction.length();
+        ray.direction.normalize();
+        return ray.intersectBox(box, hit) && hit.distanceTo(eye) < len - 0.25;
+      });
+      if (blocks) {
+        it.object.visible = false;
+        this._hidden.push(it.object);
+      }
+    }
   }
 
   /** Del mostrador a los estantes: la cámara pasa por encima de los muebles. */
@@ -82,6 +134,7 @@ export class RestockView extends BaseView {
   }
 
   _emit() {
+    this._occlude(this.stop);
     this.game.events.emit('restock:stop', { stop: this.stop, index: this.index, total: this.stops.length });
   }
 }

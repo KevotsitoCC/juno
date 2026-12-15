@@ -14,6 +14,7 @@ export class MarketView extends BaseView {
       id: 'market',
       label: 'Mercado',
       key: '1',
+      inNav: true,
       preset: CAMERA_PRESETS.market,
       cutaway: [],
       roof: true,
@@ -32,7 +33,7 @@ export class MarketView extends BaseView {
 
   update(dt) {
     super.update?.(dt);
-    if (this.game.views.current !== this || this._mouse.held) return;
+    if (this.game.views.current !== this || this._mouse.held || this.game.cinematic) return;
     const ease = (v) => Math.sign(v) * Math.min(1, Math.abs(v)) ** 1.6; // suave al centro
     const y = ease(this._mouse.y);
     const pitch = y < 0 ? -y * FREE_LOOK.up : -y * FREE_LOOK.down;

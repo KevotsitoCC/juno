@@ -184,4 +184,27 @@ export class DayCycle {
     const angle = p * Math.PI;
     sun.position.set(Math.cos(angle) * 18, 8 + Math.sin(angle) * 16, 14);
   }
+
+  /**
+   * Amanecer para la cinemática de "Empezar día" (Etapa 16): k = 0 es la noche del cierre (22:00)
+   * y k = 1 la mañana de apertura. El sol sale por el este y la luna y las estrellas se apagan.
+   */
+  sunrise(k) {
+    const a = LIGHT_KEYS[LIGHT_KEYS.length - 1];
+    const b = LIGHT_KEYS[0];
+    const t = THREE.MathUtils.smoothstep(k, 0.15, 1);
+    const { sun, hemi } = this.lighting;
+    sun.color.copy(_c1.setHex(a[1]).lerp(_c2.setHex(b[1]), t));
+    sun.intensity = THREE.MathUtils.lerp(a[2], b[2], t);
+    hemi.intensity = THREE.MathUtils.lerp(a[3], b[3], t);
+    const sky = _c1.setHex(a[4]).lerp(_c2.setHex(b[4]), t);
+    this.scene.background.copy(sky);
+    this.scene.fog.color.copy(sky);
+    const night = 1 - THREE.MathUtils.smoothstep(k, 0.05, 0.75);
+    this.night = night;
+    this.lighting.setNight?.(night);
+    this.events.emit('day:light', { night });
+    const angle = THREE.MathUtils.lerp(-0.35, 0.42, k); // de bajo el horizonte a las 8:00
+    sun.position.set(Math.cos(angle) * 18, 8 + Math.sin(angle) * 16, 14);
+  }
 }

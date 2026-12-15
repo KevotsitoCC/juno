@@ -5,6 +5,7 @@
  *  - Mercancía del proveedor esperando afuera.
  */
 import { PRODUCTS_BY_ID } from '../data/products.js';
+import { formatMoney } from '../data/money.js';
 
 const LEAVE_MESSAGES = {
   impatient: 'Un cliente se cansó de esperar y se fue.',
@@ -32,7 +33,8 @@ export class Notices {
     game.events.on('checkout:prepMissing', ({ product }) =>
       this.toast(`Un cliente quería ${product.name.toLowerCase()} y no había en la bodega. Pídelo en Mercado → Pedir mercancía.`),
     );
-    game.events.on('burrocebra:passing', () => this.toast('¡Mira la banqueta! Va pasando la burrocebra.'));
+    game.events.on('bill:paid', ({ amount }) => this.toast(`💡 Recibo de luz del día: −${formatMoney(amount)}. Los refris siguen prendidos aunque cierres.`));
+    game.events.on('burrocebra:passing', () => this.toast('¡Mira la calle! Va pasando la burrocebra.'));
     game.events.on('checkout:notScanned', ({ product }) => this.toast(`Primero pasa ${product.name.toLowerCase()} por el escáner.`));
     game.events.on('customers:closing', ({ inside, delta }) =>
       this.toast(`Hora de cierre: ${inside} cliente(s) seguían adentro y se fueron sin comprar. Reputación ${delta.toFixed(1)}.`),

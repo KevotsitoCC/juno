@@ -1,0 +1,185 @@
+import { PRODUCTS, CATEGORIES, STORAGE_TYPES } from '../../data/products.js';
+import { ECONOMY_CONFIG } from '../../data/gameConfig.js';
+import { SUPPLIERS, SUPPLIERS_BY_ID, supplierUnitCost } from '../../data/suppliers.js';
+import { formatMoney } from '../../data/money.js';
+import { ProductViewer } from './ProductViewer.js';
+
+const CAT_ICON = { meat: '🍗', dairy: '🥛', produce: '🍅', canned: '🥫', candy: '🍬', chips: '🥔', drinks: '🥤', hot: '🔥' };
+
+/**
+ * App "Mayorista" de la computadora (Etapa 16; antes era el panel "Pedir mercancía" de Mercado).
+ *  - Izquierda: lista de productos (nombre, cuánto ganas y cuántos te quedan). Clic = verlo.
+ *  - Derecha: el producto girando en 3D, cuánto cuesta, en cuánto lo vendes, cuántos tienes y + / −.
+ *  - Abajo: proveedor, límite del día, total y comprar. El pedido llega en cajas afuera de la tienda.
+ */
+export class OrderApp {
+  constructor(game) {
+    this.game = game;
+    this.packs = new Map(); // productId → paquetes
+    this.supplierId = SUPPLIERS[0].id;
+    this.category = 'all';
+    const list = PRODUCTS.filter((p) => !p.noStock);
+    this.selected = list[0]?.id;
+    this.viewer = new ProductViewer();
+
+    this.el = document.createElement('div');
+    this.el.className = 'oa';
+    this.el.innerHTML = `
+      <div class="oa-cats" role="tablist">
+        <button type="button" data-cat="all">Todo</button>
+        ${Object.entries(CATEGORIES).filter(([c]) => list.some((p) => p.category === c)).map(([c, label]) => `<button type="button" data-cat="${c}">${label}</button>`).join('')}
+      </div>
+      <div class="oa-main">
+        <ul class="oa-list" role="listbox"></ul>
+        <aside class="oa-detail">
+          <div class="oa-view"></div>
+          <h3 class="oa-name"></h3>
+          <p class="oa-unit"></p>
+          <dl class="oa-nums">
+            <div><dt>Te cuesta</dt><dd class="oa-cost"></dd></div>
+            <div><dt>Lo vendes</dt><dd class="oa-price"></dd></div>
+            <div class="is-win"><dt>Ganas</dt><dd class="oa-profit"></dd></div>
+          </dl>
+          <p class="oa-have"><span class="oa-shelf" title="En estantes"></span><span class="oa-back" title="En bodega"></span><span class="oa-where"></span></p>
+          <div class="oa-step"><button type="button" data-step="-1" aria-label="Menos">−</button><span class="oa-n">0</span><button type="button" data-step="1" aria-label="Más">+</button></div>
+        </aside>
+      </div>
+      <footer class="oa-foot">
+        <div class="oa-sup" role="radiogroup" aria-label="Proveedor">
+          ${SUPPLIERS.map((s) => `<button type="button" data-sup="${s.id}" title="${s.note}"><b>${s.name}</b><small>${s.delivery === 'now' ? '⚡ llega hoy' : '🌙 llega mañana · más barato'}</small></button>`).join('')}
+        </div>
+        <div class="oa-limit" title="El mayorista te fía más unidades cuando tu tienda tiene mejor reputación."><i><s></s></i><span></span></div>
+        <div class="oa-buyrow"><span class="oa-total">$0</span><button type="button" class="os-btn is-primary oa-buy">Comprar</button></div>
+      </footer>`;
+    this.listEl = this.el.querySelector('.oa-list');
+    this.detail = this.el.querySelector('.oa-detail');
+    this.el.querySelector('.oa-view').appendChild(this.viewer.el);
+    this.listEl.innerHTML = list
+      .map(
+        (p) => `<li class="oa-row" role="option" data-id="${p.id}" data-cat="${p.category}" tabindex="0">
+          <i>${CAT_ICON[p.category] ?? '📦'}</i><b>${p.name}</b><em class="oa-rprofit"></em><span class="oa-rstock"></span><span class="oa-rn"></span>
+        </li>`,
+      )
+      .join('');
+
+    this.el.querySelector('.oa-cats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      this.category = b.dataset.cat;
+      const first = [...this.listEl.children].find((r) => this.category === 'all' || r.dataset.cat === this.category);
+      if (first && !this._visible(this.selected)) this.selected = first.dataset.id;
+      this.refresh();
+    });
+    const pick = (e) => {
+      const row = e.target.closest('[data-id]');
+      if (!row) return;
+      this.selected = row.dataset.id;
+      this.refresh();
+    };
+    this.listEl.addEventListener('click', pick);
+    this.listEl.addEventListener('keydown', (e) => e.key === 'Enter' && pick(e));
+    this.el.querySelector('.oa-sup').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sup]');
+      if (!b) return;
+      this.supplierId = b.dataset.sup;
+      this.refresh();
+    });
+    this.detail.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-step]');
+      if (!btn || !this.selected) return;
+      const id = this.selected;
+      const n = Math.max(0, Math.min(ECONOMY_CONFIG.maxPacksPerLine, (this.packs.get(id) ?? 0) + Number(btn.dataset.step)));
+      this.packs.set(id, n);
+      this.refresh();
+    });
+    this.el.querySelector('.oa-buy').addEventListener('click', () => this._buy());
+    for (const ev of ['wallet:changed', 'inventory:changed', 'prices:changed', 'supplier:changed']) game.events.on(ev, () => this.el.isConnected && this.refresh());
+  }
+
+  _visible(id) {
+    const p = PRODUCTS.find((x) => x.id === id);
+    return !!p && (this.category === 'all' || p.category === this.category);
+  }
+
+  _lines() {
+    return [...this.packs].filter(([, n]) => n > 0).map(([productId, packs]) => ({ productId, packs }));
+  }
+
+  /** Lo que hay en estantes (null si no se acomoda en ningún mueble que tengas). */
+  _onShelf(id, carried) {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (p.storage === 'prep') return null;
+    return carried.has(id) ? this.game.inventory.onShelves(id) : null;
+  }
+
+  refresh() {
+    const { inventory, wallet, supplier } = this.game;
+    const sup = SUPPLIERS_BY_ID[this.supplierId];
+    this.el.querySelectorAll('[data-cat]').forEach((b) => b.tagName === 'BUTTON' && b.classList.toggle('is-on', b.dataset.cat === this.category));
+    this.el.querySelectorAll('[data-sup]').forEach((b) => b.classList.toggle('is-on', b.dataset.sup === this.supplierId));
+    const carried = new Set(inventory.carriedProducts());
+
+    for (const row of this.listEl.children) {
+      const id = row.dataset.id;
+      const p = PRODUCTS.find((x) => x.id === id);
+      row.hidden = this.category !== 'all' && row.dataset.cat !== this.category;
+      const profit = p.price - supplierUnitCost(p, sup);
+      const pr = row.querySelector('.oa-rprofit');
+      pr.textContent = `${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}`;
+      pr.classList.toggle('is-loss', profit < 0);
+      const shelf = this._onShelf(id, carried);
+      row.querySelector('.oa-rstock').textContent = `📦 ${(shelf ?? 0) + inventory.inBackstock(id)}`;
+      const n = this.packs.get(id) ?? 0;
+      row.querySelector('.oa-rn').textContent = n ? `×${n * ECONOMY_CONFIG.packSize}` : '';
+      row.classList.toggle('is-picked', n > 0);
+      row.classList.toggle('is-out', shelf === 0);
+      row.classList.toggle('is-sel', id === this.selected);
+      row.setAttribute('aria-selected', String(id === this.selected));
+    }
+
+    // Ficha del producto elegido.
+    const p = PRODUCTS.find((x) => x.id === this.selected);
+    this.detail.hidden = !p;
+    if (p) {
+      const cost = supplierUnitCost(p, sup);
+      const profit = p.price - cost;
+      this.detail.querySelector('.oa-name').textContent = p.name;
+      this.detail.querySelector('.oa-unit').textContent = p.unit ?? '';
+      this.detail.querySelector('.oa-cost').textContent = `$${formatMoney(cost)}`;
+      this.detail.querySelector('.oa-price').textContent = `$${formatMoney(p.price)}`;
+      const pr = this.detail.querySelector('.oa-profit');
+      pr.textContent = `${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}`;
+      pr.parentElement.classList.toggle('is-loss', profit < 0);
+      const shelf = this._onShelf(p.id, carried);
+      const shelfEl = this.detail.querySelector('.oa-shelf');
+      shelfEl.textContent = shelf === null ? '' : `🏪 ${shelf}`;
+      shelfEl.classList.toggle('is-out', shelf === 0);
+      this.detail.querySelector('.oa-back').textContent = `📦 ${inventory.inBackstock(p.id)}`;
+      this.detail.querySelector('.oa-where').textContent = STORAGE_TYPES[p.storage]?.label ?? '';
+      const n = this.packs.get(p.id) ?? 0;
+      this.detail.querySelector('.oa-n').textContent = n ? `${n} × ${ECONOMY_CONFIG.packSize}` : '0';
+      this.detail.classList.toggle('is-picked', n > 0);
+      this.viewer.show(p.id, CAT_ICON[p.category] ?? '📦');
+    }
+
+    const total = supplier.quote(this._lines(), this.supplierId);
+    const units = supplier.unitsOf(this._lines());
+    const left = supplier.remainingToday;
+    const over = units > left;
+    const limit = this.el.querySelector('.oa-limit');
+    limit.querySelector('s').style.width = `${Math.min(100, (units / Math.max(1, left)) * 100)}%`;
+    limit.querySelector('span').textContent = `${units} / ${left} unidades hoy`;
+    limit.classList.toggle('is-over', over);
+    this.el.querySelector('.oa-total').textContent = `$${formatMoney(total)}`;
+    const buy = this.el.querySelector('.oa-buy');
+    buy.disabled = !total || !wallet.canAfford(total) || over;
+    buy.textContent = over ? 'Pasa tu límite' : total && !wallet.canAfford(total) ? 'No alcanza' : sup.delivery === 'now' ? 'Comprar' : 'Comprar (mañana)';
+  }
+
+  _buy() {
+    if (!this.game.supplier.order(this._lines(), this.supplierId)) return;
+    this.packs.clear();
+    this.refresh();
+    this.onBought?.();
+  }
+}

@@ -20,6 +20,7 @@ export class CashierView extends BaseView {
       id: 'cashier',
       label: 'Cajero',
       key: '2',
+      inNav: true,
       looks: CASHIER_LOOKS,
       cutaway: [],
       roof: true,
@@ -30,6 +31,7 @@ export class CashierView extends BaseView {
     this.lookIndex = 0;
     this.tilted = false; // mirando al cajón
     this.coffeeMode = false; // acercado a la cafetera (servir café a mano)
+    this.nextLook = null; // al entrar, mirar aquí (p. ej. 'computer' al volver de Reponer o Manage)
     this._focusTimer = 0;
     this._mouse = { x: 0, y: 0 };
 
@@ -86,7 +88,7 @@ export class CashierView extends BaseView {
   _updateFreeLook() {
     const rig = this.game.cameraRig;
     if (this.game.views.current !== this) return;
-    if (this.tilted || this._focusTimer > 0) return rig.setLookOffset(0, 0);
+    if (this.tilted || this._focusTimer > 0 || this.game.computer?.isOpen) return rig.setLookOffset(0, 0);
     if (this.game.cashierInput?.drag || this.game.cashierInput?.coffeeDrag != null) return;
     const k = this.coffeeMode ? 0.45 : 1; // de cerca, la cafetera se mueve menos
     const ease = (v) => Math.sign(v) * Math.min(1, Math.abs(v)) ** 1.4; // suave al centro
@@ -148,11 +150,13 @@ export class CashierView extends BaseView {
   customTransition(previous) {
     if (previous.id !== 'restock') return null;
     const eye = this.game.cameraRig.camera.position.toArray();
-    return { duration: 1.4, path: arcPath(eye, this.looks[0].position) };
+    return { duration: 1.4, path: arcPath(eye, this.currentLook.position) };
   }
 
   enter(opts) {
-    this.lookIndex = 0; // siempre se entra mirando al mostrador
+    // Se entra mirando al mostrador (o a la compu, si se viene de ella).
+    this.lookIndex = Math.max(0, this.looks.findIndex((l) => l.id === this.nextLook));
+    this.nextLook = null;
     this.tilted = false;
     this.coffeeMode = false;
     super.enter(opts);
@@ -164,7 +168,7 @@ export class CashierView extends BaseView {
    * Se ignora mientras la cámara todavía se mueve (evita giros repetidos por hover).
    */
   turn(dir) {
-    if (this.tilted || this._busy) return;
+    if (this.tilted || this._busy || this.game.computer?.isOpen) return;
     if (this.game.coffee?.carry) return; // con el café en la mano, voltea solo
     this.coffeeMode = false;
     const from = this.currentLook;
@@ -175,10 +179,28 @@ export class CashierView extends BaseView {
     this.game.events.emit('cashier:look', to);
   }
 
+  /** Voltea directo a un punto de vista por id ('counter', 'computer', 'prep'). */
+  lookAt(id) {
+    const i = this.looks.findIndex((l) => l.id === id);
+    if (i < 0) return;
+    const from = this.activeLook;
+    this.lookIndex = i;
+    this.tilted = false;
+    this.coffeeMode = false;
+    this.game.cameraRig.goTo(this.currentLook, { duration: TURN_DURATION, via: this._sidePoint(from, this.currentLook, 1) });
+    this.game.events.emit('cashier:look', this.currentLook);
+  }
+
   /** Mirar abajo (cajón) o arriba (mostrador). dir: 1 = abajo, -1 = arriba. */
   tilt(dir) {
     if (this._busy) return;
     const down = dir > 0;
+    // Frente a la compu: abajo = usarla; arriba = salir de ella.
+    if (this.currentLook.id === 'computer') {
+      if (down) this.game.computer?.open();
+      else this.game.computer?.close();
+      return;
+    }
     // Desde el mueble de atrás: abajo = acercarse a la cafetera; arriba = alejarse.
     if (this.currentLook.id === 'prep' && !this.tilted) {
       if (down) return this.focusCoffee();

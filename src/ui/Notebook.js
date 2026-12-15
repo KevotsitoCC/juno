@@ -1,6 +1,5 @@
 import { CONCEPTS } from '../edu/concepts.js';
 import { formatMoney } from '../data/money.js';
-import { ICONS } from './illustrations.js';
 
 /**
  * "Libreta del emprendedor": la parte educativa a la vista del jugador.
@@ -16,17 +15,19 @@ export class Notebook {
     this.el = document.createElement('section');
     this.el.className = 'hud-modal hud-notebook';
     this.el.hidden = true;
+    // Etapa 16: una libreta de verdad (espiral, hojas rayadas, separadores y letra de lápiz).
     this.el.innerHTML = `
-      <header class="md-head"><i class="md-art">${ICONS.notebook}</i><h2>Libreta del emprendedor</h2><button type="button" class="md-close" aria-label="Cerrar">×</button></header>
       <nav class="nb-tabs" role="tablist">
-        <button type="button" data-tab="goals" role="tab">Metas de hoy</button>
-        <button type="button" data-tab="numbers" role="tab">Tus números</button>
+        <button type="button" data-tab="goals" role="tab">Metas</button>
+        <button type="button" data-tab="numbers" role="tab">Números</button>
         <button type="button" data-tab="concepts" role="tab">Conceptos</button>
       </nav>
-      <div class="md-scroll nb-body"></div>
-      <footer class="md-foot nb-foot">
-        <button type="button" class="hud-action is-subtle nb-tutorial">Ver el tutorial otra vez</button>
-      </footer>
+      <div class="nb-spiral" aria-hidden="true"></div>
+      <div class="nb-page">
+        <header class="nb-title"><h2>Libreta del emprendedor</h2><button type="button" class="md-close" aria-label="Cerrar">×</button></header>
+        <div class="md-scroll nb-body"></div>
+        <footer class="nb-foot"><button type="button" class="nb-tutorial">↺ ver el tutorial otra vez</button></footer>
+      </div>
     `;
     root.appendChild(this.el);
     this.body = this.el.querySelector('.nb-body');
@@ -92,8 +93,9 @@ export function statementHTML(r) {
     ${r.overLoss ? row('− Cambio de más', formatMoney(r.overLoss), 'dinero que se te fue', 'is-bad') : ''}
     ${r.waste ? row('− Café tirado', formatMoney(r.waste), 'casi vacío: el cliente no lo pagó', 'is-bad') : ''}
     ${r.shortGain ? row('+ Cambio de menos', formatMoney(r.shortGain), 'el cliente se enojó', 'is-bad') : ''}
-    ${row('= Ganancia del día', formatMoney(r.profit), `${r.served} cliente(s) atendido(s)`, 'is-total')}
-    ${row('Flujo de caja', `${r.cashFlow >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.cashFlow))}`, `entró ${formatMoney(r.income)} · pedidos ${formatMoney(r.spent)}`, r.cashFlow < 0 ? 'is-warn' : '')}
+    ${r.bills ? row('− Luz (gasto fijo)', formatMoney(r.bills), 'refris y lámparas: se paga aunque no abras', 'is-bad') : ''}
+    ${row(r.profit < 0 ? '= Pérdida del día' : '= Ganancia del día', formatMoney(r.profit), `${r.served} cliente(s) atendido(s)`, r.profit < 0 ? 'is-total is-loss' : 'is-total')}
+    ${row('Flujo de caja', `${r.cashFlow >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.cashFlow))}`, `entró ${formatMoney(r.income)} · pedidos ${formatMoney(r.spent)}${r.bills ? ` · luz ${formatMoney(r.bills)}` : ''}`, r.cashFlow < 0 ? 'is-warn' : '')}
   </table>`;
 }
 

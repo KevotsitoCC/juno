@@ -232,13 +232,22 @@ export function createFridge({ products = [] } = {}) {
     rows.push({ y: y + 0.03, z: 0.36, x0: -0.82, x1: 0.82, depth: 0.3, height: 0.37 });
   });
   g.add(fillRows(rows, products, 2) ?? productInstances(slots, [0.1, 0.26, 0.1], [PALETTE.blue, PALETTE.cream, PALETTE.red, PALETTE.green, PALETTE.yellow], 1));
-  [-0.45, 0.45].forEach((x) => {
+  // Etapa 16: puertas con bisagra (se abren al reponer; ver RestockMode). Bisagras en las orillas de afuera.
+  const doors = [-1, 1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.89, 0, 0.6);
+    pivot.userData.fridgeDoor = side; // -1 izquierda, +1 derecha
+    const frame = kit(side < 0 ? 'fridge_door_l' : 'fridge_door_r');
+    if (frame) pivot.add(frame);
+    else pivot.add(box({ w: 0.04, h: 0.4, d: 0.05, color: PALETTE.metal, x: -side * 0.8, y: 0.8, z: 0.03 }));
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.62), glassMaterial);
-    glass.position.set(x, 1.0, 0.6);
+    glass.position.set(-side * 0.445, 1.0, 0);
     glass.renderOrder = 2;
-    g.add(glass);
-    if (!piece) g.add(box({ w: 0.04, h: 0.4, d: 0.05, color: PALETTE.metal, x: x + (x < 0 ? 0.36 : -0.36), y: 0.8, z: 0.63 }));
+    pivot.add(glass);
+    g.add(pivot);
+    return pivot;
   });
+  g.userData.doors = doors;
   if (!piece) {
     g.add(box({ w: 1.9, h: 0.06, d: 0.1, color: PALETTE.fridge, y: 0.16, z: 0.58 }));
     g.add(box({ w: 1.9, h: 0.06, d: 0.1, color: PALETTE.fridge, y: 1.8, z: 0.58 }));
@@ -302,6 +311,31 @@ export function createTrashBin() {
   if (piece) return g.add(piece);
   g.add(cylinder({ rTop: 0.24, rBottom: 0.2, h: 0.6, seg: 8, color: PALETTE.green }));
   g.add(cylinder({ rTop: 0.26, h: 0.05, seg: 8, color: PALETTE.frame, y: 0.6 }));
+  return g;
+}
+
+/**
+ * Escritorio de la computadora (1×1) junto a la caja. La pantalla es un plano aparte
+ * (userData.screen) que dibuja Computer.js; la lucecita de encendido parpadea en código.
+ */
+export function createComputerDesk() {
+  const g = new THREE.Group();
+  const piece = kit('computer_desk');
+  if (piece) g.add(piece);
+  else {
+    g.add(box({ w: 0.98, h: 0.95, d: 0.64, color: PALETTE.wood }));
+    g.add(box({ w: 0.44, h: 0.36, d: 0.36, color: PALETTE.cream, x: -0.08, y: 1.01, z: -0.1 }));
+    g.add(box({ w: 0.4, h: 0.025, d: 0.14, color: PALETTE.cream, x: -0.08, y: 0.95, z: 0.2 }));
+  }
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.245), new THREE.MeshBasicMaterial({ color: 0x0b1f2a, toneMapped: false }));
+  screen.position.set(-0.08, 1.185, 0.0835);
+  screen.userData.computerScreen = true;
+  g.add(screen);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.01, 0.004), new THREE.MeshBasicMaterial({ color: 0x5fe08a, toneMapped: false }));
+  led.position.set(0.1, 1.022, 0.083);
+  g.add(led);
+  g.userData.screen = screen;
+  g.userData.led = led;
   return g;
 }
 

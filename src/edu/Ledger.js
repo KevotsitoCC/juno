@@ -1,4 +1,5 @@
 import { CONCEPTS_BY_ID } from './concepts.js';
+import { ECONOMY_CONFIG } from '../data/gameConfig.js';
 
 /**
  * Capa educativa (convocatoria LUDOUTT): libro de cuentas del jugador.
@@ -107,7 +108,7 @@ export class Ledger {
     const sales = s.sales;
     const cost = s.cost ?? 0;
     const gross = sales - cost;
-    const { income, spent } = g.wallet.today;
+    const { income, spent, bills = 0 } = g.wallet.today;
     return {
       day: g.dayCycle.day,
       sales,
@@ -116,11 +117,12 @@ export class Ledger {
       overLoss: s.overLoss,
       shortGain: s.shortGain,
       waste: s.waste ?? 0,
-      profit: gross - s.overLoss + s.shortGain - (s.waste ?? 0),
+      bills,
+      profit: gross - s.overLoss + s.shortGain - (s.waste ?? 0) - bills,
       margin: sales ? Math.round((gross / sales) * 100) : 0,
       income,
       spent,
-      cashFlow: income - spent,
+      cashFlow: income - spent - bills,
       served: s.served,
       missed: g.inventory.stats.missed,
       reputation: Math.round(g.reputation.value),
@@ -145,8 +147,25 @@ export class Ledger {
     return this.goals(r.day).map((g) => ({ id: g.id, text: g.text, goal: g.goal, value: g.type.value(r), done: g.type.ok(r, g.goal), lowerIsBetter: !!g.type.lowerIsBetter }));
   }
 
-  /** Cierre del día: guarda el renglón en el historial. */
+  /** Recibo de luz del día según los aparatos de la tienda (refris y cafetera). */
+  electricityBill() {
+    const E = ECONOMY_CONFIG.electricity;
+    const items = [...this.game.furniture.items.values()];
+    const fridges = items.filter((f) => f.type === 'fridge').length;
+    const coffee = items.some((f) => f.type === 'back_counter') ? 1 : 0;
+    return { total: E.base + fridges * E.perFridge + coffee * E.perCoffee, fridges };
+  }
+
+  /** Cierre del día: cobra la luz (una vez por día) y guarda el renglón en el historial. */
   closeDay() {
+    const g = this.game;
+    // Una vez por día: lo cobrado se guarda en wallet.today.bills (se guarda con la partida; al recargar no se cobra doble).
+    if (!g.wallet.today.bills) {
+      const bill = this.electricityBill();
+      g.wallet.payBill(bill.total);
+      this.unlock('gasto_fijo');
+      this.events.emit('bill:paid', { amount: bill.total, fridges: bill.fridges });
+    }
     const r = this.report();
     r.goals = this.goalStatus(r).map(({ id, text, done }) => ({ id, text, done }));
     this.history = this.history.filter((h) => h.day !== r.day);
@@ -159,7 +178,8 @@ export class Ledger {
 
   /** Consejo según cómo le fue (una sola idea, la más importante). */
   lesson(r) {
-    if (!r.served) return 'Hoy no vendiste nada. Abre la tienda temprano: el reloj corre aunque esté cerrada.';
+    if (!r.served) return `Hoy no vendiste nada, pero la luz se paga igual: perdiste ${money(r.bills)}. Los refris no se apagan aunque cierres; abre temprano para cubrir ese gasto.`;
+    if (r.profit < 0 && r.bills) return `Vendiste, pero no alcanzó para la luz (${money(r.bills)}): terminaste en ${money(r.profit)}. Atiende a más clientes o cuida tu margen.`;
     if (r.overLoss > 0) return `Perdiste ${money(r.overLoss)} por dar cambio de más. Antes de entregar, resta: pago − total.`;
     if (r.missed > 2) return `${r.missed} veces alguien buscó algo y no lo encontró. Esas son ventas perdidas: repón lo que se acaba primero.`;
     if (r.sales && r.margin < 18) return `Tu margen fue de ${r.margin} %: cada $100 que vendiste solo te dejaron $${r.margin}. Revisa tus precios o busca un proveedor más barato.`;

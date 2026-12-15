@@ -4,15 +4,14 @@ import { RestockView } from './RestockView.js';
 import { ManageView } from './ManageView.js';
 
 /**
- * Qué vistas conectan entre sí. Cajero y Reponer están DENTRO de la tienda;
- * Manage (acomodar la tienda) solo se abre desde Mercado, afuera,
- * así nunca se brinca de la caja al plano de la tienda sin pasar por la calle.
+ * Qué vistas conectan entre sí. Desde la calle (Mercado) solo se entra a la caja.
+ * Etapa 16: Reponer y Manage se abren desde la computadora, que está junto a la caja.
  */
 const LINKS = {
-  market: ['cashier', 'restock', 'manage'],
-  cashier: ['market', 'restock'],
+  market: ['cashier'],
+  cashier: ['market', 'restock', 'manage'],
   restock: ['market', 'cashier'],
-  manage: ['market'],
+  manage: ['market', 'cashier'],
 };
 
 /**

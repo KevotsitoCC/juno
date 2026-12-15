@@ -1,39 +1,38 @@
 /**
- * Botones de acción de cada vista (dentro del panel inferior izquierdo).
- *  - Mercado: abrir / cerrar el mercado, o empezar el día siguiente.
- *  - Mercado: también pedir mercancía al proveedor, meter las cajas que llegaron, editar el letrero
- *             y empezar una partida nueva (la partida se guarda sola).
- *  - Cajero:  quién está en la caja (la venta se maneja en CheckoutPanel).
- *  - Manage:  reponer toda la tienda desde la bodega; aviso de basura por limpiar.
+ * Botones de cada vista (Etapa 16: sin la cajita de abajo a la izquierda; poco texto).
+ *  - Mercado: botones grandes abajo al centro: abrir / cerrar la tienda (o empezar el día) y editar el letrero.
+ *             Las cajas del proveedor se meten con clic en ellas (tienen una flecha encima).
+ *  - Cajero:  frente a la compu, "Usar computadora".
+ *  - Reponer: minimapa de la tienda (clic = ir a ese mueble), reponer este mueble y volver a la compu.
+ *  - Manage:  barra lateral tipo herramienta de la compu: girar, acercar, reponer todo y volver.
  *
  * Los botones se construyen al cambiar de vista y luego solo se ACTUALIZAN
  * (no se recrean), para que un clic nunca se pierda por un re-render.
  */
-import { formatMoney } from '../data/money.js';
-import { PRODUCTS_BY_ID } from '../data/products.js';
 import { ECONOMY_CONFIG } from '../data/gameConfig.js';
+import { StoreMap } from './StoreMap.js';
 
 export class ViewActions {
-  constructor(mount, game) {
+  constructor(mount, game, rail) {
     this.mount = mount;
+    this.rail = rail;
     this.game = game;
     this.viewId = null;
     this._refresh = null; // actualiza los botones de la vista actual
-    game.events.on('market:status', () => this._refresh?.());
-    game.events.on('customers:waiting', () => this._refresh?.());
-    game.events.on('checkout:changed', () => this._refresh?.());
-    game.events.on('checkout:stats', () => this._refresh?.());
-    game.events.on('supplier:changed', () => this._refresh?.());
-    game.events.on('inventory:changed', () => this._refresh?.());
-    game.events.on('trash:changed', () => this._refresh?.());
-    game.events.on('reputation:changed', () => this._refresh?.());
+    for (const ev of ['market:status', 'customers:waiting', 'checkout:changed', 'supplier:changed', 'inventory:changed', 'trash:changed', 'computer:open', 'computer:close', 'cashier:look', 'day:start'])
+      game.events.on(ev, () => this._refresh?.());
     // Después de que RestockMode cambie de parada (escucha el mismo evento).
     game.events.on('restock:stop', () => queueMicrotask(() => this._refresh?.()));
+    this.restockMap = null;
+    game.events.on('cinematic:change', (on) => this.mount.classList.toggle('is-cine', on)); // durante la cinemática no estorban
   }
 
   setView(viewId) {
     this.viewId = viewId;
     this.mount.innerHTML = '';
+    this.rail.innerHTML = '';
+    this.rail.hidden = viewId !== 'manage';
+    this.mount.className = `hud-dock is-${viewId}`;
     this._refresh = null;
     if (viewId === 'market') this._buildMarket();
     if (viewId === 'cashier') this._buildCashier();
@@ -44,123 +43,115 @@ export class ViewActions {
 
   _buildMarket() {
     const { dayCycle } = this.game;
-    const btn = this._button(() => (dayCycle.dayOver ? dayCycle.startNextDay() : dayCycle.toggle()));
-    const note = this._note();
-    const order = this._button(() => this.game.hud.orderPanel.toggle());
-    order.textContent = 'Pedir mercancía';
-    const receive = this._button(() => this.game.supplier.receiveAll());
-    const sign = this._button(() => this.game.hud.signEditor.open());
-    sign.textContent = 'Editar letrero';
-    const reset = this._button(() => {
-      if (confirm('¿Empezar una partida nueva? Se borra la partida guardada (dinero, inventario, muebles y letrero).')) this.game.save.reset();
-    });
-    reset.textContent = 'Nueva partida';
-    reset.classList.add('is-subtle');
-    const { settings } = this.game;
-    const pixel = this._button(() => settings.set('pixelArt', !settings.get('pixelArt')));
-    pixel.classList.add('is-subtle');
-    const paintPixel = () => (pixel.textContent = `Filtro pixel art: ${settings.get('pixelArt') ? 'sí' : 'no'}`);
-    paintPixel();
-    pixel.addEventListener('click', paintPixel);
+    const day = this._button(() => (dayCycle.dayOver ? dayCycle.startNextDay() : dayCycle.toggle()));
+    day.classList.add('is-big');
+    const sign = this._button(() => this.game.hud.signEditor.open(), '✎', 'Letrero');
+    sign.classList.add('is-big', 'is-soft');
+    const enter = this._button(() => this.game.views.switchTo('cashier'), '🚪', 'Entrar a la tienda');
+    enter.classList.add('is-big', 'is-enter');
     this._refresh = () => {
-      const pending = this.game.supplier.pendingCrates;
-      receive.hidden = !pending;
-      receive.textContent = `Meter las ${pending} caja(s) a la bodega`;
-      reset.hidden = dayCycle.isOpen;
-      const tomorrow = this.game.supplier.scheduledUnits;
-      const scheduled = tomorrow ? ` Mañana llegan ${tomorrow} unidad(es) del mayorista.` : '';
-      if (dayCycle.dayOver) {
-        btn.textContent = `Empezar día ${dayCycle.day + 1}`;
-        btn.classList.add('is-primary');
-        const s = this.game.checkout.stats;
-        note.textContent = `El día terminó. Clientes atendidos: ${s.served} · Ventas ${formatMoney(s.sales)} · En caja ${formatMoney(s.cash)}` +
-          (s.overLoss ? ` · Perdiste ${formatMoney(s.overLoss)} por cambio de más` : '') +
-          (s.shortGain ? ` · Diste ${formatMoney(s.shortGain)} de menos` : '') +
-          (this.game.wallet.today.spent ? ` · Pedidos ${formatMoney(this.game.wallet.today.spent)}` : '') +
-          (this.game.inventory.stats.missed ? ` · ${this.game.inventory.stats.missed} producto(s) no encontrados` : '') +
-          ` · Reputación ${Math.round(this.game.reputation.value)} (${this.game.reputation.today >= 0 ? '+' : ''}${Math.round(this.game.reputation.today)} hoy).` + scheduled;
-      } else {
-        btn.textContent = dayCycle.isOpen ? 'Cerrar mercado' : 'Abrir mercado';
-        btn.classList.toggle('is-primary', !dayCycle.isOpen);
-        note.textContent = dayCycle.isOpen
-          ? 'El tiempo corre mientras está abierto.'
-          : 'Cerrado: no entran clientes, pero el reloj sigue corriendo. La partida se guarda sola.';
-        note.textContent += scheduled;
-      }
+      if (dayCycle.dayOver) this._label(day, '☀', `Empezar día ${dayCycle.day + 1}`);
+      else if (dayCycle.isOpen) this._label(day, '■', 'Cerrar tienda');
+      else this._label(day, '▶', 'Abrir tienda');
+      day.classList.toggle('is-primary', !dayCycle.isOpen);
+      day.classList.toggle('is-closing', dayCycle.isOpen);
     };
   }
 
   _buildCashier() {
-    const { checkout } = this.game;
-    const note = this._note();
+    const use = this._button(() => this.game.computer.open(), '🖥', 'Usar computadora');
+    use.classList.add('is-big', 'is-primary', 'is-pc');
     this._refresh = () => {
-      const c = checkout.customer;
-      note.textContent = c ? `Atiendes a un cliente ${c.type.label.toLowerCase()} con ${c.basket.length} producto(s).` : 'Nadie en la caja.';
+      const view = this.game.views.current;
+      use.hidden = view?.id !== 'cashier' || view.activeLook?.id !== 'computer' || this.game.computer.isOpen;
     };
   }
 
   _buildRestock() {
-    const { inventory, restockMode } = this.game;
-    const btn = this._button(() => restockMode.restockStop());
-    btn.textContent = 'Reponer todo este mueble';
-    btn.classList.add('is-primary');
-    const note = this._note();
+    const { restockMode, inventory } = this.game;
+    const view = this.game.views.views.get('restock');
+    this.restockMap ??= new StoreMap(this.game, { compact: true, onPick: (id) => view.goToFurniture(id) });
+    this.mount.appendChild(this.restockMap.el);
+    this.restockMap._dirty = true;
+    this.restockMap.render();
+    const col = document.createElement('div');
+    col.className = 'hud-dock-col';
+    this.mount.appendChild(col);
+    const fill = this._button(() => restockMode.restockStop(), '📦', 'Reponer este mueble', col);
+    fill.classList.add('is-big', 'is-primary');
+    const back = this._button(() => this.game.computer.resume(), '🖥', 'Volver a la compu', col);
+    back.classList.add('is-soft');
     this._refresh = () => {
-      const stop = restockMode.stop;
       const pending = restockMode.pending;
-      const noStock = [...new Set(pending.filter((s) => !inventory.inBackstock(s.visual.productId)).map((s) => PRODUCTS_BY_ID[s.visual.productId]?.name))];
-      const back = [...inventory.backstock.values()].reduce((a, b) => a + b, 0);
-      btn.disabled = !pending.some((s) => inventory.inBackstock(s.visual.productId));
-      note.textContent = !stop
-        ? 'No hay muebles con productos.'
-        : (pending.length ? `${pending.length} sección(es) con huecos aquí.` : 'Este mueble está lleno.') +
-          ` Bodega: ${back} unidad(es).` +
-          (noStock.length ? ` Sin bodega: ${noStock.join(', ')}.` : '');
+      fill.disabled = !pending.some((s) => inventory.inBackstock(s.visual.productId));
+      this.restockMap.render();
+      this.restockMap.setCurrent(restockMode.stop?.furnitureId ?? null);
     };
   }
 
   _buildManage() {
-    const { inventory, furniture } = this.game;
-    const btn = this._button(() => {
-      const dc = this.game.dayCycle;
-      if (dc.dayOver) return this.game.hud.notices.toast('El día ya terminó. Empieza el siguiente para reponer.');
-      let moved = 0;
-      for (const id of furniture.items.keys()) moved += inventory.restockFurniture(id);
-      if (!moved) return this.game.hud.notices.toast('No hay nada que acomodar: la bodega está vacía o los muebles están llenos.');
-      // Castigo: acomodar todo de golpe toma de 2 a 3 horas y en ese rato no se vende nada.
-      const { min, max, unitsForMax } = ECONOMY_CONFIG.restockAllHours;
-      const hours = min + (max - min) * Math.min(1, moved / unitsForMax);
-      const minutes = Math.round((hours * 60) / 15) * 15;
-      const done = dc.skip(minutes);
-      const h = Math.floor(done / 60);
-      const m = Math.round(done % 60);
-      this.game.hud.notices.toast(`Acomodaste ${moved} unidades de golpe: te tomó ${h} h${m ? ` ${m} min` : ''} y en ese rato no hubo ventas. Reponer por mueble (vista Reponer) es más rápido.`);
-    });
-    btn.textContent = 'Reponer toda la tienda (2–3 h)';
-    btn.title = 'Acomoda todo de una vez, pero el reloj avanza de 2 a 3 horas sin ventas.';
-    const note = this._note();
+    const { inventory } = this.game;
+    const view = this.game.views.views.get('manage');
+    const r = this.rail;
+    r.innerHTML = `
+      <p class="rail-title">PLANO</p>
+      <button type="button" data-a="l" title="Girar a la izquierda (Q)">⟲</button>
+      <button type="button" data-a="r" title="Girar a la derecha (E)">⟳</button>
+      <button type="button" data-a="in" title="Acercar (+ o rueda)">＋</button>
+      <button type="button" data-a="out" title="Alejar (− o rueda)">－</button>
+      <hr>
+      <button type="button" data-a="fill" class="is-wide" title="Acomoda todo lo de la bodega de una vez, pero el reloj avanza de 2 a 3 horas sin ventas.">📦<small>Reponer todo</small></button>
+      <hr>
+      <div class="rail-stats"></div>
+      <button type="button" data-a="back" class="is-wide is-back" title="Volver a la computadora">🖥<small>Volver</small></button>
+      <p class="rail-help">Arrastra un mueble para moverlo · arrastra el piso para girar</p>`;
+    r.onclick = (e) => {
+      const act = e.target.closest('[data-a]')?.dataset.a;
+      if (act === 'l') view.rotate(-1);
+      if (act === 'r') view.rotate(1);
+      if (act === 'in') view.zoom(0.8);
+      if (act === 'out') view.zoom(1.25);
+      if (act === 'back') this.game.computer.resume();
+      if (act === 'fill') this._restockAll();
+    };
     this._refresh = () => {
       const back = [...inventory.backstock.values()].reduce((a, b) => a + b, 0);
       const empty = [...inventory.sections.values()].filter((s) => s.qty === 0).length;
       const trash = this.game.trash.count;
-      note.textContent = `Bodega: ${back} unidad(es) · Secciones vacías: ${empty}. Haz clic en un mueble para ver su ficha.` +
-        (trash ? ` Basura en el piso: ${trash} (haz clic en ella o arrastra el cursor encima).` : '');
+      r.querySelector('.rail-stats').innerHTML =
+        `<span title="Unidades en la bodega">📦 ${back}</span><span title="Secciones vacías" class="${empty ? 'is-warn' : ''}">▢ ${empty}</span>` +
+        `<span title="Basura en el piso: clic o pasa el cursor encima" class="${trash ? 'is-warn' : ''}">🗑 ${trash}</span>`;
     };
   }
 
-  _button(onClick) {
+  /** Acomodar todo de golpe: castigo de 2 a 3 horas sin ventas. */
+  _restockAll() {
+    const { inventory, furniture, dayCycle: dc } = this.game;
+    if (dc.dayOver) return this.game.hud.notices.toast('El día ya terminó. Empieza el siguiente para reponer.');
+    let moved = 0;
+    for (const id of furniture.items.keys()) moved += inventory.restockFurniture(id);
+    if (!moved) return this.game.hud.notices.toast('No hay nada que acomodar: la bodega está vacía o los muebles están llenos.');
+    const { min, max, unitsForMax } = ECONOMY_CONFIG.restockAllHours;
+    const hours = min + (max - min) * Math.min(1, moved / unitsForMax);
+    const minutes = Math.round((hours * 60) / 15) * 15;
+    const done = dc.skip(minutes);
+    const h = Math.floor(done / 60);
+    const m = Math.round(done % 60);
+    this.game.hud.notices.toast(`Acomodaste ${moved} unidades de golpe: te tomó ${h} h${m ? ` ${m} min` : ''} sin ventas. Reponer mueble por mueble es más rápido.`);
+  }
+
+  _label(btn, icon, text) {
+    const html = `<i>${icon}</i><span>${text}</span>`;
+    if (btn.innerHTML !== html) btn.innerHTML = html;
+  }
+
+  _button(onClick, icon = '', text = '', parent = this.mount) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'hud-action';
     btn.addEventListener('click', onClick);
-    this.mount.appendChild(btn);
+    if (text) this._label(btn, icon, text);
+    parent.appendChild(btn);
     return btn;
-  }
-
-  _note() {
-    const p = document.createElement('p');
-    p.className = 'hud-action-note';
-    this.mount.appendChild(p);
-    return p;
   }
 }

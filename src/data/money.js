@@ -52,4 +52,4 @@ export function breakDown(amount) {
   return pieces;
 }
 
-export const formatMoney = (n) => `$${n.toLocaleString('es-MX')}`;
+export const formatMoney = (n) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('es-MX')}`;

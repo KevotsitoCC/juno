@@ -37,6 +37,8 @@ import { Ledger } from '../edu/Ledger.js';
 import { Settings } from './Settings.js';
 import { RegisterScreen } from '../cashier/RegisterScreen.js';
 import { STORE } from '../building/storeConfig.js';
+import { Computer } from '../computer/Computer.js';
+import { Cinematics } from '../camera/Cinematics.js';
 
 /**
  * Orquestador principal. Crea los sistemas, los conecta y ejecuta el bucle.
@@ -85,9 +87,11 @@ export class Game {
     this.events.on('day:light', ({ night }) => {
       this.store.setNight(night);
       this.world.neighborhood.setNight(night);
+      this.world.environment.setNight(night);
     });
     this.store.setNight(Math.max(0, this.dayCycle.night));
     this.world.neighborhood.setNight(Math.max(0, this.dayCycle.night));
+    this.world.environment.setNight(Math.max(0, this.dayCycle.night));
     this.customers = new CustomerManager({
       events: this.events,
       store: this.store,
@@ -128,6 +132,8 @@ export class Game {
     this.buildMode = new BuildMode({ canvas, game: this }); // después de StockInput: sus clics van primero
     this.restockMode = new RestockMode({ canvas, game: this }); // vista Reponer: cajas flotantes
     this.openSign = new OpenSign({ store: this.store, canvas, game: this }); // "Abierto/Cerrado" de la puerta
+    this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
+    this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
 
     // Partida guardada: se carga al final, con todo creado.
     this.save = new SaveGame(this);
@@ -160,6 +166,9 @@ export class Game {
     this.checkout.update(dt);
     this.trash.update(dt);
     this.restockMode.update(dt);
+    this.computer.update(dt);
+    this.cinematics.update(dt);
+    this.supplier.update(dt);
     this.openSign.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);

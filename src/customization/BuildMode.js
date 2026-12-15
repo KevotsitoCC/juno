@@ -10,6 +10,8 @@ const MUST_REACH = [[11, 6], [11, 7], [11, 8], [11, 9], [10, 9]];
  * Modo construcción (vista Manage): mover y girar muebles sobre el Grid.
  *  - Solo con el mercado cerrado y sin clientes adentro.
  *  - "Mover": el mueble sigue al cursor por celdas; clic para dejarlo, Esc o clic derecho para cancelar, R para girar.
+ *  - Etapa 15: también se puede ARRASTRAR el mueble directo (presionar, mover y soltar). Si se suelta en un lugar
+ *    que no vale, regresa a donde estaba y se dice por qué.
  *  - Un lugar es válido si cabe y no bloquea el paso: desde la puerta se debe llegar a la fila
  *    de la caja y a todos los muebles con productos.
  *
@@ -25,7 +27,21 @@ export class BuildMode {
     this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -game.grid.y);
     this._hit = new THREE.Vector3();
 
-    canvas.addEventListener('pointermove', (e) => this.active && this._move(e));
+    this._press = null; // { id, x, y, pointerId } mueble presionado (todavía no se arrastra)
+    canvas.addEventListener('pointerdown', (e) => this._down(e));
+    canvas.addEventListener('pointermove', (e) => {
+      const p = this._press;
+      if (p && p.pointerId === e.pointerId && !this.active && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) {
+        this._press = null;
+        if (this.start(p.id)) {
+          this.active.dragging = e.pointerId;
+          try { canvas.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
+        }
+      }
+      if (this.active) this._move(e);
+    });
+    canvas.addEventListener('pointerup', (e) => this._up(e));
+    canvas.addEventListener('pointercancel', (e) => this._up(e, true));
     canvas.addEventListener('click', (e) => this.active && this.confirm());
     canvas.addEventListener('contextmenu', (e) => {
       if (!this.active) return;
@@ -39,6 +55,37 @@ export class BuildMode {
     });
     game.events.on('view:changed', () => this.cancel());
     game.events.on('market:status', ({ isOpen }) => isOpen && this.cancel());
+  }
+
+  /** Mueble movible bajo el puntero (usa el rayo que ya preparó StockInput._setPointer). */
+  movableAt() {
+    const id = this.game.stockInput._furnitureAt();
+    return id && this.isMovable(id) ? id : null;
+  }
+
+  _down(e) {
+    const { views, stockInput, cameraRig } = this.game;
+    if (e.button !== 0 || this.active || views.current?.id !== 'manage' || cameraRig.isMoving) return;
+    stockInput._setPointer(e);
+    if (stockInput._trashAt()) return;
+    const id = this.movableAt();
+    if (id) this._press = { id, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+  }
+
+  _up(e, cancelled = false) {
+    this._press = null;
+    const a = this.active;
+    if (!a || a.dragging !== e.pointerId) return;
+    if (this.canvas.hasPointerCapture?.(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    if (!cancelled && a.valid) this.confirm();
+    else {
+      if (!cancelled) this.game.hud.notices.toast(a.reason ?? 'Ahí no se puede.');
+      this.cancel();
+    }
+    // El clic que sigue al soltar no debe volver a confirmar ni deseleccionar.
+    const swallow = (c) => c.stopImmediatePropagation();
+    this.canvas.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => this.canvas.removeEventListener('click', swallow, { capture: true }), 0);
   }
 
   isMovable(id) {

@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * La burrocebra de Tijuana (modelo animado del equipo): muy de vez en cuando pasa
- * caminando por la banqueta, de un lado al otro, y se va. Es un detalle de ambiente.
+ * por la calle (pegada a la orilla, como las carretas), de un lado al otro, y se va. Es un detalle de ambiente.
+ * Antes iba por la banqueta y atravesaba el poste de luz.
  *
  *  - Probabilidad: BURRO.chancePerMinute por minuto de juego, solo de día (≈ una vez cada 2 días).
  *  - El modelo se descarga la primera vez que va a pasar (no pesa en la carga inicial).
@@ -17,7 +18,10 @@ export const BURRO = {
   chancePerMinute: 1 / 1500,
   hours: [9, 19], // solo de día
   height: 2.1, // m (con carreta y sombrero)
-  laneZ: 9.6, // banqueta, del lado de la guarnición (los clientes van por z = 8.6)
+  // Calle (z 10.25…17.75, superficie y = 0.07). Se circula por la derecha: hacia +X va por el carril de allá.
+  // Los dos sentidos por el carril de la tienda (pedido del equipo): en la calle, no en la banqueta.
+  lanes: { [1]: 12.0, [-1]: 12.0 },
+  roadY: 0.07,
   fromX: 32, // aparece y desaparece fuera de cuadro
   speed: 1.15, // m/s
   facing: Math.PI, // giro para que el modelo mire hacia +X (ajustado a ojo con el GLB del equipo)
@@ -86,7 +90,7 @@ export class Burrocebra {
       return;
     }
     this.active.waiting = false;
-    this.group.position.set(-dir * BURRO.fromX, 0.12, BURRO.laneZ);
+    this.group.position.set(-dir * BURRO.fromX, BURRO.roadY, BURRO.lanes[dir]);
     this.pivot.rotation.y = dir > 0 ? 0 : Math.PI;
     this.group.visible = true;
     this.events.emit('burrocebra:passing', { dir });

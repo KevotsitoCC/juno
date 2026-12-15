@@ -614,12 +614,60 @@ def make_fridge():
     p.box(1.74, 1.62, 0.02, y=0.2, z=-0.37, mat=1, tile=4)  # panel de luz (material brillante)
     for y in (0.25, 0.65, 1.05, 1.45):
         p.box(1.78, 0.03, 0.5, y=y, z=0.3, tile=1)
-    for dx in (-0.45, 0.45):
-        for ex in (-0.42, 0.42):
-            p.box(0.05, 1.66, 0.05, x=dx + ex, y=0.17, z=0.6, tile=5)
-        p.box(0.89, 0.05, 0.05, x=dx, y=0.17, z=0.6, tile=5)
-        p.box(0.89, 0.05, 0.05, x=dx, y=1.78, z=0.6, tile=5)
-        p.box(0.035, 0.45, 0.05, x=dx + (0.36 if dx < 0 else -0.36), y=0.8, z=0.64, tile=1)
+    # Etapa 16: las puertas de vidrio son piezas aparte (fridge_door_l / _r) para abrirlas al reponer.
+    return p
+
+
+def make_fridge_door(side):
+    """Puerta de vidrio del refri con la bisagra en el origen (x = 0, z = 0).
+    side = -1: puerta izquierda (crece hacia +x); +1: derecha (crece hacia -x).
+    En el juego la bisagra va en (side * 0.89, 0, 0.6) del refri; el vidrio se agrega en código."""
+    p = Piece('fridge_door_l' if side < 0 else 'fridge_door_r')
+    s = -side  # hacia dónde crece la puerta
+    for ex in (0.025, 0.865):  # largueros (el de la bisagra y el de la manija)
+        p.box(0.05, 1.66, 0.05, x=s * ex, y=0.17, tile=5)
+    p.box(0.89, 0.05, 0.05, x=s * 0.445, y=0.17, tile=5)
+    p.box(0.89, 0.05, 0.05, x=s * 0.445, y=1.78, tile=5)
+    p.box(0.035, 0.45, 0.05, x=s * 0.80, y=0.8, z=0.04, tile=1)  # manija junto a la orilla libre
+    return p
+
+
+def make_computer_desk():
+    """Escritorio de la computadora (1×1, frente a +Z, cubierta en y = 0.95) junto a la caja.
+    Monitor de bulbo, teclado, mouse, CPU abajo y un vaso con lápices. La pantalla (que se prende)
+    la pone el juego: centro (-0.08, 1.185, 0.082), 0.33 × 0.245 m (ver Computer.js)."""
+    p = Piece('computer_desk')
+    # Mueble de madera
+    p.box(0.9, 0.06, 0.56, tile=3)
+    for sx in (-0.46, 0.46):
+        p.box(0.04, 0.84, 0.6, x=sx, y=0.06, tile=15)
+    p.box(0.88, 0.84, 0.03, y=0.06, z=-0.285, tile=15)
+    p.box(0.42, 0.03, 0.55, x=-0.22, y=0.45, tile=15)  # repisa izquierda
+    p.box(0.03, 0.84, 0.55, y=0.06, tile=15)  # división al centro
+    p.box(0.98, 0.05, 0.64, y=0.9, tile=8)  # cubierta
+    # Cajones a la derecha
+    for y in (0.62, 0.34):
+        p.box(0.4, 0.24, 0.02, x=0.235, y=y, z=0.3, tile=17)
+        p.box(0.12, 0.025, 0.03, x=0.235, y=y + 0.16, z=0.315, tile=1)
+    # CPU (torre) abajo a la izquierda, con su rejilla y la ranura del disquete
+    p.box(0.2, 0.36, 0.46, x=-0.23, y=0.06, z=0.02, tile=19, faces={'+z': 12})
+    p.box(0.12, 0.012, 0.01, x=-0.23, y=0.35, z=0.255, tile=3)
+    # Monitor de bulbo
+    mx = -0.08
+    p.box(0.22, 0.025, 0.2, x=mx, y=0.95, z=-0.04, tile=19)  # base
+    p.box(0.08, 0.05, 0.08, x=mx, y=0.975, z=-0.04, tile=19)  # cuello
+    p.box(0.3, 0.27, 0.22, x=mx, y=1.04, z=-0.2, tile=19)  # bulbo (atrás)
+    p.box(0.44, 0.36, 0.16, x=mx, y=1.01, z=0.0, tile=19)  # carcasa del frente (cara en z = 0.08)
+    p.box(0.36, 0.275, 0.004, x=mx, y=1.0475, z=0.081, tile=3)  # marco oscuro de la pantalla
+    p.box(0.1, 0.014, 0.004, x=mx - 0.12, y=1.022, z=0.081, tile=1)  # placa de la marca
+    # Teclado inclinado y mouse
+    p.box(0.4, 0.025, 0.14, x=mx, y=0.95, z=0.2, rot=(0.06, 0, 0), tile=19, faces={'+y': 10})
+    p.box(0.19, 0.006, 0.16, x=0.27, y=0.95, z=0.18, tile=3)  # tapete
+    p.box(0.05, 0.026, 0.08, x=0.27, y=0.956, z=0.19, tile=19)
+    # Vaso con lápices
+    p.prism(0.04, 0.036, 0.1, seg=8, x=0.34, y=0.95, z=-0.13, tile=9, open_top=True)
+    for (dx, dz, rz, t) in ((-0.012, 0.0, 0.12, 18), (0.012, 0.01, -0.1, 17), (0.0, -0.014, 0.04, 15)):
+        p.box(0.012, 0.17, 0.012, x=0.34 + dx, y=0.96, z=-0.13 + dz, rot=(0, 0, rz), tile=t)
     return p
 
 
@@ -945,8 +993,10 @@ def main():
     mats = [kit, glow]
 
     for make in (make_shelf, make_fridge, make_counter, make_supplier_crates, make_carton,
-                 make_snack_rack, make_trash_bin, make_bench, make_planter, make_back_counter, make_produce_stand):
+                 make_snack_rack, make_trash_bin, make_bench, make_planter, make_back_counter, make_produce_stand, make_computer_desk):
         make().build(mats)  # cada uno en su origen; el juego los toma por nombre
+    for side in (-1, 1):
+        make_fridge_door(side).build(mats)  # puertas del refri (se abren al reponer)
     path = os.path.join(out_dir, 'store_kit.glb')
     bpy.ops.export_scene.gltf(
         filepath=path,

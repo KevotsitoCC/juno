@@ -15,7 +15,8 @@ const ROUTES = {
   // De la calle al plano de la tienda: la cámara sube por encima del techo.
   'market>manage': { type: 'move', duration: 1.6, path: [[0.5, 14, 14]], lookPath: [[0.3, 0.5, 2]] },
   // Cajero ↔ Reponer: ruta en arco calculada en CashierView / RestockView (customTransition).
-  // Manage solo conecta con Mercado (ver ViewManager.js).
+  // Etapa 16: Manage se abre desde la computadora (en la caja): la cámara sube por el techo.
+  'cashier>manage': { type: 'move', duration: 1.5, path: [[5.4, 7.5, 0.2]], lookPath: [[3, 0, 0.5]] },
 };
 
 const DEFAULT = { type: 'move', duration: 1.2, path: null, lookPath: null };

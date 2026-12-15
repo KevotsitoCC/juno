@@ -1,14 +1,19 @@
 import * as THREE from 'three';
 import { CURSORS } from '../ui/cursors.js';
 import { PRODUCTS_BY_ID } from '../data/products.js';
-import { setSectionQty } from '../world/models/productFill.js';
+import { setSectionQty, popUnit } from '../world/models/productFill.js';
+import { SFX } from '../audio/sfx.js';
 import { Assets } from '../world/models/Assets.js';
 import { crisp } from '../core/crisp.js';
 
 const CARDBOARD = 0xc89b62;
 const TAPE = 0xe9d9b4;
 const FLY_TIME = 0.3; // s: la caja vuela a la repisa
-const FILL_TIME = 0.55; // s: las unidades aparecen una por una
+const UNIT_TIME = 0.055; // s entre una unidad y la siguiente (Etapa 16: rápido, una por una)
+const MAX_FILL = 1.4; // s: tope para secciones grandes
+const UNIT_POP = 0.22; // s: cada unidad cae, se pasa de tamaño y se acomoda
+const DOOR_OPEN = 1.85; // rad (~105°)
+const DOOR_SPEED = 7;
 const POP_TIME = 0.9; // s: el "+N" sube y se desvanece
 const STAGGER = 0.12; // s entre secciones al reponer todo un lado
 
@@ -41,6 +46,8 @@ export class RestockMode {
     this.markers = new Map(); // sectionKey → marker
     this.anims = [];
     this.pops = [];
+    this.unitPops = []; // { s, index, t }
+    this.doors = new Map(); // furnitureId → { pivots, open, target, vel, hold }
     this._time = 0;
 
     this.boxGeo = new THREE.BoxGeometry(0.2, 0.15, 0.18);
@@ -104,7 +111,8 @@ export class RestockMode {
     if (m) fly.position.copy(m.box.position); // el grupo de marcadores está en el origen del mundo
     fly.visible = delay === 0;
     this.group.add(fly);
-    this.anims.push({ key, s, fly, from: fly.position.clone(), to: m?.center.clone() ?? fly.position.clone(), before, moved, t: -delay });
+    this.anims.push({ key, s, fly, from: fly.position.clone(), to: m?.center.clone() ?? fly.position.clone(), before, moved, shown: before, t: -delay });
+    this._openDoors(s.furnitureId);
     return moved;
   }
 
@@ -142,12 +150,22 @@ export class RestockMode {
         a.fly.scale.setScalar(1 - e * 0.5);
         continue;
       }
-      const f = Math.min(1, (a.t - FLY_TIME) / FILL_TIME);
+      // Unidades una por una, cada una con su "pop" y su sonidito (tono que sube).
+      const fillTime = Math.min(MAX_FILL, a.moved * UNIT_TIME);
+      const f = Math.min(1, (a.t - FLY_TIME) / Math.max(0.01, fillTime));
       if (!a.popped) {
         a.popped = true;
         this._pop(`+${a.moved}`, a.to);
       }
-      setSectionQty(a.s.visual, Math.min(a.s.qty, a.before + Math.ceil(a.moved * f)));
+      const show = Math.min(a.s.qty, a.before + Math.ceil(a.moved * f));
+      for (let u = a.shown; u < show; u++) {
+        popUnit(a.s.visual, u, 0);
+        this.unitPops.push({ s: a.s.visual, index: u, t: 0 });
+        if ((u - a.before) % 2 === 0) SFX.pop((u - a.before) / 2);
+      }
+      a.shown = Math.max(a.shown, show);
+      setSectionQty(a.s.visual, show);
+      this._holdDoors(a.s.furnitureId);
       if (f >= 1) {
         setSectionQty(a.s.visual, a.s.qty);
         this.group.remove(a.fly);
@@ -155,6 +173,20 @@ export class RestockMode {
         this._refresh();
       }
     }
+    // Cada unidad: cae desde arriba, se pasa de tamaño y se acomoda (estilo juego de reponer).
+    for (let i = this.unitPops.length - 1; i >= 0; i--) {
+      const p = this.unitPops[i];
+      p.t += dt;
+      const k = Math.min(1, p.t / UNIT_POP);
+      const back = 1.70158 * 1.6;
+      const s = 1 + (back + 1) * (k - 1) ** 3 + back * (k - 1) ** 2; // easeOutBack
+      popUnit(p.s, p.index, s, (1 - k) * 0.12);
+      if (k >= 1) {
+        popUnit(p.s, p.index, 1);
+        this.unitPops.splice(i, 1);
+      }
+    }
+    this._updateDoors(dt);
     // "+N" que sube
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
@@ -167,6 +199,45 @@ export class RestockMode {
         p.sprite.material.map.dispose();
         p.sprite.material.dispose();
         this.pops.splice(i, 1);
+      }
+    }
+  }
+
+  // --------------------------------------------------- Puertas del refri
+
+  /** Abre las puertas del refri (si el mueble tiene) mientras se repone. */
+  _openDoors(furnitureId) {
+    const obj = this.game.furniture.items.get(furnitureId)?.object;
+    const pivots = [];
+    obj?.traverse((o) => o.userData.fridgeDoor && pivots.push(o));
+    if (!pivots.length) return;
+    let d = this.doors.get(furnitureId);
+    if (!d) {
+      d = { pivots, open: 0, vel: 0, target: 0, hold: 0 };
+      this.doors.set(furnitureId, d);
+    }
+    if (d.target < 1) SFX.fridgeOpen();
+    d.target = 1;
+    d.hold = 0.6;
+  }
+
+  _holdDoors(furnitureId) {
+    const d = this.doors.get(furnitureId);
+    if (d) d.hold = 0.6;
+  }
+
+  /** Resorte: abren con un rebotecito y cierran solas un rato después de reponer. */
+  _updateDoors(dt) {
+    for (const [id, d] of this.doors) {
+      if (d.hold > 0) d.hold -= dt;
+      else d.target = 0;
+      const k = DOOR_SPEED * DOOR_SPEED;
+      d.vel += ((d.target - d.open) * k - d.vel * 2 * DOOR_SPEED * 0.55) * dt;
+      d.open += d.vel * dt;
+      for (const p of d.pivots) p.rotation.y = p.userData.fridgeDoor * Math.max(-0.05, d.open) * DOOR_OPEN;
+      if (d.target === 0 && Math.abs(d.open) < 0.002 && Math.abs(d.vel) < 0.01) {
+        for (const p of d.pivots) p.rotation.y = 0;
+        this.doors.delete(id);
       }
     }
   }

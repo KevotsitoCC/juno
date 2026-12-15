@@ -7,6 +7,7 @@ export const FURNITURE_LABELS = {
   trash_bin: 'Bote de basura',
   counter: 'Mostrador',
   back_counter: 'Mueble de preparación',
+  computer_desk: 'Computadora',
 };
 
 /** "Estante 3": nombre del mueble con su número entre los de su tipo. */

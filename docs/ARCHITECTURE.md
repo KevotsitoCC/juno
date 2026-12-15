@@ -318,5 +318,50 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Dinero con vida**: hover en el cajón (las piezas se levantan, ondean y suenan: tintineo en monedas, papel en billetes);
   al tomar una pieza, sale con anticipación, sube con rebote hacia el cajero (las monedas giran) y suena. Sonidos sintetizados en `audio/sfx.js`.
 
+## Etapa 15 — Lista del equipo, primera parte (2026-12-15)
+- **Manage con cámara orbital** (`views/ManageView.js`): giro (arrastre en piso vacío, clic derecho, Q/E, botones ⟲ ⟳),
+  zoom (rueda, pellizco, +/−, botones; 11–30 m). La pared del lado de la cámara se baja sola (`_updateCutaway`).
+- **Arrastrar muebles** (`BuildMode._down/_up`): presionar sobre un mueble movible y arrastrar entra al modo mover;
+  al soltar se confirma si es válido o regresa con el motivo. El botón "Mover" sigue funcionando igual.
+- **Reputación explicada** (`ui/RepCard.js`): tocar la reputación abre la tarjeta (sube / baja / para qué sirve / cambios de hoy);
+  cada cambio flota junto a la estrella con su motivo; la primera vez sale un aviso. Motivos en `REP_REASONS`.
+- **Recibo de luz** (`Ledger.closeDay`, `ECONOMY_CONFIG.electricity`): gasto fijo diario según refris y cafetera; se cobra
+  una vez por día (`wallet.today.bills`, se guarda con la partida) aunque quede saldo negativo. Aparece en el estado de
+  resultados ("− Luz", "= Pérdida del día"), en el flujo de caja, en el consejo del día y como concepto "Gastos fijos".
+- **Arreglos**: letrero 5 cm delante del borde del techo (z-fighting abajo); la burrocebra va por la orilla de la calle
+  (por la banqueta atravesaba el poste); los postes alumbran de noche (foco, cono y charco de luz aditivos, sin luces reales).
+
+## Etapa 16 — La computadora y una interfaz más limpia (2026-12-15)
+- **Computadora** (`computer/Computer.js`): escritorio `computer_desk` (kit de Blender) en la celda (13, 4), a la derecha
+  del cajero. Nuevo punto de vista `computer` en `CASHIER_LOOKS` (entre mostrador y mueble de atrás). Al abrirla la cámara
+  se acerca a la pantalla y se prende **JUNO OS** (`ui/computer/JunoOS.js`): escritorio con iconos pixelados (`osIcons.js`),
+  ventanas que se arrastran, barra con dinero, reputación y hora. Apps: `OrderApp` (reemplaza a OrderPanel), `BankApp`,
+  `ShelvesApp`, `SettingsApp` (`apps.js`); Plano abre Manage y Libreta abre la libreta. `computer.launch(vista)` abre
+  Reponer o Manage; `computer.resume()` regresa a la caja mirando la compu y la vuelve a prender. Eventos `computer:open/close`.
+- **Vistas** (`ViewManager` LINKS): desde Mercado solo se entra a la caja; Reponer y Manage se abren desde la compu.
+  La barra de arriba solo muestra Mercado y Cajero (`inNav`). Ruta de cámara `cashier>manage` sube por el techo.
+- **Sin panel de abajo a la izquierda**: `ViewActions` pone botones grandes abajo al centro (`.hud-dock`) y, en Manage,
+  una barra lateral tipo herramienta de la compu (`.hud-rail`).
+- **Minimapa** (`ui/StoreMap.js`, SVG): muebles pintados según qué tan llenos están y punto blanco si hay en bodega.
+  Lo usan la app Estantes y la vista Reponer (clic = ir a ese mueble).
+- **Reponer**: `RestockView._occlude` esconde los muebles entre la cámara y el mueble actual (por eso las paradas ya
+  prefieren 2.1 m aunque haya otro mueble enfrente). Refris con puertas con bisagra (`fridge_door_l/_r` del kit) que abren
+  con resorte; cada unidad cae con "pop" (`productFill.popUnit`) y sonidito (`SFX.pop`).
+- **Cajas del proveedor**: flecha amarilla que rebota encima (`Supplier.update`); al hacer clic la caja se aplasta,
+  brinca hacia la puerta y se encoge; las de arriba caen a su lugar.
+- **Libreta**: estilo de libreta de verdad (renglones, margen, espiral, separadores, papelitos con cinta) y fuente
+  Gochi Hand guardada en `public/fonts` (OFL, sin depender de internet).
+- **Burrocebra**: va por el carril de la tienda (z 12) en los dos sentidos.
+- **Mayorista en lista** (`OrderApp`): lista + ficha. La ficha usa `ProductViewer` (`ui/computer/ProductViewer.js`): un
+  renderer propio de 150 px (pixelado) con las mismas piezas de `Assets.product`, que solo dibuja mientras se ve.
+- **Reloj** (`ClockWidget`): reloj de pared en SVG (manecillas), "Día N" y sol o luna según `day:light`.
+  Dinero y reputación salen de la barra de arriba (`.hud-money/.hud-rep` ocultos); la tarjeta de reputación se abre
+  desde Banco y los "+1 …" salen bajo el reloj. Pantallita del monitor: "★ 50" y "$1,280".
+- **Cinemáticas** (`camera/Cinematics.js`): al empezar el día la cámara mira al este y `DayCycle.sunrise(k)` pasa la luz
+  de noche a mañana; al abrir por primera vez en el día, acercamiento al letrero de la puerta. Mientras corren: reloj en
+  pausa, sin mirada libre y botones escondidos (evento `cinematic:change`).
+- **Cierre del día como ticket** (`DaySummary`): impresora arriba, renglones con `SFX.print`; clic = imprime todo.
+- Mercado: botón "Entrar a la tienda" (va a la caja).
+
 ## Estilo visual
 - Render HD con filtro **pixel art** opcional (activo por defecto, pedido del equipo el 2026-12-14). Los estilos PS1 y CRT se quitaron antes.

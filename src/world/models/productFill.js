@@ -57,6 +57,7 @@ export function setSectionProduct(section, productId) {
 
   const matrices = layoutUnits(section.def, t);
   section.capacity = matrices.length;
+  section.matrices = matrices; // para la animación de "pop" al reponer
   for (const { geometry, material } of t.parts) {
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((m4, i) => mesh.setMatrixAt(i, m4));
@@ -68,6 +69,28 @@ export function setSectionProduct(section, productId) {
     section.meshes.push(mesh);
   }
   return section.capacity;
+}
+
+const _pm = new THREE.Matrix4();
+const _pp = new THREE.Vector3();
+const _pq = new THREE.Quaternion();
+const _ps = new THREE.Vector3();
+
+/**
+ * Escala una unidad (k = 0..1.2) como si cayera en su lugar (Etapa 16: reponer estilo "pop").
+ * k = 1 la deja exactamente como estaba.
+ */
+export function popUnit(section, index, k, lift = 0) {
+  const base = section.matrices?.[index];
+  if (!base) return;
+  base.decompose(_pp, _pq, _ps);
+  _pp.y += lift;
+  _ps.multiplyScalar(Math.max(0.001, k));
+  _pm.compose(_pp, _pq, _ps);
+  for (const m of section.meshes) {
+    m.setMatrixAt(index, _pm);
+    m.instanceMatrix.needsUpdate = true;
+  }
 }
 
 /** Cuántas unidades se ven en la sección (0..capacidad). */

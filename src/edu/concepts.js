@@ -73,6 +73,12 @@ export const CONCEPTS = [
     tip: 'No es lo mismo que la ganancia: la mercancía que compraste hoy la vendes mañana.',
   },
   {
+    id: 'gasto_fijo',
+    title: 'Gastos fijos',
+    text: 'Son los que pagas aunque no vendas nada, como el recibo de luz: los refris están prendidos todo el día. Por eso un día sin abrir es un día con pérdida.',
+    tip: 'Primero hay que vender lo suficiente para cubrir los gastos fijos; lo que sobra ya es ganancia.',
+  },
+  {
     id: 'tiempo',
     title: 'El tiempo también cuesta',
     text: 'Mientras repones toda la tienda de golpe, el reloj avanza 2 o 3 horas y no vendes nada. Ese tiempo es dinero que dejas de ganar.',

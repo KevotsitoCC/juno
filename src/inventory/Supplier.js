@@ -22,6 +22,12 @@ import { crisp } from '../core/crisp.js';
 /** Dónde se apilan las cajas (banqueta, a la derecha de la tarima del proveedor). */
 const DROP = { x: 6.75, z: 7.15, y: 0.12, colStep: 0.6, rowStep: 0.48 };
 const CRATE = { w: 0.55, h: 0.4, d: 0.42 };
+/** Hacia dónde "entra" una caja al meterla (la puerta de la tienda). */
+const INTO_STORE = new THREE.Vector3(3, 1.0, 5.2);
+const SQUASH = 0.09; // s: se aplasta antes de brincar (anticipación)
+const HOP = 0.42; // s: brinca hacia la puerta encogiéndose
+const easeOut = (t) => 1 - (1 - t) ** 3;
+const ARROW_SIZE = 2.4;
 
 export class Supplier {
   constructor({ events, wallet, inventory, reputation }) {
@@ -34,6 +40,11 @@ export class Supplier {
     this.group = new THREE.Group();
     this.group.name = 'Deliveries';
     this.pendingOrders = []; // pedidos que llegan al empezar el día siguiente: [{ productId, units }]
+    this.leaving = []; // cajas que van brincando a la tienda (animación)
+    this._time = 0;
+    this.arrow = makeArrow(); // Etapa 16: flecha que señala las cajas por meter
+    this.arrow.visible = false;
+    this.group.add(this.arrow);
     events.on('day:start', () => {
       this.boughtToday = 0;
       this._deliverPending();
@@ -123,8 +134,9 @@ export class Supplier {
     if (!crate) return false;
     this.inventory.addBackstock(crate.productId, crate.units);
     this.crates = this.crates.filter((c) => c !== crate);
-    crate.object.removeFromParent();
-    crate.object.userData.label?.dispose();
+    // Se aplasta, brinca hacia la puerta y se encoge (las de arriba bajan a su lugar).
+    crate.object.userData.crate = false;
+    this.leaving.push({ object: crate.object, t: 0, from: crate.object.position.clone() });
     this._layout();
     this.events.emit('supplier:received', { productId: crate.productId, units: crate.units });
     this.events.emit('supplier:changed', { pending: this.crates.length });
@@ -151,16 +163,80 @@ export class Supplier {
     this.crates.push({ object: g, productId, units });
   }
 
-  /** Apila las cajas: 2 por fila, hasta 3 de alto, luego hacia la tienda. */
+  /** Apila las cajas: 2 por fila, hasta 3 de alto, luego hacia la tienda. Al quitar una, las demás caen a su lugar. */
   _layout() {
     this.crates.forEach(({ object }, i) => {
       const col = i % 2;
       const level = Math.floor(i / 2) % 3;
       const row = Math.floor(i / 6);
-      object.position.set(DROP.x + col * DROP.colStep, DROP.y + level * CRATE.h, DROP.z - row * DROP.rowStep);
+      const target = new THREE.Vector3(DROP.x + col * DROP.colStep, DROP.y + level * CRATE.h, DROP.z - row * DROP.rowStep);
+      if (!object.userData.target) object.position.copy(target); // recién llegada: directo
+      object.userData.target = target;
       object.rotation.y = ((i * 37) % 7) * 0.01 - 0.03;
     });
   }
+
+  /** Flecha que rebota sobre las cajas, cajas cayendo a su lugar y cajas entrando a la tienda. */
+  update(dt) {
+    this._time += dt;
+    let top = null;
+    for (const { object } of this.crates) {
+      const t = object.userData.target;
+      if (t && object.position.distanceToSquared(t) > 1e-6) {
+        object.position.x = t.x;
+        object.position.z = t.z;
+        object.position.y = Math.max(t.y, object.position.y - dt * 3.2); // cae
+      }
+      if (!top || object.position.y > top.position.y) top = object;
+    }
+    this.arrow.visible = !!top;
+    if (top) {
+      const bob = Math.abs(Math.sin(this._time * 3.4));
+      this.arrow.position.set(top.position.x, top.position.y + CRATE.h + 0.45 + bob * 0.4, top.position.z);
+      this.arrow.rotation.y += dt * 1.6;
+      const s = 1 + (1 - bob) * 0.12; // se aplasta un poquito al "tocar" abajo
+      this.arrow.scale.set(s * ARROW_SIZE, (2 - s) * ARROW_SIZE, s * ARROW_SIZE); // grande: se ve desde la banqueta de enfrente
+    }
+    for (let i = this.leaving.length - 1; i >= 0; i--) {
+      const a = this.leaving[i];
+      a.t += dt;
+      const o = a.object;
+      if (a.t < SQUASH) {
+        const k = a.t / SQUASH;
+        o.scale.set(1 + k * 0.18, 1 - k * 0.28, 1 + k * 0.18);
+        continue;
+      }
+      const k = Math.min(1, (a.t - SQUASH) / HOP);
+      const e = easeOut(k);
+      o.position.lerpVectors(a.from, INTO_STORE, e);
+      o.position.y += Math.sin(k * Math.PI) * 0.9;
+      const s = Math.max(0.001, (1 - k) * (1 + Math.sin(k * Math.PI) * 0.25));
+      o.scale.set(s, s * (k < 0.25 ? 1.2 : 1), s);
+      o.rotation.y += dt * 9;
+      if (k >= 1) {
+        o.removeFromParent();
+        o.userData.label?.dispose();
+        this.leaving.splice(i, 1);
+      }
+    }
+  }
+}
+
+/** Flecha amarilla con contorno oscuro (apunta hacia abajo). */
+function makeArrow() {
+  const g = new THREE.Group();
+  const yellow = new THREE.MeshBasicMaterial({ color: 0xffc93c, toneMapped: false });
+  const ink = new THREE.MeshBasicMaterial({ color: 0x1d2b36, side: THREE.BackSide });
+  const head = new THREE.ConeGeometry(0.17, 0.24, 4).rotateX(Math.PI).translate(0, 0.12, 0);
+  const shaft = new THREE.BoxGeometry(0.09, 0.2, 0.09).translate(0, 0.33, 0);
+  for (const geo of [head, shaft]) {
+    g.add(new THREE.Mesh(geo, yellow));
+    const outline = new THREE.Mesh(geo, ink);
+    outline.scale.setScalar(1.16);
+    g.add(outline);
+  }
+  g.traverse((o) => (o.renderOrder = 3));
+  return g;
 }
 
 function makeLabel(name, units) {

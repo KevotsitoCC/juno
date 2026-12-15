@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CURSORS } from '../ui/cursors.js';
+import { SFX } from '../audio/sfx.js';
 import { FurnitureLayer } from '../building/FurnitureLayer.js';
 
 const COLOR_SELECT = 0xf6c344;
@@ -76,7 +77,8 @@ export class StockInput {
   }
 
   _crateAt() {
-    return this.raycaster.intersectObjects(this.game.supplier.group.children, true)[0]?.object ?? null;
+    const crates = this.game.supplier.crates.map((c) => c.object);
+    return this.raycaster.intersectObjects(crates, true)[0]?.object ?? null;
   }
 
   _furnitureAt() {
@@ -114,7 +116,7 @@ export class StockInput {
     if (view === 'market') {
       this._setPointer(e);
       const crate = this._crateAt();
-      if (crate) this.game.supplier.receiveFromObject(crate);
+      if (crate && this.game.supplier.receiveFromObject(crate)) SFX.whoosh();
     } else if (view === 'manage') {
       this._setPointer(e);
       const trash = this._trashAt();

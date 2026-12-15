@@ -29,8 +29,12 @@ export function computeRestockStops({ furniture, inventory, grid }) {
       const rot = flip ? (item.rot + 2) % 4 : item.rot;
       const [nx, nz] = NORMALS[rot];
       const { x: cx, z: cz } = item.object.position;
-      const dist = DISTANCES.find((d) => isFloor(grid, cx + nx * d, cz + nz * d, item.id));
-      if (dist === undefined) continue; // la cara da contra una pared u otro mueble
+      // Etapa 16: la vista Reponer esconde los muebles que tapan, así que se prefiere la distancia cómoda
+      // aunque haya otro mueble enfrente; solo se acerca si la cámara quedaría fuera de la tienda.
+      const free = DISTANCES.find((d) => isFloor(grid, cx + nx * d, cz + nz * d, item.id));
+      const inside = DISTANCES.find((d) => isInside(grid, cx + nx * d, cz + nz * d));
+      const dist = free === DISTANCES[0] || inside === undefined ? free : inside;
+      if (dist === undefined) continue; // la cara da contra una pared
       const width = WIDTHS[item.type] ?? 2;
       const hfov = 2 * Math.atan((width / 2 + 0.35) / dist);
       const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / (16 / 9))), 40, 68);
@@ -56,6 +60,12 @@ export function computeRestockStops({ furniture, inventory, grid }) {
 function isFloor(grid, x, z, ignoreId) {
   const { col, row } = grid.worldToCell(x, z);
   return grid.inBounds(col, row) && grid.isFree(col, row, 1, 1, ignoreId);
+}
+
+/** ¿Ese punto está dentro de la tienda (aunque haya un mueble)? */
+function isInside(grid, x, z) {
+  const { col, row } = grid.worldToCell(x, z);
+  return grid.inBounds(col, row);
 }
 
 /** Índice de la parada más cercana a un punto (x, z). */

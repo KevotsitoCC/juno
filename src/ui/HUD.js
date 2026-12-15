@@ -1,6 +1,6 @@
 /**
- * Interfaz básica: navegación entre vistas (botones + teclas 1·2·3·4; Manage solo desde Mercado),
- * panel con la descripción de la vista activa y, en la vista de cajero,
+ * Interfaz básica: navegación entre vistas (Mercado y Cajero; Reponer y Manage se abren desde la computadora),
+ * botones grandes abajo al centro (ViewActions) y, en la vista de cajero,
  * zonas en los bordes: basta con pasar el mouse para voltear (o clic / tacto,
  * o teclas ← → / A D) y, abajo/arriba, para mirar al cajón del dinero (↓ ↑ / S W).
  * Es HTML/CSS sobre el canvas para que sea ligero y fácil de estilizar.
@@ -11,14 +11,14 @@ import { Notices } from './Notices.js';
 import { CheckoutPanel } from './CheckoutPanel.js';
 import { SpeechBubbles } from './SpeechBubbles.js';
 import { DialogBox } from './DialogBox.js';
-import { OrderPanel } from './OrderPanel.js';
 import { ShelfPanel } from './ShelfPanel.js';
 import { SignEditor } from './SignEditor.js';
 import { formatMoney } from '../data/money.js';
-import { ICONS, SCENES } from './illustrations.js';
+import { ICONS } from './illustrations.js';
 import { Notebook } from './Notebook.js';
 import { DaySummary } from './DaySummary.js';
 import { Tutorial } from './Tutorial.js';
+import { RepCard } from './RepCard.js';
 
 const TURN_LEFT_KEYS = ['ArrowLeft', 'a', 'A'];
 const TURN_RIGHT_KEYS = ['ArrowRight', 'd', 'D'];
@@ -51,14 +51,8 @@ export class HUD {
         <button type="button" class="hud-tilt-zone is-down" aria-label="Mirar abajo: caja del cambio" hidden><span>⌄ Caja del cambio</span></button>
         <button type="button" class="hud-tilt-zone is-up" aria-label="Mirar arriba: mostrador" hidden><span>⌃ Mostrador</span></button>
       </div>
-      <aside class="hud-panel" aria-live="polite">
-        <div class="hud-art"></div>
-        <h2 class="hud-title"></h2>
-        <p class="hud-desc"></p>
-        <div class="hud-actions"></div>
-        <p class="hud-soon-label">Próximamente en esta vista</p>
-        <ul class="hud-features"></ul>
-      </aside>
+      <div class="hud-dock"></div>
+      <nav class="hud-rail" aria-label="Herramientas del plano" hidden></nav>
       <button type="button" class="hud-notebook-btn" title="Libreta del emprendedor (tecla L)"><i class="hud-ico">${ICONS.notebook}</i>Libreta<span class="hud-badge" hidden></span></button>
       <footer class="hud-hint"></footer>
     `;
@@ -70,17 +64,17 @@ export class HUD {
       btn.className = 'hud-btn';
       btn.innerHTML = `<span class="hud-key">${view.key}</span><i class="hud-ico">${ICONS[view.id] ?? ''}</i>${view.label}`;
       btn.addEventListener('click', () => game.views.switchTo(view.id));
+      btn.hidden = !view.inNav; // Etapa 16: Reponer y Manage solo se ven mientras estás en ellas
       nav.appendChild(btn);
       this.buttons.set(view.id, btn);
     }
 
     this.clock = new ClockWidget(root.querySelector('.hud-clock-slot'), game);
-    this.actions = new ViewActions(root.querySelector('.hud-actions'), game);
+    this.actions = new ViewActions(root.querySelector('.hud-dock'), game, root.querySelector('.hud-rail'));
     this.notices = new Notices(root.querySelector('.hud-notices'), game);
     this.checkoutPanel = new CheckoutPanel(root, game);
     this.dialog = new DialogBox(root, game);
     this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game, this.dialog);
-    this.orderPanel = new OrderPanel(root, game);
     this.shelfPanel = new ShelfPanel(root, game);
     this.signEditor = new SignEditor(root, game);
     this.notebook = new Notebook(root, game);
@@ -120,10 +114,12 @@ export class HUD {
     };
     game.events.on('reputation:changed', renderRep);
     renderRep({ value: game.reputation.value, today: 0 });
+    this.repCard = new RepCard(root, game); // tocar la reputación la explica (Etapa 15)
     this.money = root.querySelector('.hud-money strong');
     this.moneyToday = root.querySelector('.hud-money em');
     const renderMoney = ({ money, today }) => {
       this.money.textContent = formatMoney(money);
+      this.money.classList.toggle('is-debt', money < 0);
       this.moneyToday.textContent = today.income ? `hoy +${formatMoney(today.income)}` : '';
     };
     game.events.on('wallet:changed', renderMoney);
@@ -166,6 +162,7 @@ export class HUD {
     this._onKey = (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.repeat) return;
       if (game.buildMode?.active) return; // R y Esc los usa el modo construcción
+      if (game.computer?.isOpen) return; // en la compu, las teclas son de la compu
       const view = game.views.list().find((v) => v.key === e.key);
       if (view) return game.views.switchTo(view.id);
       if (TURN_LEFT_KEYS.includes(e.key)) this._turn(-1);
@@ -176,7 +173,7 @@ export class HUD {
     window.addEventListener('keydown', this._onKey);
     game.events.on('view:changed', ({ view }) => this._render(view));
     game.events.on('view:blocked', ({ to }) =>
-      this.notices.toast(to.id === 'manage' ? 'Manage se abre desde Mercado: sal a la calle primero (tecla 1).' : `${to.label} está dentro de la tienda: entra desde Mercado (tecla 1).`),
+      this.notices.toast(to.id === 'manage' || to.id === 'restock' ? `${to.label} se abre desde la computadora, junto a la caja.` : `${to.label} está dentro de la tienda: entra desde Mercado (tecla 1).`),
     );
     game.events.on('restock:stop', ({ stop, index, total }) => {
       this.lookLabel.textContent = stop ? `${stop.label} · ${index + 1}/${total}` : 'No hay muebles con productos';
@@ -188,7 +185,7 @@ export class HUD {
     game.events.on('cashier:look', (look) => {
       this.lookLabel.textContent = look.label;
       // Desde el mostrador se mira abajo; desde el cajón, arriba. Al cajón no se voltea a los lados.
-      this.tiltDown.hidden = look.id !== 'counter';
+      this.tiltDown.hidden = look.id !== 'counter'; // frente a la compu, el botón grande de abajo la abre
       this.tiltUp.hidden = look.id !== 'drawer'; // en la cafetera no: la pila de vasos queda arriba (salir con W o los bordes)
       this.lookLabel.classList.toggle('is-low', look.id === 'drawer'); // no encimar con '⌃ Mostrador'
       this.root.querySelectorAll('.hud-turn-zone').forEach((z) => (z.hidden = look.id === 'drawer'));
@@ -213,14 +210,15 @@ export class HUD {
   _render(view) {
     const { views } = this.game;
     this.buttons.forEach((btn, id) => {
+      btn.hidden = !views.views.get(id).inNav && id !== view.id;
       btn.classList.toggle('is-active', id === view.id);
       btn.setAttribute('aria-pressed', String(id === view.id));
       // Solo se puede ir a las vistas conectadas (Manage, desde Mercado).
       const reachable = views.canSwitch(id);
       btn.classList.toggle('is-locked', !reachable);
-      btn.title = reachable ? '' : id === 'manage' ? 'Se abre desde Mercado' : 'Entra desde Mercado';
+      btn.title = reachable ? '' : 'Entra desde Mercado';
     });
-    const keys = views.list().filter((v) => v.id === view.id || views.canSwitch(v.id)).map((v) => `<kbd>${v.key}</kbd>`).join(' ');
+    const keys = views.list().filter((v) => v.id === view.id || (v.inNav && views.canSwitch(v.id))).map((v) => `<kbd>${v.key}</kbd>`).join(' ');
     const canTurn = typeof view.turn === 'function';
     this.turnBox.hidden = !canTurn;
     this.root.querySelector('.hud-hint').innerHTML =
@@ -231,14 +229,5 @@ export class HUD {
           : `Cambia de vista con ${keys}`;
 
     this.actions.setView(view.id);
-    const panel = this.root.querySelector('.hud-panel');
-    panel.querySelector('.hud-art').innerHTML = SCENES[view.id] ?? '';
-    panel.querySelector('.hud-title').textContent = `Vista ${view.label}`;
-    panel.querySelector('.hud-desc').textContent = view.description;
-    panel.querySelector('.hud-soon-label').hidden = !view.features.length;
-    panel.querySelector('.hud-features').innerHTML = view.features.map((f) => `<li>${f}</li>`).join('');
-    panel.classList.remove('is-entering');
-    void panel.offsetWidth; // reinicia la animación
-    panel.classList.add('is-entering');
   }
 }

@@ -16,6 +16,7 @@ const DEFINITIONS = {
   snack_rack: { footprint: { w: 2, d: 1 }, create: P.createSnackRack },
   produce_stand: { footprint: { w: 2, d: 1 }, create: P.createProduceStand },
   trash_bin: { footprint: { w: 1, d: 1 }, create: P.createTrashBin },
+  computer_desk: { footprint: { w: 1, d: 1 }, create: P.createComputerDesk },
   // Exterior (posición libre, sin grid)
   supplier_crates: { footprint: { w: 1, d: 1 }, create: P.createSupplierCrates },
   bench: { footprint: { w: 2, d: 1 }, create: P.createBench },

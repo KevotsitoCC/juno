@@ -30,6 +30,8 @@ export const INITIAL_LAYOUT = {
     // Zona de caja: mostrador mirando a la tienda y mueble trasero
     { id: 'counter', type: 'counter', col: 12, row: 5, rot: 3 },
     { id: 'back-counter', type: 'back_counter', col: 14, row: 5, rot: 3 },
+    // Etapa 16: computadora a la derecha del cajero (pedidos, banco, estantes, plano). Mira al cajero (+Z).
+    { id: 'desk', type: 'computer_desk', col: 13, row: 4, rot: 0 },
     { id: 'trash-1', type: 'trash_bin', col: 12, row: 10, rot: 0 },
   ],
   exterior: [

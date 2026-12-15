@@ -241,7 +241,8 @@ export class Store {
     const { depth, wallHeight, door } = STORE;
     this.sign = new StoreSign({ width: 9, height: 1.1 });
     // Sobre la pared frontal (coordenadas relativas al grupo de la pared).
-    this.sign.mesh.position.set(door.x - 2.6, wallHeight + 0.55, depth / 2 + 0.05);
+    // z: la cara del letrero queda 5 cm delante del borde del techo (antes estaba en el mismo plano y parpadeaba abajo).
+    this.sign.mesh.position.set(door.x - 2.6, wallHeight + 0.55, depth / 2 + 0.1);
     this.walls.front.add(this.sign.mesh);
   }
 
