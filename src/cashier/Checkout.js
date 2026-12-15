@@ -1,0 +1,690 @@
+import * as THREE from 'three';
+import { Assets } from '../world/models/Assets.js';
+import { createPaperBag, createTray, createCashDrawer, layoutMoney, createCoffeeCup } from './cashierProps.js';
+import { paymentFor, breakDown, CHANGE_RULES } from '../data/money.js';
+import { QUESTIONS, QUESTION_CHANCE } from '../data/questions.js';
+import { MYSTERY_CONFIG, COFFEE_CONFIG } from '../data/gameConfig.js';
+import { gradeCoffee, describeCoffee } from './CoffeeStation.js';
+import { PrepStation } from './PrepStation.js';
+import { createScanner } from './counterProps.js';
+import { SFX } from '../audio/sfx.js';
+
+/**
+ * Cobro en la caja (documento: vistas "Atender" y "Cambio").
+ *
+ * Fases de una venta:
+ *   idle     → nadie en la caja
+ *   bagging  → el cliente dejó sus productos; el jugador los arrastra a la bolsa
+ *   paying   → el cliente pagó con un billete "redondo" (queda en la charola);
+ *              el jugador abre el cajón (mirar abajo), arma el cambio y lo deja en la charola
+ *   settling → el cliente toma el cambio y reacciona
+ *
+ * La caja del cambio nunca se acaba y no cuenta al final del día.
+ * Lo que sí cuenta: lo cobrado menos el cambio entregado (stats.cash).
+ *
+ * Calentables (Etapa 5): si el cliente pide pizza, hot dog, maruchan o café, el cajero voltea
+ * al mueble de atrás y hace clic en el aparato (microondas, garrafón, cafetera). Se ve la preparación
+ * (PrepStation.js); al estar listo, otro clic lo saca y vuela al mostrador, donde se embolsa como lo demás. No se cobra hasta que todo esté en la bolsa.
+ *
+ * Café (Etapa 12, documento JUNO 2D): no se prepara con un clic. Se sirve a mano en la cafetera
+ * (CoffeeStation.js) y se lleva al mostrador; serveCoffee() revisa el llenado, el tipo y los accesorios.
+ * Si casi no tiene café, el cliente no lo paga y se tira: su costo va a "café tirado" (stats.waste).
+ *
+ * Preguntas: algunos clientes preguntan algo al llegar; la respuesta sube o baja la reputación.
+ * Mystery Shopper: al pagar califica la tienda (limpieza, surtido, cambio, espera).
+ *
+ * Eventos: 'checkout:changed' (estado para la interfaz) · 'checkout:stats' (resumen del día)
+ *          'checkout:drawer' { open } · 'checkout:answer' { good } · 'mystery:report' { score, notes, delta }
+ */
+
+/** Aparatos del mueble de atrás, en coordenadas LOCALES de ese mueble: [x, y, z, ancho, alto, fondo]. */
+const PREP_DEVICES = {
+  microwave: { label: 'Microondas', box: [-0.6, 1.16, -0.05, 0.7, 0.45, 0.5] },
+  coffee: { label: 'Cafetera', box: [0.55, 1.21, -0.05, 0.4, 0.55, 0.4] },
+  water: { label: 'Garrafón', box: [1.18, 1.39, -0.02, 0.36, 0.9, 0.4] },
+};
+
+/** Distribución sobre el mostrador, en coordenadas LOCALES del mostrador (+Z = cliente). */
+const COUNTER = {
+  top: 1.01,
+  bag: [-0.55, -0.12], // a la derecha del cajero
+  scanner: [-0.12, -0.1], // entre los productos y la bolsa: cada producto se pasa por aquí antes de embolsarlo
+  tray: [0.5, 0.25], // charola del lado del cliente
+  itemsFrom: [-0.2, 0.26], // donde el cliente deja sus cosas
+  itemsStep: 0.17,
+  area: { x0: -1.3, x1: 0.85, z0: -0.38, z1: 0.42 }, // límites para soltar productos
+  drawer: [0, 0.8, -0.18], // bajo la cubierta, del lado del cajero
+  drawerTravel: 0.38,
+};
+
+const BAG_HIT = { w: 0.2, d: 0.15 };
+const SCAN_HIT = { w: 0.15, d: 0.12 };
+/** Los productos en el mostrador se muestran algo más grandes para que se lean bien. */
+const COUNTER_ITEM_SCALE = 1.5;
+const SETTLE_SECONDS = 1.4;
+
+/** Accesorios que pide un cliente para su café (la tapa casi siempre). */
+function coffeeWants() {
+  const w = COFFEE_CONFIG.wants;
+  return { lid: Math.random() < w.lid, stirrer: Math.random() < w.stirrer, sleeve: Math.random() < w.sleeve };
+}
+
+export class Checkout {
+  constructor({ events, furniture, customers, inventory, trash }) {
+    this.events = events;
+    this.customers = customers;
+    this.inventory = inventory;
+    this.trash = trash;
+    this.counter = furniture.items.get('counter')?.object ?? null;
+    this.backCounter = furniture.items.get('back-counter')?.object ?? null;
+    this.orders = []; // calentables: { product, state: 'waiting'|'cooking'|'ready'|'done', t }
+    this.prep = this.backCounter ? new PrepStation(this.backCounter) : null;
+    this.question = null; // { q, answered }
+    this.coffee = null; // CoffeeStation (la asigna Game)
+    this._look = 'counter';
+
+    this.phase = 'idle';
+    this.customer = null;
+    this.items = []; // { object, product, bagged }
+    this.total = 0;
+    this.paid = 0;
+    this.hand = []; // valores tomados del cajón
+    this.paymentOnTray = false;
+    this.drawerOpen = false;
+    this._drawerT = 0;
+    this._timer = 0;
+    this._tweens = [];
+
+    this.stats = this._emptyStats();
+    this._buildProps();
+
+    events.on('customers:waiting', ({ customer }) => customer && this._begin(customer));
+    events.on('customers:left', ({ customer }) => customer === this.customer && this.phase !== 'settling' && this._abort());
+    events.on('day:start', () => {
+      this._abort();
+      this.stats = this._emptyStats();
+      this._emitStats();
+    });
+    events.on('cashier:look', (look) => {
+      this._look = look.id;
+      this.setDrawerOpen(look.id === 'drawer');
+    });
+    events.on('view:changed', ({ view }) => view.id !== 'cashier' && this.setDrawerOpen(false));
+  }
+
+  // ------------------------------------------------------------------ Props
+
+  _buildProps() {
+    if (!this.counter) return;
+    const root = new THREE.Group();
+    root.name = 'Checkout';
+    this.counter.add(root);
+    this.root = root;
+
+    this.bag = createPaperBag();
+    this.bag.position.set(COUNTER.bag[0], COUNTER.top, COUNTER.bag[1]);
+    root.add(this.bag);
+    this.bagContents = new THREE.Group();
+    this.bag.add(this.bagContents);
+
+    this.scanner = createScanner();
+    this.scanner.position.set(COUNTER.scanner[0], COUNTER.top, COUNTER.scanner[1]);
+    root.add(this.scanner);
+
+    this.tray = createTray();
+    this.tray.position.set(COUNTER.tray[0], COUNTER.top, COUNTER.tray[1]);
+    this.tray.userData.isTray = true;
+    root.add(this.tray);
+    this.trayMoney = new THREE.Group();
+    this.trayMoney.position.y = 0.016;
+    this.trayMoney.rotation.y = Math.PI; // el dinero se lee desde el lado del cajero
+    this.tray.add(this.trayMoney);
+    // Zona de clic algo más grande que la charola.
+    this.trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.24), new THREE.MeshBasicMaterial({ visible: false }));
+    this.trayHit.position.y = 0.03;
+    this.trayHit.userData.isTray = true;
+    this.tray.add(this.trayHit);
+
+    this.itemsGroup = new THREE.Group();
+    root.add(this.itemsGroup);
+
+    this.drawer = createCashDrawer();
+    this.drawer.position.set(...COUNTER.drawer);
+    this.drawer.rotation.y = Math.PI; // el frente del cajón mira al cajero
+    root.add(this.drawer);
+    this.drawerTray = this.drawer.userData.tray;
+    this.drawerHits = this.drawer.userData.hits;
+    this.drawerFront = this.drawer.userData.front;
+
+    // Zonas de clic de los aparatos del mueble de atrás.
+    this.prepHits = [];
+    if (this.backCounter) {
+      for (const [device, { box }] of Object.entries(PREP_DEVICES)) {
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(box[3], box[4], box[5]), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.set(box[0], box[1], box[2]);
+        hit.userData.prepDevice = device;
+        this.backCounter.add(hit);
+        this.prepHits.push(hit);
+      }
+    }
+  }
+
+  /** Plano de arrastre (altura de la cubierta, en mundo). */
+  dragPlane() {
+    const p = this.counter.localToWorld(new THREE.Vector3(0, COUNTER.top + 0.04, 0));
+    return new THREE.Plane(new THREE.Vector3(0, 1, 0), -p.y);
+  }
+
+  // ------------------------------------------------------------------ Venta
+
+  _begin(customer) {
+    if (!this.counter || this.phase !== 'idle' || customer.state !== 'atCounter') return;
+    this.customer = customer;
+    customer.beingServed = true;
+    // Calentables que no hay en la bodega: el cliente se queda sin él (venta perdida).
+    const missing = customer.orders.filter((p) => !p.noStock && this.inventory.inBackstock(p.id) <= 0);
+    const orders = customer.orders.filter((p) => !missing.includes(p));
+    for (const p of missing) {
+      this.inventory.missed(p);
+      this.events.emit('checkout:prepMissing', { product: p });
+    }
+    this.orders = orders.map((product) => ({ product, state: 'waiting', t: 0, wants: product.prep?.device === 'coffee' ? coffeeWants() : null }));
+    this.total = customer.basket.reduce((s, p) => s + p.price, 0) + orders.reduce((s, p) => s + p.price, 0);
+    this._startedAt = customer.patience;
+    this.paid = 0;
+    this.hand = [];
+    this.phase = 'bagging';
+    this.items = customer.basket.map((product, i) => {
+      const object = Assets.createProduct(product.model);
+      const n = customer.basket.length;
+      const x = COUNTER.itemsFrom[0] + (i - (n - 1) / 2) * COUNTER.itemsStep + 0.05;
+      object.position.set(x, COUNTER.top, COUNTER.itemsFrom[1] - (i % 2) * 0.06);
+      object.rotation.y = Math.PI + (Math.random() - 0.5) * 0.5; // etiqueta hacia el cajero
+      object.scale.setScalar(COUNTER_ITEM_SCALE);
+      object.userData.checkoutItem = true;
+      this.itemsGroup.add(object);
+      return { object, product, bagged: false, scanned: false };
+    });
+    this.question = null;
+    const chance = QUESTION_CHANCE[customer.typeId] ?? QUESTION_CHANCE.default;
+    if (Math.random() < chance) {
+      const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+      this.question = { q, answered: false };
+      customer.say(q.text, 'neutral');
+    } else if (missing.length) {
+      const name = missing[0].name.toLowerCase();
+      customer.say(`¿No tienes ${name}? Venía por eso… Bueno, nada más esto.`, 'sad');
+    } else if (this.orders.length) {
+      customer.say(`Y también ${this.orders.map((o) => (o.wants ? describeCoffee(o) : o.product.name.toLowerCase())).join(' y ')}, por favor.`, 'neutral');
+    }
+    // Solo venía por el calentable que no hay: se va sin comprar.
+    if (!this.items.length && !this.orders.length) {
+      customer.say(`¿No tienes ${missing[0].name.toLowerCase()}? Entonces nada, gracias.`, 'sad');
+      customer.leave('nothing');
+      return;
+    }
+    this._emit();
+  }
+
+  /** Respuesta del cajero a la pregunta del cliente. */
+  answer(index) {
+    const qs = this.question;
+    if (!qs || qs.answered || !this.customer) return;
+    const a = qs.q.answers[index];
+    if (!a) return;
+    qs.answered = true;
+    qs.good = a.good;
+    this.customer.say(qs.q.reply[a.good ? 0 : 1], a.good ? 'happy' : 'angry');
+    this.events.emit('checkout:answer', { good: a.good });
+    this._emit();
+  }
+
+  /** Clic en un aparato: prepara el siguiente calentable que le toca. */
+  prepare(device) {
+    if (this.phase !== 'bagging') return false;
+    if (device === 'coffee' && this.coffee) return false; // el café se sirve a mano (CoffeeStation)
+    // Si ya está listo, el clic lo saca del aparato.
+    const ready = this.orders.find((o) => o.state === 'ready' && o.product.prep.device === device);
+    if (ready) return this._takeOrder(ready);
+    if (this.orders.some((o) => o.state === 'cooking' && o.product.prep.device === device)) return false; // ocupado
+    if (this.prep?.busy(device)) return false; // la puerta todavía se está cerrando
+    const order = this.orders.find((o) => o.state === 'waiting' && o.product.prep.device === device);
+    if (!order) return false;
+    const { product } = order;
+    if (!product.noStock && !this.inventory.takeBackstock(product.id)) {
+      // Se acabó en la bodega mientras esperaba.
+      this.orders.splice(this.orders.indexOf(order), 1);
+      this.total -= product.price;
+      this.customer?.say(`¿Ya no hay ${product.name.toLowerCase()}? Bueno…`, 'sad');
+      this._emit();
+      this._checkReady();
+      return false;
+    }
+    order.state = 'cooking';
+    order.t = product.prep.seconds;
+    this.prep?.start(device, product, product.prep.seconds);
+    this.events.emit('prep:started', { device, seconds: product.prep.seconds });
+    this._emit();
+    return true;
+  }
+
+  /** Saca del aparato un calentable listo: vuela al mostrador. */
+  _takeOrder(order) {
+    const device = order.product.prep.device;
+    if (order.capping) return false;
+    // El café primero lleva tapa (animación corta) y luego sale al mostrador.
+    if (this.prep && device === 'coffee') {
+      order.capping = true;
+      const ok = this.prep.cap(device, () => {
+        order.capping = false;
+        if (!this.orders.includes(order)) return; // el cliente se fue mientras
+        this._serveOrder(order, this.prep.take(device));
+        this._checkReady();
+      });
+      if (ok) {
+        this.events.emit('prep:capping', { device });
+        return true;
+      }
+      order.capping = false;
+    }
+    const from = this.prep?.take(device) ?? null;
+    this._serveOrder(order, from);
+    this._checkReady();
+    return true;
+  }
+
+  /**
+   * Calentable listo: aparece en el mostrador para embolsarlo.
+   * El café no va en la bolsa: se queda del lado del cliente y se lo lleva en la mano.
+   */
+  _serveOrder(order, fromWorld = null) {
+    order.state = 'done';
+    const object = order.product.model ? Assets.createProduct(order.product.model) : createCoffeeCup();
+    const inHand = order.product.prep?.device === 'coffee';
+    const k = this.items.length;
+    if (inHand) object.position.set(0.3 - this.items.filter((it) => it.inHand).length * 0.12, COUNTER.top, 0.3);
+    else object.position.set(0.55 - (k % 3) * 0.16, COUNTER.top, -0.05 + Math.floor(k / 3) * 0.1);
+    object.rotation.y = Math.PI;
+    object.scale.setScalar(order.product.model ? 0.8 : COUNTER_ITEM_SCALE); // la pizza del equipo es grande
+    object.userData.checkoutItem = !inHand; // el café no se arrastra a la bolsa
+    this.itemsGroup.add(object);
+    if (fromWorld) {
+      // Sale del aparato y cae en el mostrador con un pequeño arco.
+      const to = object.position.clone();
+      object.position.copy(this.itemsGroup.worldToLocal(fromWorld.clone()));
+      this._tween(object, to, 0.5, 0.35);
+    }
+    this.items.push({ object, product: order.product, bagged: inHand, inHand, scanned: true });
+    this._emit();
+  }
+
+  /** Punto del mostrador (local) del lado del cliente donde se deja el café. world = null: lugar por omisión. */
+  counterPoint(world) {
+    const p = world ? this.counter.worldToLocal(world.clone()) : new THREE.Vector3(0.3, 0, 0.3);
+    p.x = THREE.MathUtils.clamp(p.x, -0.3, 0.8);
+    p.z = THREE.MathUtils.clamp(p.z, 0.1, COUNTER.area.z1);
+    p.y = COUNTER.top;
+    return p;
+  }
+
+  /**
+   * El cajero deja el café en el mostrador: el cliente lo revisa y reacciona.
+   * @param {object} cup    estado del vaso (CoffeeStation): fill, negro, leche, lid, stirrer, sleeve, spilled, group
+   * @param {THREE.Vector3|null} local  punto del mostrador (coordenadas locales)
+   */
+  serveCoffee(cup, local) {
+    const order = this.orders.find((o) => o.state === 'waiting' && o.product.prep?.device === 'coffee');
+    if (!order || !cup) {
+      cup?.group.removeFromParent();
+      return false;
+    }
+    order.state = 'done';
+    const result = gradeCoffee(cup, order);
+    order.coffee = result;
+    const object = cup.group;
+    this.itemsGroup.attach(object);
+    object.position.copy(local ?? this.counterPoint(null));
+    object.quaternion.identity();
+    object.rotation.y = Math.PI;
+    object.scale.setScalar(COUNTER_ITEM_SCALE);
+    this.customer?.say(result.text, result.mood);
+    if (result.refused) {
+      // Casi vacío: no lo paga y se tira. Se pierde lo que costó prepararlo.
+      this.total -= order.product.price;
+      this.stats.waste = (this.stats.waste ?? 0) + order.product.cost;
+      this._tween(object, object.position.clone().add(new THREE.Vector3(0, -0.4, -0.5)), 0.6, 0.15);
+      setTimeout(() => object.removeFromParent(), 650);
+      this._emitStats();
+    } else {
+      this.items.push({ object, product: order.product, bagged: true, inHand: true, scanned: true, cup: { lid: cup.lid, sleeve: cup.sleeve } });
+    }
+    this.events.emit('coffee:served', { issues: result.issues, refused: result.refused, product: order.product });
+    this._emit();
+    this._checkReady();
+    return true;
+  }
+
+  /** Todo embolsado y nada por preparar: el cliente paga. */
+  _checkReady() {
+    if (this.phase === 'bagging' && this.items.every((it) => it.bagged) && this.orders.every((o) => o.state === 'done')) this._timer = 0.45;
+  }
+
+  /** El producto (objeto 3D) de la venta al que pertenece una malla, si se puede arrastrar. */
+  itemFromObject(obj) {
+    if (this.phase !== 'bagging') return null;
+    while (obj && !obj.userData.checkoutItem) obj = obj.parent;
+    return this.items.find((it) => it.object === obj && !it.bagged) ?? null;
+  }
+
+  /** Mueve un producto arrastrado a un punto del mundo (sobre el plano de arrastre). */
+  moveItem(item, worldPoint) {
+    const local = this.counter.worldToLocal(worldPoint.clone());
+    const { x0, x1, z0, z1 } = COUNTER.area;
+    item.object.position.set(THREE.MathUtils.clamp(local.x, x0, x1), COUNTER.top + 0.06, THREE.MathUtils.clamp(local.z, z0, z1));
+    if (!item.scanned && this.isOverScanner(item)) this._scan(item);
+  }
+
+  isOverScanner(item) {
+    const p = item.object.position;
+    return Math.abs(p.x - COUNTER.scanner[0]) < SCAN_HIT.w && Math.abs(p.z - COUNTER.scanner[1]) < SCAN_HIT.d;
+  }
+
+  /** "¡Bip!": el producto pasó por el escáner y se suma a la cuenta. */
+  _scan(item) {
+    item.scanned = true;
+    this.scanner.userData.flash();
+    SFX.scan();
+    this.events.emit('checkout:scanned', { product: item.product });
+    this._emit();
+  }
+
+  /** Lo escaneado hasta ahora (lo que marca la caja mientras se embolsa). */
+  get scannedTotal() {
+    return this.items.reduce((s, it) => s + (it.scanned ? it.product.price : 0), 0);
+  }
+
+  /** Coloca el producto arrastrado justo encima de la bolsa. */
+  hoverItemOverBag(item) {
+    item.object.position.set(COUNTER.bag[0], COUNTER.top + this.bag.userData.size.h + 0.02, COUNTER.bag[1]);
+  }
+
+  isOverBag(item) {
+    const p = item.object.position;
+    return Math.abs(p.x - COUNTER.bag[0]) < BAG_HIT.w && Math.abs(p.z - COUNTER.bag[1]) < BAG_HIT.d;
+  }
+
+  /** Suelta el producto: a la bolsa si está encima, si no queda en el mostrador. */
+  dropItem(item) {
+    if (this.isOverBag(item) && !item.scanned) {
+      // Sin escanear no se embolsa: regresa al mostrador junto al escáner.
+      SFX.error();
+      item.object.position.set(COUNTER.scanner[0] + 0.2, COUNTER.top, COUNTER.scanner[1] + 0.22);
+      this.events.emit('checkout:notScanned', { product: item.product });
+      return;
+    }
+    if (this.isOverBag(item)) {
+      item.bagged = true;
+      const k = this.items.filter((it) => it.bagged).length - 1;
+      const target = new THREE.Vector3((k % 2 ? 0.06 : -0.06), 0.01 + Math.floor(k / 2) * 0.05, (k % 3 - 1) * 0.03);
+      this.bagContents.attach(item.object);
+      item.object.scale.setScalar(1);
+      this._tween(item.object, target, 0.18);
+      this._emit();
+      this._checkReady(); // pequeña pausa antes de pagar
+    } else {
+      item.object.position.y = COUNTER.top;
+    }
+  }
+
+  _pay() {
+    this.paid = paymentFor(this.total);
+    this.phase = 'paying';
+    this.paymentOnTray = true;
+    layoutMoney(this.trayMoney, breakDown(this.paid));
+    this.customer?.say(`Aquí tienes, $${this.paid}.`, 'neutral');
+    this._emit();
+    if (this.drawerOpen) this._collectPayment();
+  }
+
+  /** Al abrir el cajón, el pago del cliente pasa de la charola a la caja. */
+  _collectPayment() {
+    if (!this.paymentOnTray) return;
+    this.paymentOnTray = false;
+    this.trayMoney.clear();
+    this._emit();
+  }
+
+  get changeDue() {
+    return this.paid - this.total;
+  }
+
+  get handTotal() {
+    return this.hand.reduce((s, v) => s + v, 0);
+  }
+
+  takeFromDrawer(value) {
+    if (this.phase !== 'paying' || !this.drawerOpen) return;
+    this.hand.push(value);
+    this._emit();
+  }
+
+  removeFromHand(index) {
+    if (this.phase !== 'paying') return;
+    this.hand.splice(index, 1);
+    this._emit();
+  }
+
+  clearHand() {
+    this.hand = [];
+    this._emit();
+  }
+
+  /** Deja el cambio en la charola. Si no hay cambio que dar, solo despide al cliente. */
+  deliver() {
+    if (this.phase !== 'paying') return false;
+    if (this.paymentOnTray && this.changeDue > 0) return false; // primero toma el pago (abre el cajón)
+    this._collectPayment();
+    this.phase = 'settling';
+    this.given = this.handTotal;
+    layoutMoney(this.trayMoney, [...this.hand].sort((a, b) => b - a));
+    this.hand = [];
+    this._timer = SETTLE_SECONDS;
+    this._emit();
+    return true;
+  }
+
+  /** Reacción del cliente al contar su cambio. */
+  _settle() {
+    const c = this.customer;
+    const due = this.changeDue;
+    const diff = this.given - due;
+    const s = this.stats;
+    let result = 'ok';
+    let hurry = false;
+    let cash = this.paid - this.given;
+
+    if (diff < 0) {
+      const missing = -diff;
+      const small = missing <= Math.max(CHANGE_RULES.smallShortMax, Math.round(due * CHANGE_RULES.smallShortRatio));
+      result = small ? 'shortSmall' : 'shortBig';
+      c?.say(result, small ? 'sad' : 'angry');
+      s.shortGain += missing;
+      if (!small) s.angry += 1;
+    } else if (diff > 0) {
+      if (Math.random() < (c?.type.honesty ?? 0.5)) {
+        result = 'overReturn';
+        cash = this.total; // te regresa lo de más
+        c?.say('overReturn', 'neutral');
+      } else {
+        result = 'overKept';
+        hurry = true; // no dice nada y se va más rápido
+        s.overLoss += diff;
+      }
+    } else {
+      c?.say('ok', 'happy');
+    }
+
+    if (c?.mystery) this._mysteryReport(c, result);
+    s.served += 1;
+    s.sales += this.total;
+    s.cash += cash;
+    s.items += this.items.length;
+    s.cost = (s.cost ?? 0) + this.items.reduce((n, it) => n + it.product.cost, 0); // costo de lo vendido (capa educativa)
+    this.events.emit('checkout:sale', { customer: c, total: this.total, paid: this.paid, given: this.given, result });
+    this._emitStats();
+
+    if (c) {
+      c.beingServed = false;
+      // Lo que no va en la bolsa (el café) se lo lleva en la mano.
+      const cup = this.items.find((it) => it.inHand);
+      if (cup) c.holdItem(createCoffeeCup({ lid: cup.cup?.lid ?? true, sleeve: cup.cup?.sleeve ?? true }));
+      c.served({ hurry });
+    }
+    // El cliente se lleva la bolsa y el cambio.
+    this._clearCounter();
+    this.customer = null;
+    this.phase = 'idle';
+    this._emit();
+    // Si ya hay alguien esperando, empieza su venta.
+    const next = this.customers.waitingCustomer;
+    if (next) this._begin(next);
+  }
+
+  /** El Mystery Shopper califica la tienda (1–5) y se revela al irse. */
+  _mysteryReport(c, result) {
+    let score = 5;
+    const notes = [];
+    if (this.trash?.isDirty) { score -= 1; notes.push('la tienda estaba sucia'); }
+    if (c.missing.length) { score -= 1; notes.push('faltaban productos'); }
+    if (c.tooExpensive.length) { score -= 0.5; notes.push('precios altos'); }
+    if (result === 'shortBig' || result === 'shortSmall') { score -= 1.5; notes.push('el cambio estaba mal'); }
+    if (this._startedAt && c.patience < this._startedAt * 0.5) { score -= 1; notes.push('tardaron en atender'); }
+    if (this.question && (!this.question.answered || !this.question.good)) { score -= 0.5; notes.push('no respondieron bien'); }
+    score = Math.max(1, Math.round(score * 2) / 2);
+    const delta = Math.round(((score - 3) / 2) * MYSTERY_CONFIG.maxDelta * 10) / 10;
+    this.events.emit('mystery:report', { score, notes, delta });
+  }
+
+  /** El cliente se fue sin terminar (p. ej. se le acabó la paciencia). */
+  _abort() {
+    if (this.customer) this.customer.beingServed = false;
+    this._clearCounter();
+    this.customer = null;
+    this.phase = 'idle';
+    this.hand = [];
+    this._emit();
+    const next = this.customers.waitingCustomer;
+    if (next) this._begin(next);
+  }
+
+  _clearCounter() {
+    this.itemsGroup?.clear();
+    this.bagContents?.clear();
+    this.trayMoney?.clear();
+    this.items = [];
+    this.orders = [];
+    this.prep?.reset();
+    this.coffee?.reset();
+    this.question = null;
+    this.paymentOnTray = false;
+    this._tweens = [];
+  }
+
+  // ------------------------------------------------------------------ Cajón
+
+  setDrawerOpen(open) {
+    this.drawerOpen = open;
+    if (open && this.phase === 'paying') this._collectPayment();
+    this.events.emit('checkout:drawer', { open });
+    this._emit();
+  }
+
+  // ------------------------------------------------------------------ Bucle
+
+  update(dt) {
+    this.prep?.update(dt);
+    this.scanner?.userData.update(dt);
+    this.coffee?.update(dt);
+    // Cajón: se desliza hacia el cajero.
+    if (this.drawerTray) {
+      const target = this.drawerOpen ? 1 : 0;
+      this._drawerT += (target - this._drawerT) * Math.min(1, dt * 10);
+      this.drawerTray.position.z = this._drawerT * COUNTER.drawerTravel;
+      this.drawerTray.visible = this._drawerT > 0.02;
+      this.drawerFront.visible = !this.drawerTray.visible;
+    }
+
+    // Calentables en preparación.
+    for (const o of this.orders) {
+      if (o.state !== 'cooking') continue;
+      o.t -= dt;
+      if (o.t <= 0) {
+        if (this.prep) {
+          o.state = 'ready'; // espera el clic del cajero
+          this.prep.ready(o.product.prep.device);
+          this.events.emit('prep:ready', { device: o.product.prep.device });
+          this._emit();
+        } else this._serveOrder(o);
+      }
+      else this._prepEmitT = (this._prepEmitT ?? 0) + dt;
+    }
+    if (this._prepEmitT > 0.25) {
+      this._prepEmitT = 0;
+      this._emit();
+    }
+
+    for (const t of this._tweens) {
+      t.t = Math.min(1, t.t + dt / t.duration);
+      t.object.position.lerpVectors(t.from, t.to, t.t * (2 - t.t));
+      if (t.arc) t.object.position.y += Math.sin(t.t * Math.PI) * t.arc;
+    }
+    this._tweens = this._tweens.filter((t) => t.t < 1);
+
+    if (this._timer > 0) {
+      this._timer -= dt;
+      if (this._timer <= 0) {
+        if (this.phase === 'bagging') this._pay();
+        else if (this.phase === 'settling') this._settle();
+      }
+    }
+  }
+
+  _tween(object, to, duration, arc = 0) {
+    this._tweens.push({ object, from: object.position.clone(), to, t: 0, duration, arc });
+  }
+
+  // --------------------------------------------------------------- Interfaz
+
+  /** Estado resumido para la interfaz. */
+  snapshot() {
+    return {
+      phase: this.phase,
+      customer: this.customer,
+      items: this.items.map((it) => ({ name: it.product.name, price: it.product.price, bagged: it.bagged, scanned: it.scanned })),
+      scanned: this.items.filter((it) => it.scanned).length,
+      scannedTotal: this.scannedTotal,
+      bagged: this.items.filter((it) => it.bagged).length,
+      orders: this.orders.map((o) => ({ name: o.wants ? describeCoffee(o).replace(/^un /, '') : o.product.name, price: o.product.price, state: o.state, t: Math.max(0, o.t), device: PREP_DEVICES[o.product.prep.device].label, coffee: !!o.wants })),
+      coffeeHint: this.coffee?.hint(this._look) ?? null,
+      question: this.question && { text: this.question.q.text, answers: this.question.q.answers.map((a) => a.text), answered: this.question.answered },
+      total: this.total,
+      paid: this.paid,
+      paymentOnTray: this.paymentOnTray,
+      hand: [...this.hand],
+      handTotal: this.handTotal,
+      drawerOpen: this.drawerOpen,
+    };
+  }
+
+  _emit() {
+    this.events.emit('checkout:changed', this.snapshot());
+  }
+
+  _emptyStats() {
+    return { served: 0, items: 0, sales: 0, cost: 0, cash: 0, overLoss: 0, shortGain: 0, angry: 0, waste: 0 };
+  }
+
+  _emitStats() {
+    this.events.emit('checkout:stats', { ...this.stats });
+  }
+}

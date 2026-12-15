@@ -1,0 +1,348 @@
+import * as THREE from 'three';
+import { CURSORS } from '../ui/cursors.js';
+import { PRODUCTS_BY_ID } from '../data/products.js';
+import { setSectionQty } from '../world/models/productFill.js';
+import { Assets } from '../world/models/Assets.js';
+
+const CARDBOARD = 0xc89b62;
+const TAPE = 0xe9d9b4;
+const FLY_TIME = 0.3; // s: la caja vuela a la repisa
+const FILL_TIME = 0.55; // s: las unidades aparecen una por una
+const POP_TIME = 0.9; // s: el "+N" sube y se desvanece
+const STAGGER = 0.12; // s entre secciones al reponer todo un lado
+
+const _v = new THREE.Vector3();
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+/**
+ * Reabastecer en la vista Reponer.
+ *
+ * Frente a cada sección que tiene huecos aparece una caja de cartón flotando
+ * con una etiqueta (producto, cuántas hay y cuántas hay en la bodega).
+ * Clic en la caja o en la repisa → la caja vuela a la repisa y las unidades
+ * aparecen una por una. Si no hay en la bodega, la etiqueta lo dice en rojo y no hay caja.
+ *
+ * Todo es barato: geometrías y materiales compartidos, una etiqueta (canvas) por sección
+ * visible y colisiones con cajas simples (Box3), no con la geometría.
+ */
+export class RestockMode {
+  constructor({ canvas, game }) {
+    this.canvas = canvas;
+    this.game = game;
+    this.group = new THREE.Group();
+    this.group.name = 'RestockMarkers';
+    this.group.visible = false;
+    game.world.add(this.group);
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.stop = null;
+    this.markers = new Map(); // sectionKey → marker
+    this.anims = [];
+    this.pops = [];
+    this._time = 0;
+
+    this.boxGeo = new THREE.BoxGeometry(0.2, 0.15, 0.18);
+    this.tapeGeo = new THREE.BoxGeometry(0.205, 0.012, 0.05);
+    this.boxMat = new THREE.MeshStandardMaterial({ color: CARDBOARD, roughness: 0.9 });
+    this.tapeMat = new THREE.MeshStandardMaterial({ color: TAPE, roughness: 0.6 });
+    this.cartonPiece = Assets.kitPiece('carton'); // caja con textura del kit (si cargó)
+    this.hitGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+    this.hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    game.events.on('restock:stop', ({ stop }) => this.setStop(stop));
+    game.events.on('view:changed', ({ view }) => {
+      this.group.visible = view.id === 'restock';
+      if (view.id !== 'restock') this.setStop(null);
+    });
+    game.events.on('inventory:changed', () => this._refresh());
+    canvas.addEventListener('pointermove', (e) => this._move(e));
+    canvas.addEventListener('click', (e) => this._click(e));
+  }
+
+  get active() {
+    return this.game.views.current?.id === 'restock' && !this.game.cameraRig.isMoving && !this.game.screenTransition.active;
+  }
+
+  /** Secciones de la parada actual que tienen huecos. */
+  get pending() {
+    return (this.stop?.sections ?? []).filter((s) => s.qty < s.visual.capacity);
+  }
+
+  setStop(stop) {
+    this.stop = stop;
+    for (const m of this.markers.values()) this._disposeMarker(m);
+    this.markers.clear();
+    if (!stop) return;
+    const object = this.game.furniture.items.get(stop.furnitureId)?.object;
+    if (!object) return;
+    object.updateMatrixWorld(true);
+    for (const s of stop.sections) this.markers.set(s.key, this._createMarker(s, object));
+    this._refresh();
+  }
+
+  // ------------------------------------------------------------------ Reponer
+
+  /** Repone una sección con animación. Devuelve cuántas unidades se acomodaron. */
+  restock(key, delay = 0) {
+    const { inventory } = this.game;
+    const s = inventory.sections.get(key);
+    if (!s || this.anims.some((a) => a.key === key)) return 0;
+    const before = s.qty;
+    const moved = inventory.restock(key);
+    if (!moved) {
+      if (s.qty < s.visual.capacity && delay === 0) {
+        const name = PRODUCTS_BY_ID[s.visual.productId]?.name ?? 'ese producto';
+        this.game.hud.notices.toast(`No hay ${name} en la bodega. Pídelo al proveedor.`);
+      }
+      return 0;
+    }
+    setSectionQty(s.visual, before); // las unidades aparecen con la animación
+    const m = this.markers.get(key);
+    const fly = this._carton();
+    if (m) fly.position.copy(m.box.position); // el grupo de marcadores está en el origen del mundo
+    fly.visible = delay === 0;
+    this.group.add(fly);
+    this.anims.push({ key, s, fly, from: fly.position.clone(), to: m?.center.clone() ?? fly.position.clone(), before, moved, t: -delay });
+    return moved;
+  }
+
+  /** Repone todo lo que se pueda de la parada actual (una sección tras otra). */
+  restockStop() {
+    let total = 0;
+    let k = 0;
+    for (const s of this.pending) {
+      const moved = this.restock(s.key, k * STAGGER);
+      if (moved) k += 1;
+      total += moved;
+    }
+    if (!total) this.game.hud.notices.toast('No hay nada que acomodar aquí: la bodega no tiene estos productos o ya está lleno.');
+    return total;
+  }
+
+  update(dt) {
+    this._time += dt;
+    // Cajas flotando
+    for (const m of this.markers.values()) {
+      if (!m.box.visible) continue;
+      m.box.position.y = m.baseY + Math.sin(this._time * 2.4 + m.phase) * 0.03;
+      m.box.rotation.y = Math.sin(this._time * 1.3 + m.phase) * 0.35;
+    }
+    // Cajas volando a la repisa y unidades apareciendo
+    for (let i = this.anims.length - 1; i >= 0; i--) {
+      const a = this.anims[i];
+      a.t += dt;
+      if (a.t < 0) continue;
+      a.fly.visible = a.t < FLY_TIME;
+      if (a.t < FLY_TIME) {
+        const e = easeOut(a.t / FLY_TIME);
+        a.fly.position.lerpVectors(a.from, a.to, e);
+        a.fly.position.y += Math.sin(e * Math.PI) * 0.12;
+        a.fly.scale.setScalar(1 - e * 0.5);
+        continue;
+      }
+      const f = Math.min(1, (a.t - FLY_TIME) / FILL_TIME);
+      if (!a.popped) {
+        a.popped = true;
+        this._pop(`+${a.moved}`, a.to);
+      }
+      setSectionQty(a.s.visual, Math.min(a.s.qty, a.before + Math.ceil(a.moved * f)));
+      if (f >= 1) {
+        setSectionQty(a.s.visual, a.s.qty);
+        this.group.remove(a.fly);
+        this.anims.splice(i, 1);
+        this._refresh();
+      }
+    }
+    // "+N" que sube
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i];
+      p.t += dt;
+      const k = p.t / POP_TIME;
+      p.sprite.position.y = p.y0 + k * 0.35;
+      p.sprite.material.opacity = 1 - k * k;
+      if (k >= 1) {
+        this.group.remove(p.sprite);
+        p.sprite.material.map.dispose();
+        p.sprite.material.dispose();
+        this.pops.splice(i, 1);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- Marcadores
+
+  _createMarker(section, object) {
+    const def = section.visual.def;
+    const front = def.flip ? -1 : 1;
+    const cx = (def.x0 + def.x1) / 2;
+    const anchor = object.localToWorld(new THREE.Vector3(cx, def.y + 0.13, def.z + front * (def.depth / 2 + 0.24)));
+    const center = object.localToWorld(new THREE.Vector3(cx, def.y + 0.1, def.z));
+    const hitBox = new THREE.Box3(
+      new THREE.Vector3(def.x0, def.y, def.z - def.depth / 2),
+      new THREE.Vector3(def.x1, def.y + def.height, def.z + def.depth / 2),
+    ).applyMatrix4(object.matrixWorld);
+
+    const box = this._carton();
+    const hit = new THREE.Mesh(this.hitGeo, this.hitMat);
+    hit.userData.sectionKey = section.key;
+    box.add(hit);
+    box.position.copy(anchor);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 88;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    label.scale.set(0.38, 0.13, 1);
+    label.position.copy(anchor).add(_v.set(0, 0.2, 0));
+    label.renderOrder = 5;
+
+    this.group.add(box, label);
+    return { key: section.key, section, box, hit, label, canvas, texture, anchor, center, hitBox, baseY: anchor.y, phase: Math.random() * 6, state: '' };
+  }
+
+  /** Caja de cartón (del kit con textura, o la provisional de dos piezas). */
+  _carton() {
+    if (this.cartonPiece) {
+      const c = this.cartonPiece.clone(true);
+      c.traverse((o) => (o.castShadow = false));
+      return c;
+    }
+    const g = new THREE.Group();
+    const tape = new THREE.Mesh(this.tapeGeo, this.tapeMat);
+    tape.position.y = 0.076;
+    g.add(new THREE.Mesh(this.boxGeo, this.boxMat), tape);
+    return g;
+  }
+
+  _disposeMarker(m) {
+    this.group.remove(m.box, m.label);
+    m.texture.dispose();
+    m.label.material.dispose();
+  }
+
+  /** Muestra u oculta cajas y redibuja etiquetas según existencias y bodega. */
+  _refresh() {
+    const { inventory } = this.game;
+    for (const m of this.markers.values()) {
+      const s = m.section;
+      const cap = s.visual.capacity;
+      const back = inventory.inBackstock(s.visual.productId);
+      const animating = this.anims.some((a) => a.key === m.key);
+      const full = s.qty >= cap;
+      m.box.visible = !full && back > 0 && !animating;
+      m.label.visible = !full && !animating;
+      const state = `${s.visual.productId}|${s.qty}|${cap}|${back}`;
+      if (m.label.visible && state !== m.state) {
+        m.state = state;
+        this._drawLabel(m, PRODUCTS_BY_ID[s.visual.productId]?.name ?? '', s.qty, cap, back);
+      }
+    }
+  }
+
+  _drawLabel(m, name, qty, cap, back) {
+    const ctx = m.canvas.getContext('2d');
+    const { width: W, height: H } = m.canvas;
+    ctx.clearRect(0, 0, W, H);
+    const missing = back <= 0;
+    ctx.fillStyle = missing ? 'rgba(160, 44, 34, 0.92)' : 'rgba(33, 41, 48, 0.88)';
+    roundRect(ctx, 2, 2, W - 4, H - 4, 18);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fit(ctx, name, W - 104), 16, 30);
+    ctx.font = '800 26px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${qty}/${cap}`, W - 14, 30);
+    ctx.textAlign = 'left';
+    ctx.font = '600 22px system-ui, sans-serif';
+    ctx.fillStyle = missing ? '#ffd9d2' : '#f6c344';
+    ctx.fillText(missing ? 'Sin bodega · pide más' : `En bodega: ${back}`, 16, 64);
+    m.texture.needsUpdate = true;
+  }
+
+  _pop(text, at) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = '900 46px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#1f3a2c';
+    ctx.strokeText(text, 64, 34);
+    ctx.fillStyle = '#7be08f';
+    ctx.fillText(text, 64, 34);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.scale.set(0.3, 0.15, 1);
+    sprite.position.copy(at).add(_v.set(0, 0.25, 0));
+    sprite.renderOrder = 11;
+    this.group.add(sprite);
+    this.pops.push({ sprite, t: 0, y0: sprite.position.y });
+  }
+
+  // ------------------------------------------------------------------ Entrada
+
+  _setPointer(e) {
+    const r = this.canvas.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.game.cameraRig.camera);
+  }
+
+  /** Sección bajo el cursor: primero las cajas flotantes, luego las repisas. */
+  _sectionAt() {
+    const hits = [...this.markers.values()].filter((m) => m.box.visible).map((m) => m.hit);
+    const boxHit = this.raycaster.intersectObjects(hits, false)[0];
+    if (boxHit) return boxHit.object.userData.sectionKey;
+    let best = null;
+    let bestD = Infinity;
+    for (const m of this.markers.values()) {
+      if (!this.raycaster.ray.intersectBox(m.hitBox, _v)) continue;
+      const d = _v.distanceToSquared(this.raycaster.ray.origin);
+      if (d < bestD) {
+        bestD = d;
+        best = m.key;
+      }
+    }
+    return best;
+  }
+
+  _move(e) {
+    if (!this.active) return;
+    this._setPointer(e);
+    const key = this._sectionAt();
+    const m = key && this.markers.get(key);
+    this.canvas.style.cursor = m && m.box.visible ? CURSORS.grab : '';
+  }
+
+  _click(e) {
+    if (!this.active) return;
+    this._setPointer(e);
+    const key = this._sectionAt();
+    if (key) this.restock(key);
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Recorta el texto con "…" si no cabe. */
+function fit(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t}…`;
+}

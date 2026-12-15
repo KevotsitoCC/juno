@@ -1,0 +1,35 @@
+/**
+ * Preferencias del jugador (no son parte de la partida): se guardan aparte en localStorage.
+ *  - showChange: la pantalla de la caja dice cuánto cambio dar. Apagado = "modo reto" (lo calculas tú).
+ *  - pixelArt: filtro de píxeles para el mundo 3D (las interfaces no se pixelan).
+ * Eventos: 'settings:changed' { key, value }
+ */
+const KEY = 'juno-settings-v1';
+const DEFAULTS = { showChange: true, pixelArt: true, tutorialDone: false };
+
+export class Settings {
+  constructor(events) {
+    this.events = events;
+    this.values = { ...DEFAULTS };
+    try {
+      Object.assign(this.values, JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+    } catch {
+      /* preferencias dañadas: se usan las de fábrica */
+    }
+  }
+
+  get(key) {
+    return this.values[key];
+  }
+
+  set(key, value) {
+    if (this.values[key] === value) return;
+    this.values[key] = value;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.values));
+    } catch {
+      /* sin almacenamiento (modo privado): se queda en memoria */
+    }
+    this.events.emit('settings:changed', { key, value });
+  }
+}

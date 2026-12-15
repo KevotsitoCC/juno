@@ -1,0 +1,954 @@
+"""
+JUNO — Kit de muebles de la tienda (estilo low poly con texturas gastadas).
+
+Genera public/models/furniture/store_kit.glb con:
+  - Una sola textura compartida (atlas 2048 px, 16 cuadros de 512 px) pintada con numpy:
+    pintura gastada, metal, tablero perforado, esmalte, cartón con cinta, cubierta moteada,
+    teclado, pantalla, rejilla, letrero, tira de precios y madera.
+  - Un objeto por mueble (nombre = tipo del juego): shelf, fridge, counter, supplier_crates, carton.
+
+Uso (no abre la ventana de Blender):
+  blender -b --factory-startup --python tools/blender/store_kit.py -- public/models/furniture [public/textures]
+
+  Además de los muebles exporta texturas sueltas que se repiten (piso, yeso, pintura, concreto, asfalto, pasto)
+  en public/textures/: las usa src/world/surfaces.js para el local y la calle.
+
+Convención (la misma de src/world/models/placeholders.js):
+  1 unidad = 1 m, base en y = 0, centrado en su huella, frente a +Z (coordenadas de Three.js).
+  Las medidas de repisas coinciden con las del código para que los productos caigan en su lugar.
+
+Sin dependencias: solo Blender 5.x (trae numpy).
+"""
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+
+# --------------------------------------------------------------------------- Atlas
+
+ATLAS = 2048      # ancho
+ROWS = 6          # filas de 4 cuadros → alto 2560 (WebGL2 acepta tamaños no potencia de 2)
+ATLAS_H = ROWS * 512
+TILE = 512
+GUTTER = 16  # orilla repetida alrededor de cada cuadro (evita costuras con mipmaps)
+INNER = TILE - 2 * GUTTER
+RNG = np.random.default_rng(14)
+
+
+def hexc(h):
+    return np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255], dtype=np.float32) / 255.0
+
+
+def periodic_noise(res, cx, cy=None, seed=None):
+    """Ruido de valor periódico (se repite sin costura) en [0, 1]. cx, cy = celdas por eje."""
+    cy = cx if cy is None else cy
+    rng = np.random.default_rng(seed) if seed is not None else RNG
+    grid = rng.random((cy, cx)).astype(np.float32)
+
+    def axis(cells):
+        t = np.arange(res, dtype=np.float32) * cells / res
+        i0 = np.floor(t).astype(int) % cells
+        f = t - np.floor(t)
+        return i0, (i0 + 1) % cells, f * f * (3 - 2 * f)
+
+    x0, x1, fx = axis(cx)
+    y0, y1, fy = axis(cy)
+    top = grid[y0][:, x0] * (1 - fx)[None, :] + grid[y0][:, x1] * fx[None, :]
+    bot = grid[y1][:, x0] * (1 - fx)[None, :] + grid[y1][:, x1] * fx[None, :]
+    return top * (1 - fy)[:, None] + bot * fy[:, None]
+
+
+def fbm(res, base=4, octaves=4, seed=None, stretch=(1, 1)):
+    """Ruido fractal periódico. stretch=(sx, sy): más celdas en un eje = vetas en el otro."""
+    out = np.zeros((res, res), np.float32)
+    amp, total = 1.0, 0.0
+    for o in range(octaves):
+        cx = max(1, int(base * stretch[0])) * 2 ** o
+        cy = max(1, int(base * stretch[1])) * 2 ** o
+        out += periodic_noise(res, cx, cy, None if seed is None else seed + o) * amp
+        total += amp
+        amp *= 0.5
+    return out / total
+
+
+def colorize(base, noise, amount):
+    return np.clip(base[None, None, :] * (1 + (noise[..., None] - 0.5) * amount), 0, 1)
+
+
+def scratches(img, count, color, length=(20, 90), seed=None, horizontal_bias=0.0):
+    rng = np.random.default_rng(seed)
+    h, w, _ = img.shape
+    for _ in range(count):
+        x, y = rng.integers(0, w), rng.integers(0, h)
+        ang = rng.uniform(-math.pi, math.pi) * (1 - horizontal_bias)
+        ln = rng.integers(*length)
+        alpha = rng.uniform(0.25, 0.6)
+        for s in range(ln):
+            px = int(x + math.cos(ang) * s) % w
+            py = int(y + math.sin(ang) * s) % h
+            img[py, px] = img[py, px] * (1 - alpha) + color * alpha
+    return img
+
+
+def spots(img, noise, threshold, color, soft=0.05):
+    m = np.clip((noise - threshold) / soft, 0, 1)[..., None]
+    return img * (1 - m) + color[None, None, :] * m
+
+
+# Fuente de 5×7 píxeles para letreros (solo las letras que se usan).
+GLYPHS = {
+    'A': ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    'B': ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+    'D': ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    'E': ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    'F': ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    'I': ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    'O': ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    'R': ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    'S': ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    'T': ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    'N': ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    'U': ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+    'V': ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+    'Y': ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    ' ': ["00000"] * 7,
+}
+
+
+def draw_text(img, text, x, y, sx, sy, color):
+    """Texto de píxeles; sx/sy = tamaño de cada píxel (distintos si la cara se estira)."""
+    for ch in text:
+        g = GLYPHS[ch]
+        for r, row in enumerate(g):
+            for c, bit in enumerate(row):
+                if bit == '1':
+                    img[y + r * sy:y + (r + 1) * sy, x + c * sx:x + (c + 1) * sx] = color
+        x += 6 * sx
+    return img
+
+
+def text_width(text, sx):
+    return len(text) * 6 * sx - sx
+
+
+# --- Pintores de cada cuadro (devuelven INNER×INNER×3, fila 0 = arriba) -------------
+
+def paint_teal_paint():
+    n = fbm(INNER, 6, 4, seed=1)
+    img = colorize(hexc(0x2f8f86), n, 0.35)
+    chips = fbm(INNER, 10, 3, seed=2)
+    img = spots(img, chips, 0.8, hexc(0x8d969a), soft=0.03)  # poca pintura saltada: metal
+    return scratches(img, 30, hexc(0x7fc4bc), length=(10, 45), seed=3)
+
+
+def paint_metal_light():
+    n = fbm(INNER, 3, 5, seed=4, stretch=(1, 8))
+    img = colorize(hexc(0xd8d6cf), n, 0.22)
+    img = scratches(img, 90, hexc(0xf2f1ec), length=(30, 140), seed=5, horizontal_bias=0.92)
+    rust = fbm(INNER, 8, 3, seed=6)
+    return spots(img, rust, 0.8, hexc(0x9b7a5a), soft=0.08)
+
+
+def paint_pegboard():
+    n = fbm(INNER, 5, 4, seed=7)
+    img = colorize(hexc(0xe7dfcb), n, 0.18)
+    step = INNER // 16
+    yy, xx = np.mgrid[0:INNER, 0:INNER]
+    d = np.hypot((xx % step) - step / 2, (yy % step) - step / 2)
+    hole = np.clip((step * 0.2 - d) / 1.5, 0, 1)[..., None]
+    return img * (1 - hole) + hexc(0x3a332a)[None, None, :] * hole
+
+
+def paint_dark_paint():
+    n = fbm(INNER, 6, 4, seed=8)
+    img = colorize(hexc(0x3b4045), n, 0.3)
+    img = scratches(img, 120, hexc(0x8d9296), length=(8, 40), seed=9, horizontal_bias=0.7)
+    return img
+
+
+def paint_enamel():
+    n = fbm(INNER, 4, 4, seed=10)
+    img = colorize(hexc(0xeceee8), n, 0.08)
+    stains = fbm(INNER, 6, 3, seed=11)
+    return spots(img, stains, 0.78, hexc(0xe0dccd), soft=0.1)
+
+
+def paint_frame_dark():
+    n = fbm(INNER, 5, 3, seed=12)
+    img = colorize(hexc(0x2b3137), n, 0.25)
+    return scratches(img, 60, hexc(0x9aa2a8), length=(6, 30), seed=13)
+
+
+def paint_cardboard():
+    n = fbm(INNER, 6, 5, seed=14)
+    img = colorize(hexc(0xc39a64), n, 0.25)
+    xx = np.arange(INNER)
+    corr = (np.sin(xx / INNER * 2 * math.pi * 48) * 0.5 + 0.5) * 0.05
+    img = img * (1 - corr[None, :, None])
+    dirt = fbm(INNER, 4, 3, seed=15)
+    return spots(img, dirt, 0.68, hexc(0x8f6a40), soft=0.2)
+
+
+def paint_cardboard_top():
+    img = paint_cardboard()
+    a, b = int(INNER * 0.4), int(INNER * 0.6)
+    tape = hexc(0xe2cf9c)
+    img[a:b] = img[a:b] * 0.35 + tape * 0.65
+    img[a:a + 3] *= 0.8
+    img[b - 3:b] *= 0.8
+    # Marcas impresas: flechas "este lado arriba" y una etiqueta blanca.
+    ink = hexc(0x3a2a1c)
+    for k, x0 in enumerate((30, 80)):
+        img[60:110, x0 + 10:x0 + 20] = ink
+        for s in range(18):
+            img[60 + s, x0 + 15 - s:x0 + 15 + s] = ink
+    img[300:360, 300:440] = hexc(0xf1ece0)
+    for r in range(310, 350, 12):
+        img[r:r + 4, 312:428] = hexc(0x8a8478)
+    return img
+
+
+def paint_counter_top():
+    n = fbm(INNER, 4, 4, seed=16)
+    img = colorize(hexc(0xd9d3c4), n, 0.1)
+    rng = np.random.default_rng(17)
+    cols = [hexc(0x8a8378), hexc(0xb3ab9d), hexc(0x6f8a92), hexc(0xc08a6c)]
+    for _ in range(1100):
+        x, y = rng.integers(0, INNER - 3), rng.integers(0, INNER - 3)
+        s = rng.integers(1, 4)
+        img[y:y + s, x:x + s] = cols[rng.integers(0, len(cols))]
+    return scratches(img, 40, hexc(0xefebe2), seed=18)
+
+
+def paint_red_panel():
+    n = fbm(INNER, 5, 4, seed=19)
+    img = colorize(hexc(0xb5452f), n, 0.3)
+    chips = fbm(INNER, 9, 3, seed=20)
+    img = spots(img, chips, 0.74, hexc(0x6b2a1f))
+    return scratches(img, 70, hexc(0xd9a08c), seed=21)
+
+
+def paint_keypad():
+    img = colorize(hexc(0x30353b), fbm(INNER, 5, 3, seed=22), 0.2)
+    cols, rows = 5, 4
+    kw, kh = INNER // cols, INNER // rows
+    for r in range(rows):
+        for c in range(cols):
+            col = hexc(0xd9d4c8) if c < 3 else hexc(0xc9783e if r == 3 else 0x8d949a)
+            img[r * kh + 10:(r + 1) * kh - 10, c * kw + 10:(c + 1) * kw - 10] = col
+    return img
+
+
+def paint_lcd():
+    img = colorize(hexc(0x3f6e55), fbm(INNER, 4, 3, seed=23), 0.15)
+    img[:24] = img[-24:] = hexc(0x1d2226)
+    img[:, :24] = img[:, -24:] = hexc(0x1d2226)
+    rng = np.random.default_rng(24)
+    for r in range(70, INNER - 60, 56):
+        w = rng.integers(140, 380)
+        img[r:r + 22, 60:60 + w] = hexc(0xa7e8b9)
+    return img
+
+
+def paint_grille():
+    img = colorize(hexc(0x26292c), fbm(INNER, 5, 3, seed=25), 0.25)
+    for r in range(0, INNER, 32):
+        img[r + 8:r + 22] = hexc(0x0f1113)
+    return img
+
+
+def paint_sign():
+    img = np.zeros((INNER, INNER, 3), np.float32)
+    v = np.linspace(0, 1, INNER, dtype=np.float32)[:, None, None]
+    img[:] = hexc(0x2f78c0) * (1 - v * 0.35) + hexc(0x1f4f86) * v * 0.35
+    img[int(INNER * 0.82):] = hexc(0xf2efe6)
+    # La cara mide 1.9 × 0.26 m y ocupa todo el cuadro: cada píxel de letra se dibuja
+    # 7.3 veces más alto que ancho para que en el juego se vea cuadrado.
+    txt = 'BEBIDAS FRIAS'
+    sx = 5
+    sy = int(sx * (1.9 / 0.26))
+    x = (INNER - text_width(txt, sx)) // 2
+    y = (int(INNER * 0.82) - 7 * sy) // 2
+    draw_text(img, txt, x, y, sx, sy, hexc(0xffffff))
+    n = fbm(INNER, 6, 3, seed=26)
+    return np.clip(img * (0.92 + n[..., None] * 0.12), 0, 1)
+
+
+def paint_price_strip():
+    img = colorize(hexc(0xf0c23a), fbm(INNER, 6, 3, seed=27), 0.15)
+    tw = int(INNER * 0.22)
+    x0 = (INNER - tw) // 2
+    img[:, x0:x0 + tw] = hexc(0xfbf8ef)
+    img[int(INNER * 0.3):int(INNER * 0.7), x0 + 20:x0 + tw - 20] = hexc(0x30353b)
+    return img
+
+
+def paint_wood():
+    n = fbm(INNER, 3, 4, seed=28, stretch=(1, 10))
+    yy = np.arange(INNER, dtype=np.float32)[:, None]
+    grain = np.sin(yy / INNER * 2 * math.pi * 14 + n * 9) * 0.5 + 0.5
+    img = colorize(hexc(0xa8794a), grain * 0.6 + n * 0.4, 0.45)
+    return scratches(img, 40, hexc(0x6f4b2c), length=(40, 160), seed=29, horizontal_bias=0.95)
+
+
+def paint_wall_tile():
+    """Azulejo de cocina 4×4 (15 cm) verde menta con junta clara y algo de cochambre."""
+    img = np.zeros((INNER, INNER, 3), np.float32)
+    step = INNER // 4
+    rng = np.random.default_rng(30)
+    for r in range(4):
+        for c in range(4):
+            base = hexc(0x7cc2ad) * rng.uniform(0.95, 1.04)
+            n = fbm(step, 2, 3, seed=31 + r * 4 + c)
+            cell = colorize(base, n, 0.1)
+            cell[:6] = np.minimum(cell[:6] * 1.12, 1)  # brillo en el borde de arriba
+            img[r * step:(r + 1) * step, c * step:(c + 1) * step] = cell
+    g = 7
+    for k in range(0, INNER, step):
+        img[k:k + g // 2] = hexc(0xe8e2d2)
+        img[(k - g // 2) % INNER:(k - g // 2) % INNER + g // 2] = hexc(0xe8e2d2)
+        img[:, k:k + g // 2] = hexc(0xe8e2d2)
+        img[:, (k - g // 2) % INNER:(k - g // 2) % INNER + g // 2] = hexc(0xe8e2d2)
+    grease = fbm(INNER, 4, 3, seed=48)
+    return spots(img, grease, 0.74, hexc(0xb8a77a), soft=0.25) * 0.97 + img * 0.03
+
+
+def paint_blue_paint():
+    n = fbm(INNER, 6, 4, seed=33)
+    img = colorize(hexc(0x3f78b5), n, 0.22)
+    chips = fbm(INNER, 12, 3, seed=34)
+    img = spots(img, chips, 0.86, hexc(0x8496a8), soft=0.05)
+    return scratches(img, 25, hexc(0x6f98c4), length=(8, 40), seed=35)
+
+
+def paint_green_paint():
+    n = fbm(INNER, 6, 4, seed=36)
+    img = colorize(hexc(0x4f9a52), n, 0.22)
+    chips = fbm(INNER, 12, 3, seed=37)
+    img = spots(img, chips, 0.8, hexc(0x8f9690), soft=0.03)
+    return scratches(img, 40, hexc(0x9fd09a), length=(8, 40), seed=38)
+
+
+def paint_snack_sign():
+    """Letrero BOTANAS (cara de 1.76 × 0.35 m): rojo con franja amarilla."""
+    img = colorize(hexc(0xc8432f), fbm(INNER, 6, 3, seed=42), 0.15)
+    img[int(INNER * 0.84):] = hexc(0xf0c23a)
+    txt = 'BOTANAS'
+    sx = 9
+    sy = int(sx * (1.76 / 0.35))
+    x = (INNER - text_width(txt, sx)) // 2
+    y = (int(INNER * 0.84) - 7 * sy) // 2
+    draw_text(img, txt, x, y, sx, sy, hexc(0xfff3d6))
+    return img
+
+
+def paint_wicker():
+    """Mimbre tejido (canastas): tiras cruzadas con sombras entre ellas."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32)
+    step = INNER / 12
+    u = (xx % step) / step
+    v = (yy % step) / step
+    cell = ((xx // step) + (yy // step)) % 2
+    horiz = np.where(cell == 0, np.sin(v * np.pi), np.sin(u * np.pi))
+    base = colorize(hexc(0xc49255), fbm(INNER, 6, 3, seed=43), 0.2)
+    img = base * (0.62 + 0.45 * horiz[..., None])
+    return np.clip(img, 0, 1)
+
+
+def paint_produce_sign():
+    """Pizarrón FRUTAS Y VERDURAS (cara de 1.9 × 0.3 m) con marco de madera."""
+    img = colorize(hexc(0x2f4a3a), fbm(INNER, 5, 3, seed=44), 0.2)
+    txt = 'FRUTAS Y VERDURAS'
+    sx = 4
+    sy = int(sx * (1.9 / 0.3))
+    x = (INNER - text_width(txt, sx)) // 2
+    y = (INNER - 7 * sy) // 2
+    draw_text(img, txt, x, y, sx, sy, hexc(0xf3ecd6))
+    smear = fbm(INNER, 4, 3, seed=45)
+    return spots(img, smear, 0.7, hexc(0x4d6656), soft=0.25)
+
+
+def paint_cream_plastic():
+    n = fbm(INNER, 4, 3, seed=39)
+    img = colorize(hexc(0xf3ecda), n, 0.06)
+    return scratches(img, 25, hexc(0xd9d0bb), length=(6, 30), seed=40)
+
+
+# Índice: (pintor, metros por repetición (u, v) o None = se ajusta a la cara)
+TILES = [
+    (paint_teal_paint, (0.5, 0.5)),    # 0  pintura turquesa gastada (postes)
+    (paint_metal_light, (1.0, 1.0)),   # 1  metal claro cepillado (repisas)
+    (paint_pegboard, (0.5, 0.5)),      # 2  tablero perforado
+    (paint_dark_paint, (0.6, 0.6)),    # 3  pintura oscura raspada (bases, caja)
+    (paint_enamel, (1.0, 1.0)),        # 4  esmalte blanco (refrigerador)
+    (paint_frame_dark, (0.6, 0.6)),    # 5  marco oscuro
+    (paint_cardboard, (0.6, 0.45)),    # 6  cartón
+    (paint_cardboard_top, None),       # 7  cartón con cinta (tapa)
+    (paint_counter_top, (0.6, 0.6)),   # 8  cubierta moteada
+    (paint_red_panel, (1.0, 1.0)),     # 9  panel rojo gastado (mostrador)
+    (paint_keypad, None),              # 10 teclado de la caja
+    (paint_lcd, None),                 # 11 pantalla
+    (paint_grille, (0.5, 0.5)),        # 12 rejilla negra
+    (paint_sign, None),                # 13 letrero BEBIDAS FRIAS
+    (paint_price_strip, (0.45, None)), # 14 tira de precios (se repite a lo ancho)
+    (paint_wood, (1.0, 0.5)),          # 15 madera de tarima
+    (paint_wall_tile, (0.6, 0.6)),     # 16 azulejo de cocina
+    (paint_blue_paint, (0.5, 0.5)),    # 17 pintura azul gastada (gabinete)
+    (paint_green_paint, (0.5, 0.5)),   # 18 pintura verde gastada (bote)
+    (paint_cream_plastic, (0.5, 0.5)), # 19 plástico crema (aparatos)
+    (paint_snack_sign, None),          # 20 letrero BOTANAS
+    (paint_wicker, (0.3, 0.3)),        # 21 mimbre (canastas)
+    (paint_produce_sign, None),        # 22 pizarrón FRUTAS Y VERDURAS
+]
+
+
+def build_atlas():
+    atlas = np.zeros((ATLAS_H, ATLAS, 3), np.float32)
+    for i, (painter, _) in enumerate(TILES):
+        inner = painter().astype(np.float32)
+        tile = np.pad(inner, ((GUTTER, GUTTER), (GUTTER, GUTTER), (0, 0)), mode='wrap')
+        r, c = divmod(i, 4)
+        atlas[r * TILE:(r + 1) * TILE, c * TILE:(c + 1) * TILE] = tile
+    img = bpy.data.images.new('store_kit', ATLAS, ATLAS_H, alpha=False)
+    rgba = np.ones((ATLAS_H, ATLAS, 4), np.float32)
+    rgba[..., :3] = np.flipud(atlas)  # Blender guarda las filas de abajo hacia arriba
+    img.pixels.foreach_set(rgba.ravel())
+    img.file_format = 'JPEG'
+    return img
+
+
+def tile_uv(tile, u, v):
+    """(u, v) en [0,1] dentro del cuadro → UV del atlas (v hacia arriba)."""
+    r, c = divmod(tile, 4)
+    px = c * TILE + GUTTER + u * INNER
+    py = r * TILE + GUTTER + (1 - v) * INNER
+    return px / ATLAS, 1 - py / ATLAS_H
+
+
+# ------------------------------------------------------------------------ Geometría
+
+# Cara → (normal, eje u, eje v) en coordenadas de Three.js (Y arriba, +Z al frente).
+FACES = {
+    '+z': ((0, 0, 1), (1, 0, 0), (0, 1, 0)),
+    '-z': ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
+    '+x': ((1, 0, 0), (0, 0, -1), (0, 1, 0)),
+    '-x': ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
+    '+y': ((0, 1, 0), (1, 0, 0), (0, 0, -1)),
+    '-y': ((0, -1, 0), (1, 0, 0), (0, 0, 1)),
+}
+
+
+def splits(a, b, step):
+    """Corta [a, b] en las líneas múltiplo de step (para repetir la textura sin estirarla)."""
+    if step is None:
+        return [(a, b)]
+    pts = [a]
+    k = math.floor(a / step + 1e-6) + 1
+    while k * step < b - 1e-6:
+        pts.append(k * step)
+        k += 1
+    pts.append(b)
+    return list(zip(pts[:-1], pts[1:]))
+
+
+def rot_matrix(rx=0.0, ry=0.0, rz=0.0):
+    cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+    mx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    my = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    mz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+    return my @ mx @ mz
+
+
+class Piece:
+    """Acumula cajas (con UV del atlas) y al final crea una malla de Blender."""
+
+    def __init__(self, name):
+        self.name = name
+        self.verts, self.faces, self.uvs, self.mats = [], [], [], []
+
+    def box(self, w, h, d, x=0, y=0, z=0, tile=3, faces=None, rot=(0, 0, 0), mat=0, xform=None, skip=()):
+        """Caja con la base en y (como meshUtils.box). faces: {'+z': cuadro} por cara."""
+        faces = faces or {}
+        half = np.array([w / 2, h / 2, d / 2])
+        center = np.array([x, y + h / 2, z])
+        R = rot_matrix(*rot)
+        for key, (n, uax, vax) in FACES.items():
+            if key in skip:
+                continue
+            t = faces.get(key, tile)
+            n, uax, vax = np.array(n), np.array(uax), np.array(vax)
+            du = abs(np.dot(np.abs(uax), half)) * 2
+            dv = abs(np.dot(np.abs(vax), half)) * 2
+            meters = TILES[t][1]
+            su = meters[0] if meters else None
+            sv = meters[1] if meters else None
+            # Coordenadas del rectángulo de la cara sobre sus ejes (con signo, para que la textura siga).
+            u0 = -du / 2 + np.dot(center, uax)
+            v0 = -dv / 2 + np.dot(center, vax)
+            for (a, b) in splits(u0, u0 + du, su):
+                for (c, e) in splits(v0, v0 + dv, sv):
+                    quad = []
+                    uv = []
+                    for (uu, vv) in ((a, c), (b, c), (b, e), (a, e)):
+                        local = n * (np.dot(np.abs(n), half)) + uax * (uu - np.dot(center, uax)) + vax * (vv - np.dot(center, vax))
+                        p = center + R @ local
+                        if xform is not None:
+                            p = xform(p)
+                        quad.append(p)
+                        if su is None:
+                            fu = (uu - u0) / du
+                        else:
+                            fu = uu / su - math.floor(a / su + 1e-6)
+                        if sv is None:
+                            fv = (vv - v0) / dv
+                        else:
+                            fv = vv / sv - math.floor(c / sv + 1e-6)
+                        uv.append(tile_uv(t, min(max(fu, 0), 1), min(max(fv, 0), 1)))
+                    base = len(self.verts)
+                    self.verts.extend(quad)
+                    self.faces.append((base, base + 1, base + 2, base + 3))
+                    self.uvs.extend(uv)
+                    self.mats.append(mat)
+
+    def prism(self, r_top, r_bottom, h, seg=8, x=0, y=0, z=0, tile=0, cap=None, open_top=False):
+        """Cilindro low poly con la base en y. Cada lado toma un pedazo del cuadro (sin estirar)."""
+        su, sv = TILES[tile][1] or (1.0, 1.0)
+        side = 2 * math.pi * r_bottom / seg
+        for i in range(seg):
+            a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+            pts = [
+                (x + math.sin(a0) * r_bottom, y, z + math.cos(a0) * r_bottom),
+                (x + math.sin(a1) * r_bottom, y, z + math.cos(a1) * r_bottom),
+                (x + math.sin(a1) * r_top, y + h, z + math.cos(a1) * r_top),
+                (x + math.sin(a0) * r_top, y + h, z + math.cos(a0) * r_top),
+            ]
+            u0 = (i * side / su) % 1
+            u1 = min(1, u0 + side / su)
+            v1 = min(1, h / sv)
+            self._quad(pts, [tile_uv(tile, u0, 0), tile_uv(tile, u1, 0), tile_uv(tile, u1, v1), tile_uv(tile, u0, v1)])
+        if not open_top:
+            t = tile if cap is None else cap
+            for i in range(seg):
+                a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+                c = (x, y + h, z)
+                p0 = (x + math.sin(a0) * r_top, y + h, z + math.cos(a0) * r_top)
+                p1 = (x + math.sin(a1) * r_top, y + h, z + math.cos(a1) * r_top)
+                uv = lambda q: tile_uv(t, 0.5 + (q[0] - x) / (2 * r_top) * 0.9, 0.5 - (q[2] - z) / (2 * r_top) * 0.9)
+                self._quad([c, p0, p1, c], [uv(c), uv(p0), uv(p1), uv(c)], tri=True)
+
+    def _quad(self, pts, uvs, mat=0, tri=False):
+        base = len(self.verts)
+        if tri:
+            self.verts.extend([np.array(q, float) for q in pts[:3]])
+            self.uvs.extend(uvs[:3])
+            self.faces.append((base, base + 1, base + 2))
+        else:
+            self.verts.extend([np.array(q, float) for q in pts])
+            self.uvs.extend(uvs)
+            self.faces.append((base, base + 1, base + 2, base + 3))
+        self.mats.append(mat)
+
+    def build(self, materials):
+        mesh = bpy.data.meshes.new(self.name)
+        # Three (X, Y, Z) → Blender (X, -Z, Y); el exportador glTF lo regresa a Y arriba.
+        verts = [(p[0], -p[2], p[1]) for p in self.verts]
+        mesh.from_pydata(verts, [], self.faces)
+        uvl = mesh.uv_layers.new(name='UVMap')
+        for poly in mesh.polygons:
+            for li in poly.loop_indices:
+                vi = mesh.loops[li].vertex_index
+                uvl.data[li].uv = self.uvs[vi]
+            poly.material_index = self.mats[poly.index]
+            poly.use_smooth = False
+        for m in materials:
+            mesh.materials.append(m)
+        mesh.validate()
+        obj = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+
+# ---------------------------------------------------------------------- Muebles
+
+def make_shelf():
+    """Góndola doble (4×1 celdas). Repisas: y = 0.15, 0.6, 1.05; z = ±0.264 (igual que createShelf)."""
+    p = Piece('shelf')
+    p.box(3.7, 0.15, 0.8, tile=3, faces={'+y': 1})
+    inner = 3.64
+    for i in range(4):  # tablero perforado en 4 paneles
+        x = -inner / 2 + inner / 8 + i * inner / 4
+        p.box(inner / 4 - 0.006, 1.55, 0.04, x=x, y=0.15, tile=0, faces={'+z': 2, '-z': 2})
+    for sx in (-1.82, 1.82):
+        p.box(0.06, 1.74, 0.82, x=sx, tile=0)
+    p.box(3.7, 0.05, 0.1, y=1.72, tile=0)
+    for y in (0.15, 0.6, 1.05):
+        for s in (-1, 1):
+            p.box(3.58, 0.04, 0.36, y=y, z=s * 0.264, tile=1)
+            lip = '+z' if s > 0 else '-z'
+            p.box(3.58, 0.055, 0.012, y=y - 0.012, z=s * (0.264 + 0.186), tile=1, faces={lip: 14})
+    return p
+
+
+def make_fridge():
+    """Refrigerador de puertas de vidrio (2×1). Repisas: y = 0.25…1.45 (+0.03), z ≈ 0.36."""
+    p = Piece('fridge')
+    for sx in (-0.92, 0.92):
+        p.box(0.06, 2.1, 1.05, x=sx, z=0.1, tile=4)
+    p.box(1.78, 2.1, 0.05, z=-0.4, tile=4)
+    p.box(1.78, 0.18, 1.0, z=0.1, tile=3, faces={'+z': 12})
+    p.box(1.78, 0.02, 0.95, y=0.18, z=0.07, tile=5)
+    p.box(1.9, 0.26, 1.07, y=1.84, z=0.1, tile=4, faces={'+z': 13})
+    p.box(1.74, 1.62, 0.02, y=0.2, z=-0.37, mat=1, tile=4)  # panel de luz (material brillante)
+    for y in (0.25, 0.65, 1.05, 1.45):
+        p.box(1.78, 0.03, 0.5, y=y, z=0.3, tile=1)
+    for dx in (-0.45, 0.45):
+        for ex in (-0.42, 0.42):
+            p.box(0.05, 1.66, 0.05, x=dx + ex, y=0.17, z=0.6, tile=5)
+        p.box(0.89, 0.05, 0.05, x=dx, y=0.17, z=0.6, tile=5)
+        p.box(0.89, 0.05, 0.05, x=dx, y=1.78, z=0.6, tile=5)
+        p.box(0.035, 0.45, 0.05, x=dx + (0.36 if dx < 0 else -0.36), y=0.8, z=0.64, tile=1)
+    return p
+
+
+def make_counter():
+    """Mostrador (3×1) con caja registradora. Cubierta en y = 1.01 (igual que createCounter)."""
+    p = Piece('counter')
+    p.box(2.84, 0.08, 0.74, tile=3)
+    p.box(2.9, 0.87, 0.8, y=0.08, tile=9)
+    for x in (-1.43, -0.48, 0.48, 1.43):
+        p.box(0.05, 0.87, 0.02, x=x, y=0.08, z=0.41, tile=5)
+    p.box(2.9, 0.05, 0.02, y=0.55, z=0.41, tile=4)
+    p.box(3.0, 0.06, 0.92, y=0.95, tile=8)
+    p.box(0.32, 0.06, 0.22, x=-1.18, y=1.01, z=-0.2, tile=6)  # bolsas de papel
+
+    # Caja registradora: se arma con el teclado hacia +Z y se gira 180° (queda hacia el cajero, −Z).
+    R = rot_matrix(0, math.pi, 0)
+    origin = np.array([1.12, 1.01, -0.12])
+
+    def reg(pt):
+        return R @ pt + origin
+
+    p.box(0.5, 0.14, 0.42, tile=3, xform=reg)
+    p.box(0.44, 0.012, 0.005, y=0.05, z=0.212, tile=5, xform=reg)
+    p.box(0.36, 0.05, 0.2, y=0.14, z=0.05, tile=3, faces={'+y': 10}, xform=reg)
+    p.box(0.06, 0.12, 0.04, y=0.14, z=-0.14, tile=3, xform=reg)
+    p.box(0.36, 0.24, 0.04, y=0.22, z=-0.14, rot=(-0.35, 0, 0), tile=3, faces={'+z': 11}, xform=reg)
+    return p
+
+
+def carton(p, w, h, d, x, y, z, ry=0.0):
+    rot = (0, ry, 0)
+    p.box(w, h, d, x=x, y=y, z=z, rot=rot, tile=6, faces={'+y': 7})
+
+
+def make_supplier_crates():
+    """Tarima con cajas de cartón (decoración de afuera)."""
+    p = Piece('supplier_crates')
+    for z in (-0.4, 0, 0.4):
+        p.box(1.2, 0.02, 0.12, z=z, tile=15)
+    for x in (-0.5, 0, 0.5):
+        for z in (-0.4, 0, 0.4):
+            p.box(0.12, 0.07, 0.12, x=x, y=0.02, z=z, tile=15)
+    for z in (-0.42, -0.21, 0, 0.21, 0.42):
+        p.box(1.2, 0.025, 0.15, y=0.09, z=z, tile=15)
+    top = 0.115
+    carton(p, 0.55, 0.43, 0.42, -0.3, top, -0.2, 0.03)
+    carton(p, 0.55, 0.43, 0.42, 0.3, top, -0.2, -0.05)
+    carton(p, 0.55, 0.43, 0.42, -0.3, top, 0.25, 0.06)
+    carton(p, 0.55, 0.43, 0.42, 0.3, top, 0.25, -0.02)
+    carton(p, 0.5, 0.36, 0.4, 0.02, top + 0.43, 0.02, 0.22)
+    return p
+
+
+def make_carton():
+    """Caja de cartón suelta (1 × 0.75 × 0.9 relativo; el juego la escala)."""
+    p = Piece('carton')
+    carton(p, 0.2, 0.15, 0.18, 0, -0.075, 0)  # centrada en el origen
+    return p
+
+
+def make_snack_rack():
+    """Estante de papitas (2×1). Repisas planas: y = 0.2…1.25 (+0.03), z = 0.02 (igual que createSnackRack)."""
+    p = Piece('snack_rack')
+    for sx in (-0.85, 0.85):
+        p.box(0.06, 1.6, 0.6, x=sx, tile=9)
+    p.box(1.64, 0.1, 0.56, tile=3)
+    p.box(1.64, 1.25, 0.02, y=0.15, z=-0.27, tile=12)
+    p.box(1.76, 0.35, 0.04, y=1.55, z=-0.28, tile=9, faces={'+z': 20, '-z': 20})
+    for y in (0.2, 0.55, 0.9, 1.25):
+        p.box(1.64, 0.03, 0.5, y=y, z=0.02, tile=1)
+        p.box(1.64, 0.05, 0.012, y=y - 0.01, z=0.27, tile=1, faces={'+z': 14})
+    return p
+
+
+def make_produce_stand():
+    """
+    Puesto de frutas y verduras (2×1): dos escalones de madera con 3 canastas de mimbre cada uno.
+    Canastas: escalón de enfrente y = 0.55, z = 0.2 · de atrás y = 0.95, z = -0.22 (igual que createProduceStand).
+    """
+    p = Piece('produce_stand')
+    W = 1.9
+    # Costados de tablas (escalonados)
+    for sx in (-0.93, 0.93):
+        p.box(0.05, 0.55, 0.46, x=sx, z=0.2, tile=15)
+        p.box(0.05, 0.95, 0.44, x=sx, z=-0.22, tile=15)
+        p.box(0.06, 1.62, 0.06, x=sx, z=-0.41, tile=5)  # poste del pizarrón
+    # Frentes de tablas
+    for y in (0.04, 0.2, 0.36):
+        p.box(W - 0.06, 0.14, 0.03, y=y, z=0.43, tile=15)
+    for y in (0.6, 0.76):
+        p.box(W - 0.06, 0.14, 0.03, y=y, z=0.0, tile=15)
+    # Escalones
+    p.box(W - 0.06, 0.03, 0.46, y=0.52, z=0.2, tile=15)
+    p.box(W - 0.06, 0.03, 0.44, y=0.92, z=-0.22, tile=15)
+    p.box(W - 0.06, 0.9, 0.02, y=0.02, z=-0.43, tile=15)  # fondo
+    # Canastas de mimbre
+    for (y, z) in ((0.55, 0.2), (0.95, -0.22)):
+        for x in (-0.6, 0.0, 0.6):
+            p.box(0.56, 0.02, 0.38, x=x, y=y, z=z, tile=21)
+            p.box(0.56, 0.13, 0.02, x=x, y=y, z=z + 0.18, tile=21)
+            p.box(0.56, 0.13, 0.02, x=x, y=y, z=z - 0.18, tile=21)
+            p.box(0.02, 0.13, 0.36, x=x - 0.27, y=y, z=z, tile=21)
+            p.box(0.02, 0.13, 0.36, x=x + 0.27, y=y, z=z, tile=21)
+    # Pizarrón arriba
+    p.box(W, 0.3, 0.03, y=1.32, z=-0.41, tile=15, faces={'+z': 22})
+    return p
+
+
+def make_trash_bin():
+    """Bote de basura (1×1): cuerpo octagonal de lámina pintada y tapa oscura."""
+    p = Piece('trash_bin')
+    p.prism(0.24, 0.2, 0.6, seg=8, tile=18, cap=12)
+    p.prism(0.26, 0.26, 0.05, seg=8, y=0.6, tile=5, cap=5)
+    p.box(0.14, 0.03, 0.03, y=0.66, tile=1)
+    return p
+
+
+def make_bench():
+    """Banca (2×1): tablas de madera y patas de metal. Respaldo en -Z (frente a +Z)."""
+    p = Piece('bench')
+    for z in (-0.15, 0, 0.15):
+        p.box(1.6, 0.05, 0.13, y=0.42, z=z, tile=15)
+    for y in (0.58, 0.74):
+        p.box(1.6, 0.12, 0.04, y=y, z=-0.21, tile=15)
+    for x in (-0.7, 0.7):
+        p.box(0.07, 0.42, 0.06, x=x, z=0.16, tile=5)
+        p.box(0.07, 0.86, 0.06, x=x, z=-0.18, tile=5)
+        p.box(0.07, 0.05, 0.42, x=x, y=0.37, tile=5)
+    return p
+
+
+def make_planter():
+    """Maceta (1×1) de tablas de madera; el arbusto se agrega en el juego."""
+    p = Piece('planter')
+    p.box(0.6, 0.06, 0.6, tile=3)
+    for (w, d, x, z) in ((0.6, 0.05, 0, 0.275), (0.6, 0.05, 0, -0.275), (0.05, 0.5, 0.275, 0), (0.05, 0.5, -0.275, 0)):
+        for i, y in enumerate((0.04, 0.18, 0.32)):
+            p.box(w, 0.13, d, x=x, y=y, z=z, tile=15)
+    p.box(0.52, 0.02, 0.52, y=0.4, tile=3)
+    for (x, z) in ((0.28, 0.28), (-0.28, 0.28), (0.28, -0.28), (-0.28, -0.28)):
+        p.box(0.06, 0.48, 0.06, x=x, z=z, tile=5)
+    return p
+
+
+def make_back_counter():
+    """Mueble de preparación (3×1): gabinete, cubierta (y = 0.96) y azulejo. Los aparatos van en código."""
+    p = Piece('back_counter')
+    W = 2.9
+    p.box(W, 0.08, 0.6, z=-0.05, tile=3)
+    p.box(W, 0.82, 0.65, y=0.08, z=-0.03, tile=3)
+    for x in (-0.97, 0, 0.97):
+        p.box(0.92, 0.72, 0.02, x=x, y=0.12, z=0.305, tile=17)
+        p.box(0.2, 0.04, 0.04, x=x, y=0.72, z=0.33, tile=1)
+    p.box(W + 0.05, 0.06, 0.75, y=0.9, tile=8)
+    p.box(W, 0.8, 0.04, y=0.96, z=-0.35, tile=16)
+    return p
+
+
+# ------------------------------------------------------- Superficies del local
+# Texturas sueltas que se repiten (RepeatWrapping) para piso, paredes, techo y calle.
+# Las "neutras" (yeso, pintura, concreto) son casi blancas: el juego las tiñe con el color de PALETTE.
+# Nombre → (pintor, resolución, metros que cubre una repetición; el juego usa el mismo número).
+
+def surf_floor(res):
+    """Azulejo 2×2 de 1 m (crema y beige), juntas sucias, rayones de carritos."""
+    img = np.zeros((res, res, 3), np.float32)
+    half = res // 2
+    rng = np.random.default_rng(40)
+    for r in range(2):
+        for c in range(2):
+            base = hexc(0xf1e7d2) if (r + c) % 2 == 0 else hexc(0xdccbab)
+            base = base * rng.uniform(0.97, 1.02)
+            n = fbm(half, 3, 4, seed=41 + r * 2 + c)
+            img[r * half:(r + 1) * half, c * half:(c + 1) * half] = colorize(base, n, 0.12)
+    stains = fbm(res, 4, 4, seed=45)
+    img = spots(img, stains, 0.68, hexc(0xc2b394), soft=0.25)
+    img = scratches(img, 70, hexc(0xb9aa8c), length=(40, 200), seed=46, horizontal_bias=0.8)
+    g = max(3, res // 128)
+    grout = hexc(0x9c8f78)
+    for k in (0, half):
+        img[k:k + g] = grout
+        img[:, k:k + g] = grout
+        img[(k - g) % res:(k - g) % res + g] = grout * 1.08
+        img[:, (k - g) % res:(k - g) % res + g] = grout * 1.08
+    return img
+
+
+def surf_plaster(res):
+    n = fbm(res, 5, 5, seed=50)
+    img = colorize(np.array([0.97, 0.97, 0.96], np.float32), n, 0.09)
+    blotch = fbm(res, 3, 3, seed=51)
+    img = spots(img, blotch, 0.72, np.array([0.93, 0.92, 0.9], np.float32), soft=0.3)
+    return scratches(img, 25, np.array([0.86, 0.85, 0.82], np.float32), length=(5, 25), seed=52)
+
+
+def surf_paint(res):
+    n = fbm(res, 6, 4, seed=55)
+    img = colorize(np.array([0.95, 0.95, 0.95], np.float32), n, 0.12)
+    chips = fbm(res, 12, 3, seed=56)
+    img = spots(img, chips, 0.8, np.array([0.62, 0.62, 0.64], np.float32), soft=0.03)
+    return scratches(img, 80, np.array([0.75, 0.75, 0.76], np.float32), length=(8, 50), seed=57)
+
+
+def surf_concrete(res):
+    n = fbm(res, 6, 5, seed=60)
+    img = colorize(np.array([0.93, 0.93, 0.92], np.float32), n, 0.16)
+    rng = np.random.default_rng(61)
+    for _ in range(res * 4):
+        x, y = rng.integers(0, res - 2), rng.integers(0, res - 2)
+        img[y:y + 2, x:x + 2] *= rng.uniform(0.82, 1.06)
+    stains = fbm(res, 3, 3, seed=62)
+    img = spots(img, stains, 0.7, np.array([0.8, 0.79, 0.76], np.float32), soft=0.3)
+    # Juntas cada 1 m (la textura cubre 2 m).
+    half, g = res // 2, max(2, res // 256)
+    for k in (0, half):
+        img[k:k + g] *= 0.7
+        img[:, k:k + g] *= 0.7
+    return np.clip(img, 0, 1)
+
+
+def surf_asphalt(res):
+    n = fbm(res, 8, 5, seed=65)
+    img = colorize(hexc(0x50565e), n, 0.25)
+    rng = np.random.default_rng(66)
+    for _ in range(res * 6):
+        x, y = rng.integers(0, res - 2), rng.integers(0, res - 2)
+        img[y:y + 2, x:x + 2] *= rng.uniform(0.75, 1.3)
+    patch = fbm(res, 2, 3, seed=67)
+    img = spots(img, patch, 0.7, hexc(0x3f444b), soft=0.1)  # parches de bacheo
+    return np.clip(scratches(img, 20, hexc(0x2c3036), length=(40, 160), seed=68), 0, 1)
+
+
+def surf_grass(res):
+    n = fbm(res, 5, 5, seed=70)
+    img = colorize(hexc(0x86c466), n, 0.3)
+    dry = fbm(res, 3, 3, seed=71)
+    img = spots(img, dry, 0.68, hexc(0xb7c372), soft=0.2)
+    rng = np.random.default_rng(72)
+    for _ in range(res * 10):
+        x, y = rng.integers(0, res), rng.integers(0, res - 4)
+        img[y:y + 4, x] *= rng.uniform(0.8, 1.15)
+    return np.clip(img, 0, 1)
+
+
+def surf_plastic(res):
+    """Plástico o lámina de aparato: casi liso, con raspones finos (neutra, se tiñe)."""
+    n = fbm(res, 4, 4, seed=75)
+    img = colorize(np.array([0.96, 0.96, 0.95], np.float32), n, 0.06)
+    img = scratches(img, 45, np.array([0.84, 0.84, 0.83], np.float32), length=(6, 30), seed=76)
+    grime = fbm(res, 3, 3, seed=77)
+    return spots(img, grime, 0.76, np.array([0.86, 0.85, 0.82], np.float32), soft=0.2)
+
+
+def surf_paper(res):
+    """Papel kraft con arrugas y pliegues."""
+    n = fbm(res, 6, 5, seed=80)
+    img = colorize(hexc(0xd2ac78), n, 0.18)
+    wr = fbm(res, 3, 4, seed=81, stretch=(1, 3))
+    img = img * (0.9 + wr[..., None] * 0.18)
+    for k in range(0, res, res // 4):
+        img[:, k:k + 2] *= 0.86
+    return np.clip(scratches(img, 30, hexc(0xb58f5d), length=(20, 80), seed=82), 0, 1)
+
+
+SURFACES = {
+    'plastic': (surf_plastic, 512),
+    'paper': (surf_paper, 512),
+    'floor': (surf_floor, 1024),
+    'plaster': (surf_plaster, 512),
+    'paint': (surf_paint, 512),
+    'concrete': (surf_concrete, 512),
+    'asphalt': (surf_asphalt, 512),
+    'grass': (surf_grass, 512),
+}
+
+
+def export_surfaces(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    for name, (painter, res) in SURFACES.items():
+        img = painter(res).astype(np.float32)
+        b = bpy.data.images.new('surf_' + name, res, res, alpha=False)
+        rgba = np.ones((res, res, 4), np.float32)
+        rgba[..., :3] = np.flipud(np.clip(img, 0, 1))
+        b.pixels.foreach_set(rgba.ravel())
+        b.file_format = 'JPEG'
+        b.filepath_raw = os.path.join(out_dir, name + '.jpg')
+        bpy.context.scene.render.image_settings.quality = 85
+        b.save()
+    print('[store_kit] superficies:', out_dir)
+
+
+# ---------------------------------------------------------------------- Escena
+
+def material(name, image, emissive=None):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get('Principled BSDF')
+    bsdf.inputs['Roughness'].default_value = 0.85
+    if image is not None:
+        tex = nt.nodes.new('ShaderNodeTexImage')
+        tex.image = image
+        nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    if emissive is not None:
+        bsdf.inputs['Base Color'].default_value = (*emissive, 1)
+        bsdf.inputs['Emission Color'].default_value = (*emissive, 1)
+        bsdf.inputs['Emission Strength'].default_value = 1.0
+    return m
+
+
+def main():
+    out_dir = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.getcwd()
+    os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    atlas = build_atlas()
+    kit = material('store_kit', atlas)
+    glow = material('store_kit_glow', None, emissive=(0.86, 0.94, 1.0))
+    mats = [kit, glow]
+
+    for make in (make_shelf, make_fridge, make_counter, make_supplier_crates, make_carton,
+                 make_snack_rack, make_trash_bin, make_bench, make_planter, make_back_counter, make_produce_stand):
+        make().build(mats)  # cada uno en su origen; el juego los toma por nombre
+    path = os.path.join(out_dir, 'store_kit.glb')
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format='GLB',
+        export_image_format='JPEG',
+        export_jpeg_quality=88,
+        export_yup=True,
+        export_apply=True,
+    )
+    atlas_png = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'store_kit_atlas.jpg')  # vista previa para el equipo
+    atlas.filepath_raw = atlas_png
+    atlas.save()
+    print('[store_kit] listo:', path)
+    # Segunda carpeta opcional; por defecto public/textures junto a public/models.
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    surf_dir = args[1] if len(args) > 1 else os.path.join(out_dir, '..', '..', 'textures')
+    export_surfaces(os.path.abspath(surf_dir))
+
+
+main()

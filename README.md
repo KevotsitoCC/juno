@@ -1,0 +1,81 @@
+# JUNO — Mini Súper
+
+Simulador de administración de un pequeño mercado, 3D low poly, para navegador.
+Three.js + Vite. Documento de diseño: `docs/` (ver ARCHITECTURE.md).
+
+## Uso
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # genera dist/ (se puede abrir desde cualquier ruta)
+```
+Controles: botones superiores o teclas **1** Mercado · **2** Cajero · **3** Reponer · **4** Manage.
+Cajero y Reponer están dentro de la tienda y conectan entre sí; **Manage solo se abre desde Mercado** (afuera).
+En la vista Cajero: **← →** o **A D** para girar (mostrador ↔ cafetera y microondas); también llevando el mouse a un borde.
+Vista Mercado: **Abrir mercado** para que lleguen clientes; el reloj (arriba a la derecha) cambia la velocidad x1/x2/x3.
+Vista Cajero (cobrar):
+1. Arrastra con el mouse cada producto del mostrador a la **bolsa de papel**.
+2. El cliente paga con un billete redondo (queda en la charola).
+3. Lleva el mouse al **borde inferior** (o **S** / **↓**) para mirar la caja del cambio y haz clic en billetes y monedas.
+   Clic en una ficha de "En tu mano" la regresa.
+4. Mira arriba (**borde superior**, **W** / **↑**) y haz clic en la **charola** para entregar el cambio.
+
+Inventario:
+- Vista Mercado → **Pedir mercancía** (se paga al costo, por paquete de 6). Las cajas llegan afuera: haz clic en cada una (o en "Meter las cajas a la bodega").
+- Vista Manage → clic en un refrigerador o estante: existencias de cada sección, costo, precio y ganancia, **Reponer** desde la bodega
+  y cambiar qué producto va en cada sección (solo lo que corresponde: la leche, en refrigerador). **Reponer toda la tienda** llena todo lo que se pueda.
+- Si una sección se vacía, los clientes no encuentran el producto ("No hay…"); si no encuentran nada, se van sin comprar.
+
+Etapas 5 a 8:
+- **Proveedores:** en el pedido eliges "Abarrotes El Rápido" (llega al momento, +10 %) o "Mayorista del Centro" (−15 %, llega al día siguiente).
+- **Precios:** en la ficha del mueble, − / + junto al precio (de $1 al doble del mercado). Caro = algunos clientes lo dejan.
+- **Reputación** (barra de arriba, 0–100): sube al atender bien y baja con cambio de menos, clientes que se van, basura y precios caros. Con más reputación llegan más clientes.
+- **Basura:** los clientes tiran cosas. En Manage se limpia con clic o arrastrando el cursor encima.
+- **Caja:** algunos clientes preguntan algo (elige la respuesta) o piden pizza, hot dog, maruchan o café: voltea al mueble de atrás (A/D)
+  y haz clic en el microondas, el garrafón o la cafetera. Uno al día puede ser **Mystery Shopper** y califica la tienda al pagar.
+- **Mover muebles:** con el mercado cerrado y sin clientes, en la ficha del mueble → Mover (clic para dejarlo, R gira, Esc cancela) o Girar 90°.
+- **Letrero:** Mercado → Editar letrero (texto, colores y pincel).
+- **Partida guardada:** se guarda sola en el navegador. Mercado (cerrado) → Nueva partida para empezar de cero.
+
+Etapa 9 (orientación, Reponer y preparación):
+- **Reponer (tecla 3):** la cámara se para frente a cada estante o refrigerador (‹ › en los bordes, o A / D, para pasar al siguiente).
+  Donde falta producto flota una caja con su etiqueta: clic en la caja o en la repisa y se acomoda lo que haya en la bodega.
+  "Reponer todo este mueble" llena todas sus secciones. Etiqueta roja = no hay en la bodega.
+- **Preparación:** el microondas abre la puerta, gira el plato y cuenta los segundos; la cafetera y el garrafón sirven con chorro y vapor.
+  Cuando dice **LISTO** (luz verde), haz clic otra vez en el aparato para sacarlo: vuela al mostrador.
+- Corregidos: caja registradora (teclado y pantalla hacia el cajero), banca de afuera (mira a la calle) y postes de luz.
+
+Muebles y local con texturas (Etapa 10): se generan con Blender desde `tools/blender/store_kit.py` → `public/models/furniture/` y `public/textures/` (ver docs/ARCHITECTURE.md).
+
+Etapa 11 (lista del equipo y capa educativa):
+- **Abrir / cerrar:** clic en el letrerito ABIERTO / CERRADO de la puerta (vista Mercado). El reloj corre aunque esté cerrada.
+- **Reponer toda la tienda** (Manage) cuesta 2–3 horas de reloj sin ventas. El mayorista te vende un máximo de unidades al día que sube con la reputación.
+- **Frutas y verduras** van en canastas: se reponen a mano en la vista Reponer. Los estantes tienen etiquetas de precio.
+- **Caja:**
+  - la pantalla de la registradora muestra total, pago y cambio;
+  - "Modo reto" en el panel de la venta oculta el cambio para calcularlo;
+  - el café se entrega en la mano del cliente.
+- **Libreta del emprendedor** (botón "Libreta" o **L**): metas del día, tus números y conceptos de emprendimiento. Al cerrar el día sale el resumen con tu ganancia.
+- **Filtro pixel art:** Mercado → "Filtro pixel art" (sí / no). Solo afecta al mundo 3D, no a la interfaz.
+- Propuesta para la convocatoria: `docs/CONVOCATORIA_LUDOUTT.md`.
+
+Etapa 12 (café del documento JUNO 2D y pendientes del equipo):
+- **Café:** voltea al mueble de atrás y haz clic en la cafetera para acercarte.
+  1. Arrastra un vaso de la pila (arriba de la cafetera) a la rejilla.
+  2. Mantén presionado **NEGRO** o **LECHE**. Al soltar sigue saliendo un poco: suelta antes del borde.
+  3. Arrastra al vaso lo que pidió el cliente: **tapa**, **palito** o **protector**.
+  4. Arrastra el vaso al borde de la pantalla: volteas al mostrador. Suéltalo ahí.
+  - Si casi no tiene café, el cliente no lo paga y lo tiras (sale en la libreta como "Café tirado").
+- **Escáner:** pasa cada producto por el cuadro rojo del mostrador antes de meterlo a la bolsa.
+- **De noche** se prenden las lámparas de la tienda. **Al cerrar**, los clientes que siguen adentro se van y baja la reputación.
+- **Cámara del cajero:** sigue un poco al mouse; para voltear, deja el mouse un momento en el borde.
+- **Cajón:** monedas más grandes y letreros con el valor, para leerlas con el filtro pixel art.
+- **Fondo:** otras tiendas de la colonia y el centro al fondo (un local está "EN VENTA").
+
+Etapa 13 (Tijuana y ambiente):
+- Los clientes también piden pizza, hot dog o maruchan aunque no tengas: si no hay, pierdes esa venta. Pídelos en Mercado → Pedir mercancía.
+- El Arco de Tijuana se ve al fondo. El cielo tiene nubes, sol, luna, estrellas y de vez en cuando pasan pájaros.
+- Muy de vez en cuando pasa la burrocebra por la banqueta.
+- Modelos del equipo más ligeros: `blender -b --factory-startup --python tools/blender/optimize_glb.py -- entrada.glb salida.glb 512`.
+
+Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

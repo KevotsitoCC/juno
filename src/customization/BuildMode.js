@@ -1,0 +1,210 @@
+import * as THREE from 'three';
+import { FurnitureLayer } from '../building/FurnitureLayer.js';
+import { computeAccessPoints } from '../npcs/shoppingTargets.js';
+
+/** Celdas que deben quedar conectadas con la puerta (fila de la caja). Ver CustomerManager.LAYOUT. */
+const DOOR_CELL = [10, 10];
+const MUST_REACH = [[11, 6], [11, 7], [11, 8], [11, 9], [10, 9]];
+
+/**
+ * Modo construcción (vista Manage): mover y girar muebles sobre el Grid.
+ *  - Solo con el mercado cerrado y sin clientes adentro.
+ *  - "Mover": el mueble sigue al cursor por celdas; clic para dejarlo, Esc o clic derecho para cancelar, R para girar.
+ *  - Un lugar es válido si cabe y no bloquea el paso: desde la puerta se debe llegar a la fila
+ *    de la caja y a todos los muebles con productos.
+ *
+ * Eventos: 'build:changed' { active, valid, id } · 'build:moved' { id }
+ */
+export class BuildMode {
+  constructor({ canvas, game }) {
+    this.canvas = canvas;
+    this.game = game;
+    this.active = null; // { id, orig: {col,row,rot}, col, row, rot, valid, reason }
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -game.grid.y);
+    this._hit = new THREE.Vector3();
+
+    canvas.addEventListener('pointermove', (e) => this.active && this._move(e));
+    canvas.addEventListener('click', (e) => this.active && this.confirm());
+    canvas.addEventListener('contextmenu', (e) => {
+      if (!this.active) return;
+      e.preventDefault();
+      this.cancel();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (!this.active) return;
+      if (e.key === 'Escape') this.cancel();
+      if (e.key === 'r' || e.key === 'R') this._rotatePreview();
+    });
+    game.events.on('view:changed', () => this.cancel());
+    game.events.on('market:status', ({ isOpen }) => isOpen && this.cancel());
+  }
+
+  isMovable(id) {
+    const it = this.game.furniture.items.get(id);
+    return !!it && !it.exterior && FurnitureLayer.MOVABLE.has(it.type);
+  }
+
+  /** ¿Se puede editar ahora? Devuelve el motivo si no. */
+  blockedReason() {
+    const { dayCycle, customers } = this.game;
+    if (dayCycle.isOpen) return 'Cierra el mercado para mover muebles.';
+    if (customers.customers.length) return 'Espera a que salgan los clientes para mover muebles.';
+    return null;
+  }
+
+  start(id) {
+    if (!this.isMovable(id)) return false;
+    const reason = this.blockedReason();
+    if (reason) return this.game.hud.notices.toast(reason), false;
+    const it = this.game.furniture.items.get(id);
+    this.active = { id, orig: { col: it.col, row: it.row, rot: it.rot }, col: it.col, row: it.row, rot: it.rot, valid: true, reason: null };
+    this.canvas.style.cursor = 'move';
+    this._emit();
+    return true;
+  }
+
+  /** Gira 90° en su lugar (sin entrar al modo mover). */
+  rotate(id) {
+    if (this.active) return this._rotatePreview();
+    if (!this.isMovable(id)) return false;
+    const reason = this.blockedReason();
+    if (reason) return this.game.hud.notices.toast(reason), false;
+    const it = this.game.furniture.items.get(id);
+    const rot = (it.rot + 1) % 4;
+    // Si al girar ya no cabe en la misma esquina, prueba a acomodarlo alrededor.
+    for (const [dc, dr] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1], [-2, 0], [0, -2], [-1, 1], [1, -1]]) {
+      const check = this.validate(id, it.col + dc, it.row + dr, rot);
+      if (check.valid) return this._apply(id, it.col + dc, it.row + dr, rot);
+    }
+    this.game.hud.notices.toast('No hay espacio para girarlo aquí.');
+    return false;
+  }
+
+  _rotatePreview() {
+    const a = this.active;
+    a.rot = (a.rot + 1) % 4;
+    this._preview();
+  }
+
+  _move(e) {
+    const r = this.canvas.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.game.cameraRig.camera);
+    if (!this.raycaster.ray.intersectPlane(this._plane, this._hit)) return;
+    const { grid, furniture } = this.game;
+    const it = furniture.items.get(this.active.id);
+    const { w, d } = grid.footprint(it.footprint, this.active.rot);
+    const cell = grid.worldToCell(this._hit.x - ((w - 1) * grid.cellSize) / 2, this._hit.z - ((d - 1) * grid.cellSize) / 2);
+    if (cell.col === this.active.col && cell.row === this.active.row) return;
+    this.active.col = cell.col;
+    this.active.row = cell.row;
+    this._preview();
+  }
+
+  /** Mueve el objeto a la posición de prueba y revisa si es válida. */
+  _preview() {
+    const a = this.active;
+    const { furniture } = this.game;
+    const it = furniture.items.get(a.id);
+    const check = this.validate(a.id, a.col, a.row, a.rot);
+    a.valid = check.valid;
+    a.reason = check.reason;
+    if (this.game.grid.inBounds(a.col, a.row, ...Object.values(this.game.grid.footprint(it.footprint, a.rot)))) {
+      furniture.syncObject(it, a.col, a.row, a.rot);
+    }
+    this._emit();
+  }
+
+  /**
+   * ¿Cabe el mueble ahí sin bloquear el paso? Prueba el cambio en el Grid y lo regresa.
+   * @returns {{ valid: boolean, reason: string|null }}
+   */
+  validate(id, col, row, rot) {
+    const { grid, furniture, customers, inventory } = this.game;
+    const it = furniture.items.get(id);
+    const { w, d } = grid.footprint(it.footprint, rot);
+    if (!grid.inBounds(col, row, w, d)) return { valid: false, reason: 'Fuera de la tienda.' };
+    if (!grid.isFree(col, row, w, d, id)) return { valid: false, reason: 'Choca con otro mueble.' };
+
+    const before = { col: it.col, row: it.row, rot: it.rot };
+    const fb = grid.footprint(it.footprint, before.rot);
+    grid.release(id);
+    grid.occupy(id, col, row, w, d);
+    Object.assign(it, { col, row, rot });
+    customers.nav.rebuild();
+    let reason = null;
+    const reach = this._reachable(customers.nav);
+    if (MUST_REACH.some(([c, r]) => !reach.has(c * 1000 + r))) reason = 'Bloquea el camino a la caja.';
+    if (!reason) {
+      const points = computeAccessPoints(furniture, grid, customers.nav);
+      for (const f of furniture.items.values()) {
+        if (!inventory.sectionsOf(f.id).length) continue;
+        const ok = (points.get(f.id) ?? []).some((p) => reach.has(p.cell[0] * 1000 + p.cell[1]));
+        if (!ok) {
+          reason = f.id === id ? 'Los clientes no podrían tomar productos de este mueble.' : 'Tapa el frente de otro mueble.';
+          break;
+        }
+      }
+    }
+    // Regresa el Grid como estaba.
+    grid.release(id);
+    grid.occupy(id, before.col, before.row, fb.w, fb.d);
+    Object.assign(it, before);
+    customers.nav.rebuild();
+    return { valid: !reason, reason };
+  }
+
+  /** Celdas caminables conectadas con la puerta (búsqueda en anchura). */
+  _reachable(nav) {
+    const seen = new Set([DOOR_CELL[0] * 1000 + DOOR_CELL[1]]);
+    const queue = [DOOR_CELL];
+    while (queue.length) {
+      const [c, r] = queue.shift();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc;
+        const nr = r + dr;
+        const k = nc * 1000 + nr;
+        if (seen.has(k) || !nav.isWalkable(nc, nr)) continue;
+        seen.add(k);
+        queue.push([nc, nr]);
+      }
+    }
+    return seen;
+  }
+
+  confirm() {
+    const a = this.active;
+    if (!a) return;
+    if (!a.valid) return this.game.hud.notices.toast(a.reason ?? 'Ahí no se puede.');
+    this.active = null;
+    this.canvas.style.cursor = '';
+    this._apply(a.id, a.col, a.row, a.rot);
+  }
+
+  cancel() {
+    const a = this.active;
+    if (!a) return;
+    this.active = null;
+    this.canvas.style.cursor = '';
+    this.game.furniture.syncObject(this.game.furniture.items.get(a.id));
+    this._emit(a.id);
+  }
+
+  _apply(id, col, row, rot) {
+    const { furniture, customers, stockInput } = this.game;
+    if (!furniture.move(id, col, row, rot)) return false;
+    customers.refreshLayout();
+    stockInput.invalidate();
+    stockInput.select(id);
+    this.game.events.emit('build:moved', { id });
+    this._emit(id);
+    return true;
+  }
+
+  _emit(id = this.active?.id) {
+    this.game.events.emit('build:changed', { active: !!this.active, valid: this.active?.valid ?? true, reason: this.active?.reason ?? null, id });
+    if (this.active) this.game.stockInput.updateHighlight(this.active.id, this.active.valid);
+  }
+}
