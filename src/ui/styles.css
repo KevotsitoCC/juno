@@ -1798,3 +1798,4 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-rail.is-plano .pl-item.is-placed em { left: auto; right: 5px; top: auto; bottom: 3px; color: #f6c344; font-size: 9px; text-transform: none; }
 .hud-rail.is-plano .pl-item.is-placed span { margin-bottom: 8px; }
 .pl-sep { flex: none; width: 2px; margin: 6px 2px; background: rgba(63,209,197,.4); border-radius: 2px; }
+#ui-root.is-scrub .hud-rail { display: none; } /* Etapa 21.2: mientras se talla un charco */
