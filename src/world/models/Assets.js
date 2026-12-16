@@ -11,6 +11,7 @@ import { PRODUCTS } from '../../data/products.js';
  * - Productos: cada modelo se guarda como "plantilla" (geometrías con su transformación
  *   ya aplicada + materiales compartidos) para dibujar muchos con InstancedMesh.
  * - Cliente: escena con esqueleto + animaciones (Idle, Walk); cada cliente es un clon.
+ * - Prota: public/models/characters/prota.glb (tools/blender/prota.py), piezas "body" y "head".
  *
  * Si algo no carga, el juego sigue con los modelos provisionales.
  * Para actualizar los modelos: node tools/import-models.mjs "<carpeta JUNO>".
@@ -20,6 +21,7 @@ const EXTRA_PRODUCT_MODELS = ['canasta'];
 
 const products = new Map(); // id → { parts: [{ geometry, material }], size: Vector3 }
 let customer = null; // { scene, animations, height }
+let prota = null; // escena del prota (sin esqueleto)
 const kit = new Map(); // nombre → pieza del kit de muebles (store_kit.glb)
 
 export const Assets = {
@@ -27,7 +29,7 @@ export const Assets = {
   async load(onProgress) {
     const loader = new GLTFLoader();
     const ids = [...new Set([...PRODUCTS.map((p) => p.model).filter(Boolean), ...EXTRA_PRODUCT_MODELS])]; // el café no tiene modelo
-    const total = ids.length + 3;
+    const total = ids.length + 4;
     let loaded = 0;
     const tick = () => onProgress?.(++loaded, total);
 
@@ -80,6 +82,21 @@ export const Assets = {
         }
         tick();
       })(),
+      (async () => {
+        try {
+          const gltf = await loader.loadAsync(`${BASE}characters/prota.glb`);
+          gltf.scene.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          prota = gltf.scene;
+        } catch (err) {
+          console.warn('[Assets] El prota no cargó; no se muestra.', err);
+        }
+        tick();
+      })(),
     ]);
   },
 
@@ -105,6 +122,9 @@ export const Assets = {
   },
 
   hasCustomer: () => !!customer,
+
+  /** El prota (hay uno solo: se entrega la escena cargada, no un clon). */
+  createProta: () => prota,
 
   /** ¿Existe esta pieza en el kit de muebles? (shelf, fridge, counter, back_counter, snack_rack, produce_stand, trash_bin, bench, planter, supplier_crates, carton) */
   hasKit: (name) => kit.has(name),

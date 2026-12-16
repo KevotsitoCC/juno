@@ -130,6 +130,8 @@ export class SpillScrub {
       if (it.exterior || !it.object.visible) continue;
       boxes.push(new THREE.Box3().setFromObject(it.object).expandByScalar(0.06));
     }
+    const prota = this.game.prota?.group;
+    if (prota?.visible) boxes.push(new THREE.Box3().setFromObject(prota).expandByScalar(0.06)); // el gatito tampoco tapa
     const x0 = grid.origin.x + MARGIN;
     const x1 = grid.origin.x + grid.cols * grid.cellSize - MARGIN;
     const z0 = grid.origin.z + MARGIN;

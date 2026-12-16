@@ -4,8 +4,8 @@
  */
 
 /**
- * Lugar donde se para el cajero (a nivel del piso). Aquí se colocará
- * el personaje del jugador en una etapa futura; por ahora no hay modelo.
+ * Lugar donde se para el cajero (a nivel del piso). Ahí está el prota (world/Prota.js),
+ * visible solo en las vistas de tercera persona.
  */
 export const CASHIER_SPOT = [5.9, 0.15, 1.0];
 

@@ -43,6 +43,7 @@ import { RegisterScreen } from '../cashier/RegisterScreen.js';
 import { STORE } from '../building/storeConfig.js';
 import { Computer } from '../computer/Computer.js';
 import { Cinematics } from '../camera/Cinematics.js';
+import { Prota } from '../world/Prota.js';
 import { NotebookProp } from '../ui/NotebookProp.js';
 import { SpillScrub } from '../cleaning/SpillScrub.js';
 import { Music } from '../audio/Music.js';
@@ -153,6 +154,7 @@ export class Game {
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
+    this.prota = new Prota(this); // el gatito del equipo: se ve en Mercado y Manage, saltando tras el mostrador
     setSfxEnabled(this.settings.get('sfx') !== false);
     this.music = new Music({ events: this.events, settings: this.settings, views: this.views, dayCycle: this.dayCycle }); // Etapa 19: música y ambiente (al final: escucha los eventos de la compu)
     this.sounds = new WorldSounds(this); // Etapa 19: caja, microondas, agua, arrastre, bolsa y cascos (sutiles)
@@ -223,6 +225,7 @@ export class Game {
     this.openSign.update(dt);
     this.vendor.update(dt);
     this.rep.update(dt);
+    this.prota.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);
     this.screenTransition.render(this.renderer);

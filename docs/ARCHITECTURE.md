@@ -527,3 +527,9 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   - La ficha de un adorno de adentro trae Mover / Girar / Guardar como los muebles.
 - **Modelos** (`tools/blender/store_kit.py`, 7 piezas `deco_*`): texturas nuevas en el atlas (barro, talavera, hoja, cuadro del Arco al atardecer, letrero pintado a mano). El atlas ahora mide 2048×4096 (8 filas: el máximo seguro en celulares). Las piezas de pared tienen su espalda en `WALL_Z = -0.74` (orilla de la celda + grosor del muro).
 - Iconos de píxeles de MueblesYa para las 7 piezas (`osIcons.js`, colores de barro y azul talavera).
+
+### El prota (2026-12-16)
+- Modelo del equipo (`PROTA.fbx`, el gatito azul) → `public/models/characters/prota.glb` con `tools/blender/prota.py`: sin el casco de vidrio, material opaco (el FBX traía alfa y un normal map vacío que lo manchaban), textura a 1024 px JPEG (~137 KB). Piezas `body` y `head` (origen en el cuello).
+- `world/Prota.js`: parado en `CASHIER_SPOT` (detrás del mostrador, mirando a la tienda), 1.65 m. Solo se dibuja en Mercado y Manage; en Cajero/Reponer la cámara es sus ojos, y se esconde si la cámara pasa a menos de 1.6 m.
+- Animación por código (el FBX no trae huesos): agacharse → despegar estirado → arco → aterrizar aplastado → rebote; la cabeza va en un resorte que se atrasa y se hunde. Cada 4.º salto da una vuelta.
+- La cámara de tallar charcos (`SpillScrub.closeUpPose`) también lo esquiva.
