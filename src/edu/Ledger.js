@@ -40,10 +40,12 @@ const GOAL_TYPES = [
   },
   {
     id: 'exact',
-    text: () => 'Da el cambio exacto a todos (mínimo 3 clientes)',
-    goal: () => 3,
-    value: (r) => (r.overLoss || r.shortGain ? 0 : r.served),
-    ok: (r) => r.served >= 3 && !r.overLoss && !r.shortGain,
+    // Etapa 20.2 (queja del equipo): antes pedía CERO errores en todo el día y un solo error la tiraba aunque
+    // después le dieras bien a muchos. Ahora cuenta a cuántos les diste el cambio exacto (o pagaron exacto).
+    text: (n) => `Da el cambio exacto a ${n} clientes`,
+    goal: (day) => Math.min(10, 2 + day),
+    value: (r) => r.exact ?? 0,
+    ok: (r, n) => (r.exact ?? 0) >= n,
   },
   {
     id: 'stock',
@@ -116,6 +118,7 @@ export class Ledger {
       gross,
       overLoss: s.overLoss,
       shortGain: s.shortGain,
+      exact: s.exact ?? 0,
       waste: s.waste ?? 0,
       bills,
       profit: gross - s.overLoss + s.shortGain - (s.waste ?? 0) - bills,

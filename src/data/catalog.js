@@ -5,7 +5,10 @@
  *  - kind 'furniture': mueble con productos; se coloca en el Plano (Grid). products: listas de arranque
  *    (se van turnando para que dos estantes no salgan iguales; se cambian en la vista Reponer).
  *  - kind 'equipment': aparato del mueble de atrás; al comprarlo aparece y los clientes empiezan a pedirlo.
- *  - kind 'decor': decoración de la banqueta; va en el siguiente lugar libre de EXTERIOR_SLOTS.
+ *  - kind 'decor' (Etapa 21.2): se guarda en el inventario (barra del Plano) y se acomoda donde quieras.
+ *      mount: 'floor' (piso, ocupa una celda) · 'wall' (se pega a la pared) · 'outside' (banqueta, EXTERIOR_SLOTS).
+ *      seller: 'shop' (MueblesYa, llega mañana en caja azul) · 'chuy' (solo Don Chuy, te la da en mano).
+ *      rep: reputación que sube UNA vez al comprarla.
  *
  * Precios en pesos. Equilibrio: un día normal deja ~$300–600; el primer aparato se junta en 2–3 días.
  */
@@ -52,10 +55,21 @@ export const CATALOG = [
   { id: 'water', kind: 'equipment', name: 'Garrafón de agua caliente', price: 280, icon: '💧', note: 'Sopas instantáneas.', unlocks: ['maruchan'] },
   { id: 'coffee', kind: 'equipment', name: 'Cafetera', price: 600, icon: '☕', note: 'Café negro y con leche, con sus accesorios. Sube la luz.', unlocks: ['cafe', 'cafe_leche'] },
 
-  // Decoración (banqueta)
-  { id: 'planter', kind: 'decor', type: 'planter', name: 'Maceta', price: 90, icon: '🪴', note: 'La banqueta se ve más bonita.', rep: 1 },
-  { id: 'bench', kind: 'decor', type: 'bench', name: 'Banca', price: 180, icon: '🪑', note: 'Para que la gente se siente afuera.', rep: 2 },
+  // Decoración — MueblesYa
+  { id: 'deco_monstera', kind: 'decor', type: 'deco_monstera', mount: 'floor', seller: 'shop', name: 'Planta grande', price: 160, icon: '🪴', note: 'Una esquina verde adentro de la tienda.', rep: 1 },
+  { id: 'deco_frame_arch', kind: 'decor', type: 'deco_frame_arch', mount: 'wall', seller: 'shop', name: 'Cuadro del Arco', price: 140, icon: '🖼️', note: 'El Arco de Tijuana al atardecer. Para la pared.', rep: 1 },
+  { id: 'deco_sign_fio', kind: 'decor', type: 'deco_sign_fio', mount: 'wall', seller: 'shop', name: 'Letrero "Hoy no fío"', price: 70, icon: '📜', note: 'El clásico de toda tiendita. Para la pared.', rep: 1 },
+  { id: 'planter', kind: 'decor', type: 'planter', mount: 'outside', seller: 'shop', name: 'Maceta', price: 90, icon: '🪴', note: 'La banqueta se ve más bonita.', rep: 1 },
+  { id: 'bench', kind: 'decor', type: 'bench', mount: 'outside', seller: 'shop', name: 'Banca', price: 180, icon: '🪑', note: 'Para que la gente se siente afuera.', rep: 2 },
+  // Decoración — solo Don Chuy
+  { id: 'deco_nopal', kind: 'decor', type: 'deco_nopal', mount: 'floor', seller: 'chuy', name: 'Nopal en maceta', price: 110, icon: '🌵', note: 'Con todo y tunas.', rep: 1 },
+  { id: 'deco_catrina', kind: 'decor', type: 'deco_catrina', mount: 'floor', seller: 'chuy', name: 'Catrina de barro', price: 260, icon: '💀', note: 'Hecha a mano, con su sombrero de flores.', rep: 2 },
+  { id: 'deco_papel_picado', kind: 'decor', type: 'deco_papel_picado', mount: 'wall', seller: 'chuy', name: 'Papel picado', price: 90, icon: '🎉', note: 'Banderitas de colores para la pared.', rep: 1 },
+  { id: 'deco_talavera', kind: 'decor', type: 'deco_talavera', mount: 'outside', seller: 'chuy', name: 'Maceta de talavera', price: 150, icon: '🏺', note: 'Azul y blanco, con su agave. Para la banqueta.', rep: 2 },
 ];
+
+/** Dónde va cada decoración (Etapa 21.2). */
+export const MOUNT_LABEL = { floor: 'Para el piso', wall: 'Para la pared', outside: 'Para la banqueta' };
 
 export const CATALOG_BY_ID = Object.fromEntries(CATALOG.map((c) => [c.id, c]));
 

@@ -215,6 +215,7 @@ export class Game {
     this.restockMode.update(dt);
     this.computer.update(dt);
     this.cinematics.update(dt);
+    this.furniture.updateWalls(this.store.walls); // Etapa 21.2: lo colgado en una pared bajada se esconde
     this.music.update(dt);
     this.sounds.update(dt);
     this.notebookProp.update(dt);

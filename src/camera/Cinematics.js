@@ -95,6 +95,30 @@ export class Cinematics {
     });
   }
 
+  /**
+   * Etapa 20.2: acercamiento (zoom de teleobjetivo) a algo que se mueve, p. ej. el primer cliente.
+   * La cámara no cambia de lugar: solo voltea y cierra el lente, y lo sigue mientras dura.
+   * @returns {boolean} false si no estás en el Mercado (no hay nada que enseñar).
+   */
+  focusOn(obj, hold = 2.2) {
+    if (!this._inMarket || this.active) return false;
+    const rig = this.game.cameraRig;
+    const from = this.game.views.current.getCameraPreset();
+    const at = () => {
+      const p = obj.getWorldPosition(new THREE.Vector3());
+      p.y += 0.85;
+      return { position: from.position, target: p.toArray(), fov: 15 };
+    };
+    rig.setLookOffset(0, 0);
+    rig.goTo(at(), { duration: 0.9 });
+    this._play({
+      duration: 0.9 + hold,
+      update: (t) => t > 0.95 && rig.goTo(at(), { instant: true }),
+      end: () => this._back(1.1),
+    });
+    return true;
+  }
+
   update(dt) {
     const a = this.active;
     if (!a) return;

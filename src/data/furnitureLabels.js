@@ -9,6 +9,13 @@ export const FURNITURE_LABELS = {
   counter: 'Mostrador',
   back_counter: 'Mueble de preparación',
   computer_desk: 'Computadora',
+  // Decoración (Etapa 21.2)
+  deco_monstera: 'Planta grande',
+  deco_nopal: 'Nopal',
+  deco_catrina: 'Catrina',
+  deco_frame_arch: 'Cuadro del Arco',
+  deco_sign_fio: 'Letrero',
+  deco_papel_picado: 'Papel picado',
 };
 
 /** "Estante 3": nombre del mueble con su número entre los de su tipo. */

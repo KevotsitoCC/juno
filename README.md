@@ -158,4 +158,14 @@ Etapa 20.1 y 20.2 (versión 0.20.2):
 - La tarjeta de la venta desapareció: en tus primeras 3 ventas un globito te dice qué hacer. Los calentables salen en
   tickets con dibujitos. MueblesYa tiene iconos pixelados. Don Chuy y el agente usan el modelo de los clientes con ropa.
 
+Etapa 21 (versión 0.21.2):
+- Ajustes del equipo: la meta de cambio exacto cuenta clientes, el ticket del cierre solo tiene "Volver" y el papel
+  sale de la impresora, reloj de pared, tickets de comida junto al reloj y avisos del primer cliente y de la basura.
+- **Inventario de muebles**: lo que compras en MueblesYa llega al día siguiente en una caja azul a la banqueta
+  (el kit del día 1 llega el mismo día, "envío de bienvenida"). Al meterla, el mueble pasa a la barra del Plano.
+- **Plano como editor**: barra de inventario abajo (Muebles · Decoración), herramientas a la izquierda con "Volver".
+  Arrastra o toca para colocar; "Guardar" regresa un mueble a la barra.
+- **Decoración** para el piso, la pared y la banqueta (planta, cuadro del Arco, letrero "Hoy no fío", nopal,
+  Catrina, papel picado, talavera). Don Chuy trae piezas que solo él vende. Lo de pared se pega solo al muro.
+
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

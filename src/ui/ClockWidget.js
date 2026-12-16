@@ -1,5 +1,6 @@
 /**
- * Reloj del día (arriba a la derecha). Etapa 18: despertador dibujado a mano en SVG (manecillas),
+ * Reloj del día (arriba a la derecha). Etapa 18: dibujado a mano en SVG (manecillas). Etapa 20.2: ya no es
+ * despertador sino RELOJ DE PARED (marco de madera, colgado de un clavito, marcas de las 12 horas),
  * con "Día N" abajo y un solecito o una luna según la hora. A un lado, el estado de la tienda y la velocidad.
  * La hora exacta sale al pasar el mouse (title) para quien la quiera.
  */
@@ -7,7 +8,7 @@ const SUN = `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="#e8a317" str
 const MOON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.6 2.6a7.6 7.6 0 1 0 3.8 12.3A6.2 6.2 0 0 1 13.6 2.6Z" fill="#f4edc9" stroke="#8b87c9" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="9" r="1" fill="#cfc6a0"/><circle cx="10.5" cy="13.5" r="0.8" fill="#cfc6a0"/></svg>`;
 
 // Etapa 18: reloj "dibujado a mano", mismo estilo que el botón de la libreta (tinta gruesa, colores planos,
-// círculos un poquito chuecos). Es un despertador con campanitas y patitas: se ve chistosito, no perfecto.
+// círculos un poquito chuecos). Reloj de pared de tiendita: se ve chistosito, no perfecto.
 const INK = '#2f3a45';
 const pt = (a, r) => [(32 + Math.sin(a) * r).toFixed(2), (34 - Math.cos(a) * r).toFixed(2)];
 /** Círculo chueco: el radio varía un poquito (fijo, no cambia cada vez). */
@@ -22,26 +23,27 @@ function wobble(r, amp, phase) {
   for (let i = 0; i < n; i++) d += `Q${p[i][0].toFixed(2)} ${p[i][1].toFixed(2)} ${mid(i)[0].toFixed(2)} ${mid(i)[1].toFixed(2)}`;
   return d + 'Z';
 }
+// Marcas de las horas: largas en 12, 3, 6 y 9; cortitas en las demás.
 const DOTS = Array.from({ length: 12 }, (_, i) => {
-  if (i % 3 === 0) return '';
-  const [x, y] = pt((i / 12) * Math.PI * 2, 18.6);
-  return `<circle cx="${x}" cy="${y}" r="1.25" fill="${INK}"/>`;
+  const a = (i / 12) * Math.PI * 2;
+  const [x1, y1] = pt(a, 21.6);
+  const [x2, y2] = pt(a, i % 3 === 0 ? 18.4 : 19.6);
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="${i % 3 === 0 ? 2.2 : 1.5}" stroke-linecap="round"/>`;
 }).join('');
 const NUMBERS = [12, 3, 6, 9]
   .map((n, i) => {
-    const [x, y] = pt((i / 4) * Math.PI * 2, 16.2);
+    const [x, y] = pt((i / 4) * Math.PI * 2, 14.6);
     return `<text x="${x}" y="${y}" transform="rotate(${[-6, 4, -3, 5][i]} ${x} ${y})">${n}</text>`;
   })
   .join('');
 const FACE = `
+  <path d="M32 2.2L23.5 9.5M32 2.2L40.5 9.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" fill="none"/>
   <g stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 55l-4 6M50 55l4 6" fill="none"/>
-    <path d="M7.5 15.5a9.5 9.5 0 0 1 13-8.6z" fill="#ffd24a"/>
-    <path d="M56.5 15.5a9.5 9.5 0 0 0-13-8.6z" fill="#ffd24a"/>
-    <path d="M27.5 5.5h9" fill="none"/>
-    <path d="${wobble(27.5, 0.9, 1.3)}" fill="#e85d4a"/>
-    <path d="${wobble(22.3, 0.7, 2.1)}" class="ck-dial" fill="#fdfaf0"/>
+    <path d="${wobble(28.4, 0.8, 1.3)}" fill="#b97a45"/>
+    <path d="${wobble(23.6, 0.6, 2.1)}" class="ck-dial" fill="#fdfaf0"/>
   </g>
+  <path d="M11.5 22q-2.5 6-1.6 13M52.5 46q2.6-5 2.4-11M24 60.2q8 1.8 16 0" stroke="#d9a36a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+  <circle cx="32" cy="2.4" r="1.9" fill="#8a9aa6" stroke="${INK}" stroke-width="1.2"/>
   ${DOTS}
   <g class="ck-nums">${NUMBERS}</g>
   <line x1="32" y1="34" x2="32" y2="23.5" class="ck-h"/>

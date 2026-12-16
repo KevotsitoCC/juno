@@ -18,6 +18,14 @@ const DEFINITIONS = {
   produce_stand: { footprint: { w: 2, d: 1 }, create: P.createProduceStand },
   trash_bin: { footprint: { w: 1, d: 1 }, create: P.createTrashBin },
   computer_desk: { footprint: { w: 1, d: 1 }, create: P.createComputerDesk },
+  // Decoración (Etapa 21.2). wall: se pega a la pared (no ocupa piso); outside: va en la banqueta.
+  deco_monstera: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_monstera', 0x3f8f3a) },
+  deco_nopal: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_nopal', 0x5a9a3a) },
+  deco_catrina: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_catrina', 0xc8261e) },
+  deco_frame_arch: { footprint: { w: 1, d: 1 }, wall: true, create: () => P.createKitDecor('deco_frame_arch', 0xe8a04a, true) },
+  deco_sign_fio: { footprint: { w: 1, d: 1 }, wall: true, create: () => P.createKitDecor('deco_sign_fio', 0xf2cf4a, true) },
+  deco_papel_picado: { footprint: { w: 1, d: 1 }, wall: true, create: () => P.createKitDecor('deco_papel_picado', 0xe85d4a, true) },
+  deco_talavera: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_talavera', 0x2f5fc0) },
   // Exterior (posición libre, sin grid)
   supplier_crates: { footprint: { w: 1, d: 1 }, create: P.createSupplierCrates },
   bench: { footprint: { w: 2, d: 1 }, create: P.createBench },
@@ -30,6 +38,11 @@ const overrides = new Map(); // type → escena GLB cargada
 
 export const ModelLibrary = {
   types: () => Object.keys(DEFINITIONS),
+
+  /** Etapa 21.2: ¿se cuelga en la pared (no ocupa piso)? */
+  isWall(type) {
+    return !!DEFINITIONS[type]?.wall;
+  },
 
   footprint(type) {
     const def = DEFINITIONS[type];

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Assets } from '../world/models/Assets.js';
 import { ModelLibrary } from '../world/models/ModelLibrary.js';
 import { PRODUCTS, PRODUCTS_BY_ID } from '../data/products.js';
-import { CATALOG, CATALOG_BY_ID, EXTERIOR_SLOTS } from '../data/catalog.js';
+import { CATALOG, CATALOG_BY_ID, MOUNT_LABEL } from '../data/catalog.js';
 import { SUPPLIERS, supplierUnitCost } from '../data/suppliers.js';
 import { VENDOR_CONFIG } from '../data/gameConfig.js';
 import { formatMoney } from '../data/money.js';
@@ -142,10 +142,11 @@ export class StreetVendor {
       const normal = units * supplierUnitCost(p, rapido);
       offers.push({ kind: 'product', productId: p.id, units, normal, price: Math.round(normal * (1 - VENDOR_CONFIG.productDiscount)) });
     }
-    const decor = CATALOG.filter((c) => c.kind === 'decor');
-    if (this.game.progress.decor.length < EXTERIOR_SLOTS.length && decor.length) {
+    // Etapa 21.2: decoración que SOLO vende Don Chuy (precio normal: no la hay en otro lado).
+    const decor = CATALOG.filter((c) => c.kind === 'decor' && c.seller === 'chuy');
+    if (decor.length) {
       const d = pick(decor);
-      offers.push({ kind: 'decor', itemId: d.id, normal: d.price, price: Math.round(d.price * (1 - VENDOR_CONFIG.decorDiscount)) });
+      offers.push({ kind: 'decor', itemId: d.id, normal: d.price, price: d.price });
     }
     return offers;
   }
@@ -228,7 +229,7 @@ export class StreetVendor {
       .map((o, i) => {
         const done = this.bought.has(i);
         const name = o.kind === 'product' ? `${o.units} × ${PRODUCTS_BY_ID[o.productId].name}` : CATALOG_BY_ID[o.itemId].name;
-        const where = o.kind === 'product' ? this.texts.productWhere : 'Para tu banqueta';
+        const where = o.kind === 'product' ? this.texts.productWhere : `✨ Solo con Don Chuy · ${MOUNT_LABEL[CATALOG_BY_ID[o.itemId].mount] ?? 'Decoración'}`;
         const afford = wallet.canAfford(o.price);
         return `<li class="${done ? 'is-done' : ''}">
           <div><b>${name}</b><small>${where}</small></div>
@@ -243,13 +244,12 @@ export class StreetVendor {
     const o = this.offers[i];
     const { wallet, inventory, progress } = this.game;
     if (!o || this.bought.has(i) || !wallet.canAfford(o.price)) return;
-    if (o.kind === 'decor' && progress.decor.length >= EXTERIOR_SLOTS.length) return;
     wallet.spend(o.price);
     if (o.kind === 'product') inventory.addBackstock(o.productId, o.units);
-    else progress.placeDecor(CATALOG_BY_ID[o.itemId]);
+    else progress.giveDecor(o.itemId); // Etapa 21.2: te la da en mano → inventario (barra del Plano)
     this.bought.add(i);
     SFX.sparkle();
-    this.panel.querySelector('.vendor-msg').textContent = o.kind === 'product' ? this.texts.thanks : '“¡Se le va a ver bien bonito!”';
+    this.panel.querySelector('.vendor-msg').textContent = o.kind === 'product' ? this.texts.thanks : '“¡Se le va a ver bien bonito! Ya está en su inventario, acomódela en el Plano.”';
     this.game.events.emit('vendor:bought', { offer: o, who: this.texts.name });
     this._render();
   }

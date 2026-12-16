@@ -21,6 +21,7 @@ export class ShelfPanel {
       <div class="sp-build">
         <button type="button" class="hud-action sp-move">Mover</button>
         <button type="button" class="hud-action sp-rotate">Girar 90°</button>
+        <button type="button" class="hud-action sp-store" title="Lo quita de la tienda y lo regresa a tu inventario (la mercancía vuelve a la bodega).">Guardar</button>
         <p class="sp-build-note"></p>
       </div>
       <div class="sp-list"></div>
@@ -35,6 +36,13 @@ export class ShelfPanel {
       game.buildMode.active?.id === this.furnitureId ? game.buildMode.cancel() : game.buildMode.start(this.furnitureId),
     );
     this.el.querySelector('.sp-rotate').addEventListener('click', () => game.buildMode.rotate(this.furnitureId));
+    // Etapa 21: regresar el mueble a la barra del Plano.
+    this.el.querySelector('.sp-store').addEventListener('click', () => {
+      const reason = game.buildMode.blockedReason();
+      if (reason) return game.hud.notices.toast(reason);
+      if (game.buildMode.active) game.buildMode.cancel();
+      game.progress.storeFurniture(this.furnitureId);
+    });
     game.events.on('build:changed', () => this._renderBuild());
     game.events.on('market:status', () => this._renderBuild());
     game.events.on('customers:count', () => this._renderBuild());
@@ -76,6 +84,7 @@ export class ShelfPanel {
     move.textContent = active ? 'Cancelar' : 'Mover';
     move.disabled = !active && !!blocked;
     this.el.querySelector('.sp-rotate').disabled = !!blocked;
+    this.el.querySelector('.sp-store').disabled = !!blocked || active;
     this.el.querySelector('.sp-build-note').textContent = active
       ? (buildMode.active.valid ? 'Mueve el cursor por la tienda y haz clic para dejarlo. R gira · Esc cancela.' : buildMode.active.reason)
       : blocked ?? '';

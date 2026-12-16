@@ -6,6 +6,7 @@
  */
 import { PRODUCTS_BY_ID } from '../data/products.js';
 import { formatMoney } from '../data/money.js';
+import { CATALOG_BY_ID } from '../data/catalog.js';
 
 const LEAVE_MESSAGES = {
   impatient: 'Un cliente se cansó de esperar y se fue.',
@@ -52,6 +53,9 @@ export class Notices {
       if (dirty && !wasDirty) this.toast('La tienda se está ensuciando: limpia la basura en la vista Manage.');
       wasDirty = dirty;
     });
+    // Etapa 21: muebles de MueblesYa
+    game.events.on('supplier:furniture', ({ itemId }) => this.toast(`Llegó una caja de MueblesYa: ${CATALOG_BY_ID[itemId]?.name ?? 'un mueble'}. Está afuera, en la banqueta.`));
+    game.events.on('furniture:received', ({ itemId }) => this.toast(`${CATALOG_BY_ID[itemId]?.name ?? 'El mueble'} está en tu inventario: colócalo desde el Plano.`));
     game.events.on('supplier:received', ({ productId, units }) => this.toast(`+${units} ${PRODUCTS_BY_ID[productId].name} a la bodega.`));
   }
 

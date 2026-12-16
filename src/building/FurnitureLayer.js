@@ -6,6 +6,9 @@ import { ModelLibrary } from '../world/models/ModelLibrary.js';
  * y decoraciones exteriores (posición libre).
  * El modo construcción (customization/BuildMode.js) mueve y gira muebles con move().
  */
+/** Pared a la que da la espalda la decoración según su giro (0 = fondo, 1 = izquierda, 3 = derecha). */
+const WALL_SIDE = ['back', 'left', 'front', 'right'];
+
 export class FurnitureLayer {
   constructor(grid) {
     this.grid = grid;
@@ -20,10 +23,17 @@ export class FurnitureLayer {
     exterior.forEach((item) => this.placeExterior(item));
   }
 
+  /** Etapa 21.2: ¿está libre ese lugar de la pared (celda + lado)? La decoración de pared no ocupa piso. */
+  wallFree(col, row, rot, ignoreId = null) {
+    for (const it of this.items.values()) if (it.wall && it.id !== ignoreId && it.col === col && it.row === row && it.rot === rot) return false;
+    return true;
+  }
+
   /** Coloca un mueble en el grid. Devuelve false si no cabe. */
   place({ id, type, col, row, rot = 0, products = [] }) {
     const { w, d } = this.grid.footprint(ModelLibrary.footprint(type), rot);
-    if (!this.grid.isFree(col, row, w, d, id)) {
+    const wall = ModelLibrary.isWall(type);
+    if (wall ? !this.grid.inBounds(col, row, 1, 1) || !this.wallFree(col, row, rot, id) : !this.grid.isFree(col, row, w, d, id)) {
       console.warn(`[FurnitureLayer] "${id}" no cabe en (${col},${row})`);
       return false;
     }
@@ -33,13 +43,16 @@ export class FurnitureLayer {
     object.rotation.y = (rot * Math.PI) / 2;
     object.userData.furnitureId = id;
     this.group.add(object);
-    this.grid.occupy(id, col, row, w, d);
-    this.items.set(id, { id, type, col, row, rot, object, products, footprint: ModelLibrary.footprint(type) });
+    if (!wall) this.grid.occupy(id, col, row, w, d);
+    this.items.set(id, { id, type, col, row, rot, object, products, footprint: ModelLibrary.footprint(type), wall });
     return true;
   }
 
   /** Tipos de mueble que el jugador puede mover y girar. */
-  static MOVABLE = new Set(['fridge', 'shelf', 'wall_shelf', 'snack_rack', 'produce_stand', 'trash_bin']);
+  static MOVABLE = new Set([
+    'fridge', 'shelf', 'wall_shelf', 'snack_rack', 'produce_stand', 'trash_bin',
+    'deco_monstera', 'deco_nopal', 'deco_catrina', 'deco_frame_arch', 'deco_sign_fio', 'deco_papel_picado', // Etapa 21.2
+  ]);
 
   /**
    * Mueve o gira un mueble interior (sin reconstruirlo: conserva sus productos).
@@ -49,9 +62,13 @@ export class FurnitureLayer {
     const it = this.items.get(id);
     if (!it || it.exterior) return false;
     const { w, d } = this.grid.footprint(it.footprint, rot);
-    if (!this.grid.isFree(col, row, w, d, id)) return false;
-    this.grid.release(id);
-    this.grid.occupy(id, col, row, w, d);
+    if (it.wall) {
+      if (!this.wallFree(col, row, rot, id)) return false;
+    } else {
+      if (!this.grid.isFree(col, row, w, d, id)) return false;
+      this.grid.release(id);
+      this.grid.occupy(id, col, row, w, d);
+    }
     Object.assign(it, { col, row, rot });
     this.syncObject(it);
     return true;
@@ -72,6 +89,19 @@ export class FurnitureLayer {
     it.object.removeFromParent();
     if (!it.exterior) this.grid.release(id);
     this.items.delete(id);
+  }
+
+  /**
+   * Etapa 21.2: lo colgado en una pared que está bajada (corte del Plano) se esconde, para que no flote.
+   * @param {Record<string, THREE.Object3D>} walls  paredes de la tienda (Store.walls), escaladas en y
+   */
+  updateWalls(walls) {
+    for (const it of this.items.values()) {
+      if (!it.wall) continue;
+      const side = WALL_SIDE[it.rot];
+      const wall = side && walls?.[side];
+      if (wall) it.object.visible = wall.scale.y > 0.55;
+    }
   }
 
   placeExterior({ id, type, x, z, rotY = 0 }) {

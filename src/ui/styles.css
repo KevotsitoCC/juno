@@ -1230,7 +1230,7 @@ canvas.is-pointing { cursor: pointer; }
 /* ── Cierre del día como ticket impreso (Etapa 16) ── */
 .hud-summary.tk {
   width: min(340px, calc(100vw - 28px)); background: none; box-shadow: none; border: 0; padding: 0;
-  inset: 92px 0 12px; height: auto; max-height: none; margin: 0 auto; display: flex; flex-direction: column; align-items: center;
+  inset: 92px 0 auto; height: auto; max-height: calc(100% - 104px); margin: 0 auto; display: flex; flex-direction: column; align-items: center;
   animation: none;
 }
 .hud-summary.tk[hidden] { display: none; }
@@ -1239,10 +1239,11 @@ canvas.is-pointing { cursor: pointer; }
   background: linear-gradient(#4a5560, #2f3a45); box-shadow: 0 6px 14px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.18);
   animation: tk-drop .25s steps(3) both;
 }
-.tk-printer i { position: absolute; left: 14px; right: 14px; bottom: 7px; height: 5px; border-radius: 3px; background: #11161b; }
-.tk-printer::after { content: ''; position: absolute; right: 12px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #5fe08a; box-shadow: 0 0 6px #5fe08a; animation: led-blink .4s steps(2) infinite; }
+/* Etapa 20.2: la ranura va en la orilla de abajo de la impresora y el papel sale justo de ahí. */
+.tk-printer i { position: absolute; left: 10px; right: 10px; bottom: 0; height: 6px; border-radius: 3px 3px 0 0; background: #11161b; box-shadow: inset 0 2px 2px rgba(0,0,0,.6); }
+.tk-printer::after { content: ''; position: absolute; right: 14px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: #5fe08a; box-shadow: 0 0 6px #5fe08a; animation: led-blink .4s steps(2) infinite; }
 .is-torn .tk-printer::after { animation: none; }
-.tk-slot { position: relative; margin-top: -12px; width: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 0 14px; }
+.tk-slot { position: relative; margin-top: -3px; width: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 0 14px; }
 .tk-paper {
   margin: 0 8px; padding: 16px 16px 10px; overflow: auto; max-height: 100%; min-height: 0; cursor: pointer;
   background: #fffdf6; color: #26303a; font: 600 13px/1.35 Consolas, 'Courier New', monospace; letter-spacing: .2px;
@@ -1263,6 +1264,7 @@ canvas.is-pointing { cursor: pointer; }
 .tk-row.is-total b { background: #c9f2d6; padding: 0 4px; }
 .tk-row.is-total.is-loss b { background: #ffd0c8; color: #b2281b; }
 .tk-goal { display: flex; gap: 6px; } .tk-goal i { font-style: normal; flex: none; }
+.tk-goal b { margin-left: auto; flex: none; padding-left: 6px; }
 .tk-goal.is-done span { text-decoration: line-through; text-decoration-color: #e0503c; }
 .tk-lesson { font-weight: 500; font-size: 12.5px; }
 .tk-bars { height: 34px; margin: 8px 18px 4px !important; background: repeating-linear-gradient(90deg, #26303a 0 2px, transparent 2px 4px, #26303a 4px 7px, transparent 7px 8px, #26303a 8px 9px, transparent 9px 12px); }
@@ -1275,7 +1277,7 @@ canvas.is-pointing { cursor: pointer; }
 @keyframes tk-tug { 40% { transform: translateY(6px) rotate(-.6deg); } }
 @keyframes led-blink { 50% { opacity: .2; } }
 .tk-foot .hud-action { white-space: nowrap; }
-@media (max-height: 520px) { .hud-summary.tk { inset: 8px 0 8px; } }
+@media (max-height: 520px) { .hud-summary.tk { inset: 8px 0 auto; max-height: calc(100% - 16px); } }
 body:has(.hud-summary.tk:not([hidden])) .hud-dock { opacity: 0; pointer-events: none; } /* el ticket ya trae sus botones */
 @media (max-width: 760px), (max-height: 520px) {
   .oa-view { width: 104px; height: 104px; aspect-ratio: auto; flex: none; }
@@ -1513,6 +1515,8 @@ canvas.is-scrubbing { cursor: none !important; }
 .shop-card p { margin: 0; font-size: 12px; color: #4b5563; }
 .shop-card .shop-unlocks { color: #0b3a8c; font-weight: 700; }
 .shop-have { font-size: 11px; color: #2e8f5a; font-weight: 700; }
+.shop-ship { display: block; font-size: 11px; font-weight: 700; color: #3b6fd1; } .shop-ship.is-today { color: #c2410c; }
+.shop-where { display: block; font-size: 10px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #8a6a1a; }
 .shop-buy { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .shop-price { font-weight: 900; font-size: 16px; color: #0b3a2a; }
 .shop-buy .os-btn { padding: 4px 10px; font-size: 12px; }
@@ -1689,11 +1693,12 @@ canvas.is-scrubbing { cursor: none !important; }
 @keyframes cc-pop { from { transform: translate(-50%, -8px) scale(.9); opacity: 0; } }
 
 /* ------------------------------------------------- Tickets de pedido (Etapa 20.2) */
-.hud-tickets { position: absolute; right: 18px; top: 132px; z-index: 5; pointer-events: none !important; }
+/* Etapa 20.2: a la IZQUIERDA del reloj, colgados desde arriba (pedido del equipo). */
+.hud-tickets { position: absolute; right: 196px; top: 6px; z-index: 5; pointer-events: none !important; }
 .hud-tickets[hidden] { display: none; }
 .tk-rail { height: 8px; margin: 0 -8px; border-radius: 4px; background: linear-gradient(#c9d2da, #8a9aa6); box-shadow: 0 0 0 2px #2a1d45; }
 .tk-list { display: flex; flex-direction: row-reverse; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.tk {
+.hud-tickets .tk {
   position: relative; width: 92px; padding: 16px 8px 18px; margin-top: -2px; text-align: center;
   background: #fffdf4; color: #2a1d45; box-shadow: 2px 3px 0 rgba(42, 29, 69, 0.25);
   /* orilla de abajo cortada en zigzag, como papel de comanda */
@@ -1715,7 +1720,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .tk-extras li.is-no::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 3px; margin-top: -1.5px; background: #e85d4a; transform: rotate(-35deg); border-radius: 2px; }
 .tk-bar { display: block; height: 8px; margin: 6px 4px 0; border-radius: 4px; background: #e5e1d6; box-shadow: inset 0 0 0 2px #2a1d45; overflow: hidden; }
 .tk-bar i { display: block; height: 100%; width: 0; background: #f6c344; transition: width .25s linear; }
-.tk.is-cooking .tk-food { animation: tk-wiggle .6s ease-in-out infinite; }
+.hud-tickets .tk.is-cooking .tk-food { animation: tk-wiggle .6s ease-in-out infinite; }
 @keyframes tk-wiggle { 50% { transform: rotate(4deg) scale(1.04); } }
 .tk-stamp {
   position: absolute; left: 50%; top: 84px; padding: 2px 6px; border: 3px solid #2e8f5a; border-radius: 6px; color: #2e8f5a;
@@ -1723,8 +1728,73 @@ canvas.is-scrubbing { cursor: none !important; }
   animation: tk-stamp .35s cubic-bezier(.3, 1.8, .5, 1) both;
 }
 .tk-stamp.is-done { font-size: 26px; }
-.tk.is-ready { animation: tk-in .45s both, tk-swing 1.2s ease-in-out .45s infinite; }
-.tk.is-done { opacity: .45; }
+.hud-tickets .tk.is-ready { animation: tk-in .45s both, tk-swing 1.2s ease-in-out .45s infinite; }
+.hud-tickets .tk.is-done { opacity: .45; }
 @keyframes tk-stamp { from { transform: translateX(-50%) rotate(-14deg) scale(2.2); opacity: 0; } }
 @keyframes tk-swing { 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
-@media (max-height: 500px) { .hud-tickets { top: 96px; } .tk { width: 76px; } .tk-food { width: 48px; height: 48px; } }
+#ui-root:has(.hud-tickets:not([hidden])) .hud-coach { top: 196px; }
+@media (max-height: 500px) { .hud-tickets { top: 6px; } .tk { width: 76px; } .tk-food { width: 48px; height: 48px; } }
+
+/* ------------------------------------------------- Consejos de primera vez (Etapa 20.2) */
+.hud-tip {
+  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 9; width: min(400px, calc(100vw - 32px));
+  display: grid; grid-template-columns: auto 1fr; column-gap: 12px; padding: 14px 16px 12px; border-radius: 16px;
+  background: #fff8e8; color: #2a1d45; box-shadow: 0 0 0 3px #2a1d45, 0 7px 0 3px #2a1d45; font: 600 15px/1.35 var(--font-ui, system-ui);
+  animation: cc-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.hud-tip[hidden] { display: none; }
+.tp-icon { grid-row: span 2; font-style: normal; font-size: 34px; line-height: 1; }
+.hud-tip h3 { margin: 0 0 2px; font-size: 18px; }
+.hud-tip p { margin: 0; }
+.hud-tip p b { color: #c2410c; }
+.tp-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+/* El consejo se ve aunque la cámara esté en "modo cine" (acercamiento a la basura). */
+#ui-root.is-transit > .hud-tip { opacity: 1 !important; pointer-events: auto !important; }
+
+/* ---------------------------------------------------------------- Etapa 21: Plano como editor (barra de inventario) */
+.hud-rail.is-plano {
+  left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; width: auto; padding: 8px;
+  flex-direction: row; align-items: stretch; gap: 10px; max-width: 980px; margin: 0 auto;
+}
+.hud-rail.is-plano > * { position: relative; }
+.pl-tools { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: none; }
+.pl-grid { display: grid; grid-template-columns: repeat(2, 40px); gap: 6px; }
+.hud-rail.is-plano .pl-grid button { width: 40px; height: 34px; }
+.hud-rail.is-plano .pl-back { width: auto; height: 34px; flex-direction: row; gap: 6px; border-color: #f6c344; color: #fff3c7; background: rgba(246,195,68,.12); }
+.hud-rail.is-plano .pl-back small { font-size: 12px; color: #fff3c7; }
+.pl-bar { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pl-tabs { display: flex; gap: 6px; }
+.hud-rail.is-plano .pl-tabs button { width: auto; height: 26px; padding: 0 12px; font: 700 12px/1 Consolas, monospace; border-radius: 8px 8px 0 0; opacity: .7; }
+.hud-rail.is-plano .pl-tabs button.is-on { opacity: 1; background: rgba(63,209,197,.35); color: #fff; }
+.pl-items { display: flex; gap: 8px; margin: 0; padding: 0 0 2px; list-style: none; overflow-x: auto; min-height: 76px; align-items: stretch; }
+.hud-rail.is-plano .pl-item {
+  width: 86px; height: 76px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  position: relative; touch-action: none; cursor: grab; background: rgba(255,255,255,.07);
+}
+.hud-rail.is-plano .pl-item:active { cursor: grabbing; }
+.pl-item i { font-style: normal; font-size: 30px; line-height: 1; }
+.pl-item i svg { width: 40px; height: 40px; image-rendering: pixelated; display: block; }
+.pl-item span { font-size: 10px; line-height: 1.05; text-align: center; color: #e8fffb; }
+.pl-item b { position: absolute; top: 3px; right: 5px; font-size: 12px; color: #f6c344; }
+.pl-empty { align-self: center; font-size: 12px; color: rgba(191,246,239,.85); padding: 0 6px; }
+.pl-empty b { color: #fff; }
+.pl-side { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+.hud-rail.is-plano .pl-fill { width: 70px; height: 54px; font-size: 18px; }
+.hud-rail.is-plano .rail-stats { flex-direction: row; gap: 8px; font-size: 12px; }
+@media (max-width: 760px), (max-height: 520px) {
+  .hud-rail.is-plano { gap: 6px; padding: 6px; bottom: 6px; }
+  .hud-rail.is-plano .pl-item { width: 70px; height: 62px; }
+  .pl-items { min-height: 62px; }
+  .pl-item i svg { width: 30px; height: 30px; }
+}
+/* La ficha del mueble no tapa la barra del Plano. */
+#ui-root:has(.hud-rail.is-plano:not([hidden])) .hud-shelf { max-height: calc(100vh - 84px - 128px); }
+.hud-rail.is-plano .pl-back { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; font-size: 15px; }
+.hud-rail.is-plano .pl-back small { line-height: 1; }
+/* Etapa 21.2: cartas de decoración en la barra del Plano */
+.pl-item em { position: absolute; left: 4px; top: 3px; font-style: normal; font-size: 8px; letter-spacing: .4px; text-transform: uppercase; color: #9fe8df; opacity: .85; }
+.hud-rail.is-plano .pl-item.is-out { cursor: pointer; }
+.hud-rail.is-plano .pl-item.is-placed { cursor: pointer; opacity: .75; border-style: dashed; }
+.hud-rail.is-plano .pl-item.is-placed em { left: auto; right: 5px; top: auto; bottom: 3px; color: #f6c344; font-size: 9px; text-transform: none; }
+.hud-rail.is-plano .pl-item.is-placed span { margin-bottom: 8px; }
+.pl-sep { flex: none; width: 2px; margin: 6px 2px; background: rgba(63,209,197,.4); border-radius: 2px; }

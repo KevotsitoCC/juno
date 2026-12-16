@@ -13,6 +13,7 @@ import { SpeechBubbles } from './SpeechBubbles.js';
 import { DialogBox } from './DialogBox.js';
 import { CashierCoach } from './CashierCoach.js';
 import { OrderTickets } from './OrderTickets.js';
+import { FirstTips } from './FirstTips.js';
 import { ShelfPanel } from './ShelfPanel.js';
 import { SignEditor } from './SignEditor.js';
 import { formatMoney } from '../data/money.js';
@@ -101,6 +102,7 @@ export class HUD {
     this.dialog = new DialogBox(root, game);
     this.coach = new CashierCoach(root, game); // Etapa 20.2: instrucciones de la caja en las primeras ventas
     this.tickets = new OrderTickets(root, game); // Etapa 20.2: tickets con dibujitos de los calentables
+    this.tips = new FirstTips(root, game); // Etapa 20.2: avisos del primer cliente y de la primera basura
     this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game, this.dialog);
     this.dialog.onAway = (c, text, mood) => this.bubbles.say(c, text, mood);
     this.shelfPanel = new ShelfPanel(root, game);

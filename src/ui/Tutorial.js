@@ -45,7 +45,7 @@ const STEPS = [
   { title: 'Abre MueblesYa', text: 'Es la tienda de muebles.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
   {
     title: 'Compra una Repisa de pared',
-    text: 'Es chica y de un lado: ahí van las latas.',
+    text: 'Es chica y de un lado: ahí van las latas. 🎁 Tu primer pedido llega <b>hoy</b> (envío de bienvenida); después, los muebles llegan <b>al día siguiente</b>.',
     enter: (g) => g.computer.os.apps.shop.setTab('furniture'),
     target: () => $('.shop [data-buy="wall_shelf"]'),
     wait: 'progress:bought',
@@ -77,7 +77,7 @@ const STEPS = [
   { title: 'Sal a la calle', text: 'Las cajas llegaron <b>afuera</b>.', target: () => $('.hud-exit'), wait: 'view:changed', when: (_, g) => view(g) === 'market', skip: (g) => view(g) === 'market' },
   {
     title: 'Mete las cajas',
-    text: 'Toca <b>cada caja</b> para meterla a tu bodega.',
+    text: 'Toca <b>cada caja</b> para meterla. Las <b>azules</b> son tus muebles: van a tu inventario.',
     target: (g) => g.supplier.crates[0]?.object.getWorldPosition(new THREE.Vector3()).setY(0.5) ?? null,
     wait: 'supplier:changed',
     when: (_, g) => g.supplier.crates.length === 0,
@@ -88,6 +88,17 @@ const STEPS = [
   { title: 'Entra otra vez', text: 'Ahora a llenar los muebles.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
   { title: 'Voltea a la computadora', text: 'A la derecha.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
   { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
+  // 3b. Colocar los muebles (Etapa 21: llegan al inventario, no se ponen solos)
+  { title: 'Abre el Plano', text: 'Ahí colocas tus muebles.', target: () => $('.os-icon[data-app="plan"]'), wait: 'view:changed', when: (_, g) => view(g) === 'manage', skip: (g) => view(g) === 'manage' || !g.progress.stash.length },
+  {
+    title: 'Coloca tus muebles',
+    text: 'Abajo está tu <b>inventario</b>. <b>Arrastra</b> cada mueble a la tienda (o tócalo y se pone solo).',
+    target: () => $('.pl-items'),
+    wait: 'stash:changed',
+    when: (_, g) => !g.progress.stash.length,
+    skip: (g) => !g.progress.stash.length,
+  },
+  { title: 'Vuelve a la compu', text: 'Toca <b>Volver</b>.', target: () => $('.pl-back'), wait: 'view:changed', when: (_, g) => view(g) !== 'manage', skip: (g) => view(g) !== 'manage' },
   { title: 'Abre Estantes', text: 'Ves qué tan llenos están tus muebles.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
   {
     title: 'Elige un mueble',
@@ -278,6 +289,7 @@ export class Tutorial {
          <li><b>Banco:</b> mira cuánto ganaste hoy.</li>
          <li><b>Mayorista:</b> pide lo que se acabó. El Mayorista del Centro es más barato y llega mañana.</li>
          <li><b>Estantes:</b> llena lo que quedó vacío.</li>
+         <li><b>Manage:</b> barre la basura que dejaron los clientes.</li>
          <li><b>MueblesYa:</b> si te alcanza, compra otro mueble o un aparato.</li>
          <li><b>El agente de productos</b> pasa cada 3 días: solo él vende lo que el Mayorista no tiene.</li>
        </ol>

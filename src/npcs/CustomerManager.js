@@ -270,6 +270,7 @@ export class CustomerManager {
     this.customers.push(customer);
     this.group.add(customer.model);
     this._emitCount();
+    this.events.emit('customer:arrived', { customer }); // Etapa 20.2: aviso del primer cliente (FirstTips)
   }
 
   /** Lista de compras: productos al azar y el lugar donde buscarlos. */

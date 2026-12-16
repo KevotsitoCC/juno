@@ -485,3 +485,15 @@ export function createCustomer({ skin = pick(SKIN_TONES), hair = pick(HAIR_COLOR
   g.userData.parts = { legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], body, head };
   return g;
 }
+
+/**
+ * Decoración (Etapa 21.2): pieza del kit de Blender con el mismo nombre. Si el kit no cargó, una cajita del color
+ * de la pieza (en el piso o, si es de pared, colgada a la altura de los ojos).
+ */
+export function createKitDecor(name, color, wall = false) {
+  const g = new THREE.Group();
+  const piece = kit(name);
+  if (piece) return g.add(piece);
+  g.add(wall ? box({ w: 0.8, h: 0.55, d: 0.04, color, y: 1.45, z: -0.72 }) : box({ w: 0.5, h: 0.9, d: 0.5, color }));
+  return g;
+}

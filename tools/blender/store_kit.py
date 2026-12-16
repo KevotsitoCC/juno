@@ -33,7 +33,7 @@ from zfight import separate_coplanar  # noqa: E402
 # --------------------------------------------------------------------------- Atlas
 
 ATLAS = 2048      # ancho
-ROWS = 7          # filas de 4 cuadros → alto 3584 (WebGL2 acepta tamaños no potencia de 2). Etapa 20.2: +1 fila (ropa)
+ROWS = 8          # filas de 4 cuadros → alto 4096 (el máximo seguro en celulares). Etapa 21.2: +1 fila (decoración)
 ATLAS_H = ROWS * 512
 TILE = 512
 GUTTER = 16  # orilla repetida alrededor de cada cuadro (evita costuras con mipmaps)
@@ -117,6 +117,10 @@ GLYPHS = {
     'U': ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
     'V': ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
     'Y': ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    'H': ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    'M': ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    'Ñ': ["01101", "10110", "10001", "11001", "10101", "10011", "10001"],
+    ',': ["00000", "00000", "00000", "00000", "00110", "00100", "01000"],
     ' ': ["00000"] * 7,
 }
 
@@ -419,6 +423,93 @@ def paint_leather():
     return scratches(img, 18, hexc(0x5a341c), length=(10, 50), seed=67)
 
 
+# --- Decoración (Etapa 21.2) ------------------------------------------------------
+def paint_terracotta():
+    """Barro cocido: naranja tostado con manchas de quemado y rayitas del torno."""
+    n = fbm(INNER, 5, 4, seed=60)
+    img = colorize(hexc(0xc0673a), n, 0.4)
+    yy = np.arange(INNER, dtype=np.float32)[:, None]
+    rings = (np.sin(yy / INNER * 2 * math.pi * 22) * 0.5 + 0.5)[..., None]
+    img = img * (0.93 + rings * 0.07)
+    img = spots(img, fbm(INNER, 9, 3, seed=61), 0.74, hexc(0x8a4426), soft=0.06)  # quemado del horno
+    return scratches(img, 20, hexc(0xe0905c), length=(8, 30), seed=62, horizontal_bias=0.9)
+
+
+def paint_talavera():
+    """Talavera poblana: fondo crema esmaltado, florecitas azul cobalto con centro amarillo y cenefas."""
+    img = colorize(hexc(0xf4efe0), fbm(INNER, 6, 3, seed=63), 0.08)
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32)
+    cell = INNER / 2
+    cx = (xx % cell) - cell / 2
+    cy = (yy % cell) - cell / 2
+    r = np.sqrt(cx ** 2 + cy ** 2) / (cell / 2)
+    ang = np.arctan2(cy, cx)
+    petal = r < 0.55 + 0.25 * np.cos(ang * 6)
+    blue = hexc(0x1f3f9a)
+    img[petal] = blue
+    img[(r < 0.22)] = hexc(0xf2b632)  # centro amarillo
+    img[(r < 0.1)] = hexc(0x1f3f9a)
+    band = (yy % cell) < cell * 0.06
+    img[band] = hexc(0x2f5fc0)  # cenefa
+    # El esmalte escurre un poquito: puntitos azules sueltos
+    img = spots(img, fbm(INNER, 14, 2, seed=64), 0.86, hexc(0x5a7ad0), soft=0.02)
+    return np.clip(img, 0, 1)
+
+
+def paint_leaf():
+    """Hoja: verde con nervadura central clara, venitas diagonales y orilla más oscura."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32) / INNER
+    n = fbm(INNER, 5, 3, seed=65)
+    img = colorize(hexc(0x3f8f3a), n, 0.3)
+    mid = np.abs(xx - 0.5)
+    img[mid < 0.012] = hexc(0xa8d67a)
+    veins = np.abs(((yy - mid * 0.9) * 9) % 1 - 0.5) < 0.04
+    img[veins & (mid > 0.02)] = img[veins & (mid > 0.02)] * 0.6 + hexc(0x8cc864) * 0.4
+    edge = np.clip((mid - 0.42) / 0.08, 0, 1)[..., None]
+    return np.clip(img * (1 - edge * 0.35), 0, 1)
+
+
+def paint_arch_painting():
+    """Cuadro pintado a mano: atardecer de Tijuana con el Arco, edificios y el sol. Pinceladas con ruido."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32) / INNER
+    sky = hexc(0xf6b04a) * (1 - yy[..., None]) + hexc(0xe0587a) * yy[..., None] * 0.9
+    img = sky.copy()
+    sun = (xx - 0.72) ** 2 + (yy - 0.42) ** 2 < 0.012
+    img[sun] = hexc(0xffe08a)
+    # Cerros morados
+    hill = yy > 0.62 + 0.06 * np.sin(xx * 7.0)
+    img[hill] = hexc(0x7a4a8a)
+    # Edificios
+    for x0, w, h in ((0.05, 0.12, 0.22), (0.18, 0.08, 0.3), (0.62, 0.1, 0.18), (0.8, 0.14, 0.26)):
+        m = (xx > x0) & (xx < x0 + w) & (yy > 0.86 - h)
+        img[m] = hexc(0x3a3550)
+    # El Arco: parábola dorada de dos patas
+    t = (xx - 0.42) / 0.2
+    arch_y = 0.22 + 0.6 * t ** 2
+    ring = (np.abs(yy - arch_y) < 0.035) & (np.abs(t) < 1.05) & (yy < 0.9)
+    img[ring] = hexc(0xe8c04a)
+    img[(np.abs(yy - arch_y) < 0.012) & (np.abs(t) < 1.05) & (yy < 0.9)] = hexc(0xfff0b0)
+    img[yy > 0.86] = hexc(0x2a2438)  # calle
+    strokes = fbm(INNER, 4, 3, seed=66, stretch=(6, 1))
+    return np.clip(img * (0.88 + strokes[..., None] * 0.2), 0, 1)
+
+
+def paint_fio_sign():
+    """Letrero clásico de tiendita: tabla amarilla pintada a mano, HOY NO FIO / MAÑANA SI en rojo y negro."""
+    img = colorize(hexc(0xf2cf4a), fbm(INNER, 5, 3, seed=67), 0.18)
+    img = scratches(img, 25, hexc(0xc99a2a), length=(20, 80), seed=68, horizontal_bias=0.95)
+    # La cara mide 0.95 × 0.4 m y ocupa todo el cuadro: cada píxel de letra es 2.4 veces más alto.
+    sx = 6
+    sy = int(round(sx * 0.95 / 0.4))
+    for txt, y, col in (('HOY NO FIO', 70, 0xc8261e), ('MAÑANA SI', 70 + 7 * sy + 60, 0x22262c)):
+        x = (INNER - text_width(txt, sx)) // 2
+        draw_text(img, txt, x + 3, y + 4, sx, sy, hexc(0x8a6a1a))  # sombrita
+        draw_text(img, txt, x, y, sx, sy, hexc(col))
+    img[:14] = hexc(0x6f4b2c)
+    img[-14:] = hexc(0x6f4b2c)
+    return np.clip(img, 0, 1)
+
+
 # Índice: (pintor, metros por repetición (u, v) o None = se ajusta a la cara)
 TILES = [
     (paint_teal_paint, (0.5, 0.5)),    # 0  pintura turquesa gastada (postes)
@@ -444,11 +535,15 @@ TILES = [
     (paint_snack_sign, None),          # 20 letrero BOTANAS
     (paint_wicker, (0.3, 0.3)),        # 21 mimbre (canastas)
     (paint_produce_sign, None),        # 22 pizarrón FRUTAS Y VERDURAS
-    (paint_cream_plastic, (0.5, 0.5)), # 23 (libre: repite el plástico crema)
+    (paint_terracotta, (0.4, 0.4)),    # 23 barro cocido (macetas) — Etapa 21.2
     (paint_gingham, (0.22, 0.22)),     # 24 tela de cuadritos (mandil)
     (paint_suit, (0.4, 0.4)),          # 25 lana con raya de gis (saco)
     (paint_tie, (0.12, 0.12)),         # 26 corbata
     (paint_leather, (0.4, 0.4)),       # 27 piel (portafolio)
+    (paint_talavera, (0.3, 0.3)),      # 28 talavera poblana — Etapa 21.2
+    (paint_leaf, None),                # 29 hoja (cada caja de hoja muestra la hoja completa)
+    (paint_arch_painting, None),       # 30 cuadro del Arco de Tijuana
+    (paint_fio_sign, None),            # 31 letrero HOY NO FIO, MAÑANA SI
 ]
 
 
@@ -1146,6 +1241,148 @@ def make_planter():
     return p
 
 
+# ----------------------------------------------------------- Decoración (Etapa 21.2)
+# Piso: piezas de 1×1 sobre el Grid (centradas, frente a +Z). Pared: el origen es el CENTRO de la celda pegada
+# a la pared; la pared queda en z = -0.75 (orilla de la celda + grosor del muro), así que la pieza se arma
+# con la espalda en WALL_Z y a la altura de los ojos.
+WALL_Z = -0.74
+
+
+def clay_pot(p, r_top, r_bottom, h, tile=23, seg=10, y=0.0):
+    """Maceta de barro: cuerpo, labio más ancho arriba y tierra adentro."""
+    p.prism(r_top, r_bottom, h, seg=seg, y=y, tile=tile, cap=3)
+    p.prism(r_top + 0.03, r_top + 0.03, 0.06, seg=seg, y=y + h - 0.06, tile=tile, cap=3)
+
+
+def leaf(p, length, width, x, y, z, ry, tilt):
+    """Hoja de dos cajitas en V (más ancha en medio, punta afilada) inclinada hacia afuera."""
+    for i, (w, off) in enumerate(((width, 0.0), (width * 0.55, length * 0.45))):
+        dz = math.cos(tilt) * (length * 0.25 + off)
+        dy = math.sin(tilt) * (length * 0.25 + off)
+        p.box(w, 0.02, length * (0.55 if i == 0 else 0.4), x=x + math.sin(ry) * dz, y=y + dy, z=z + math.cos(ry) * dz,
+              tile=29, rot=(-tilt, ry, 0))
+
+
+def make_deco_monstera():
+    """Planta grande (1×1): maceta de barro y hojas grandes que se abren en abanico a distintas alturas.
+    Las hojas se inclinan más mientras más abajo están (como una planta de verdad que busca la luz)."""
+    p = Piece('deco_monstera')
+    clay_pot(p, 0.31, 0.22, 0.5)
+    p.box(0.04, 0.95, 0.04, y=0.48, tile=29)  # tallo
+    for i in range(10):
+        a = i * 2.39  # ángulo dorado: no se enciman
+        h = 0.62 + (i % 5) * 0.17
+        leaf(p, 0.82 - (i % 5) * 0.07, 0.4, 0, h, 0, a, 0.25 + (4 - i % 5) * 0.11)
+    return p
+
+
+def make_deco_nopal():
+    """Nopal en maceta de barro (1×1, Don Chuy): pencas planas una sobre otra, espinitas y tunas rojas."""
+    p = Piece('deco_nopal')
+    clay_pot(p, 0.24, 0.19, 0.3)
+    pads = [  # (ancho, alto, x, y, giro en z, giro en y)
+        (0.34, 0.42, 0.0, 0.28, 0.0, 0.0),
+        (0.28, 0.34, -0.16, 0.62, 0.5, 0.3),
+        (0.28, 0.34, 0.17, 0.6, -0.45, -0.25),
+        (0.22, 0.28, -0.25, 0.9, 0.15, 0.5),
+        (0.22, 0.27, 0.2, 0.88, -0.2, -0.4),
+    ]
+    for (w, h, x, y, rz, ry) in pads:
+        p.box(w, h, 0.07, x=x, y=y, tile=29, rot=(0, ry, rz))
+        p.box(w * 0.7, h * 0.8, 0.075, x=x, y=y + h * 0.1, tile=29, rot=(0, ry, rz + 0.785))  # penca redondeada
+    for (x, y, z) in ((-0.06, 0.4, 0.05), (0.08, 0.5, 0.05), (-0.18, 0.75, 0.05), (0.2, 0.72, 0.05), (0.0, 0.62, -0.05)):
+        p.box(0.012, 0.012, 0.05, x=x, y=y, z=z, tile=19)  # espinitas
+    for (x, y) in ((-0.3, 1.17), (-0.2, 1.19), (0.15, 1.14), (0.27, 1.13)):
+        p.box(0.07, 0.09, 0.07, x=x, y=y, tile=9)  # tunas
+    return p
+
+
+def make_deco_catrina():
+    """Catrina de barro (1×1, Don Chuy) sobre un banquito de madera: vestido largo rojo con olanes,
+    calaverita blanca con ojos hundidos, sombrero ancho azul con flores y bracitos huesudos."""
+    p = Piece('deco_catrina')
+    p.box(0.5, 0.36, 0.5, tile=15)                       # pedestal de madera
+    p.box(0.54, 0.04, 0.54, y=0.36, tile=5)              # tapa del pedestal
+    p.prism(0.12, 0.24, 0.62, seg=10, y=0.4, tile=9)     # vestido
+    for i, y in enumerate((0.42, 0.56)):
+        p.prism(0.26 - i * 0.04, 0.27 - i * 0.04, 0.05, seg=10, y=y, tile=19, open_top=True)  # olanes
+    p.box(0.2, 0.18, 0.14, y=0.98, tile=9)               # torso
+    p.box(0.07, 0.06, 0.06, y=1.16, tile=19)             # cuello
+    p.box(0.17, 0.18, 0.16, y=1.2, tile=19)              # calavera
+    for x in (-0.04, 0.04):
+        p.box(0.045, 0.05, 0.01, x=x, y=1.29, z=0.081, tile=12)  # ojos
+    p.box(0.02, 0.025, 0.01, y=1.25, z=0.081, tile=12)          # nariz
+    p.box(0.09, 0.012, 0.01, y=1.22, z=0.081, tile=12)          # dientes
+    p.prism(0.26, 0.26, 0.03, seg=12, y=1.37, tile=17)   # ala del sombrero
+    p.prism(0.1, 0.11, 0.1, seg=10, y=1.39, tile=17)     # copa
+    for (x, z, t) in ((0.1, 0.06, 9), (0.05, 0.1, 18), (-0.08, 0.08, 0), (0.12, -0.03, 18)):
+        p.box(0.06, 0.05, 0.06, x=x, y=1.41, z=z, tile=t)  # flores
+    for sx in (-1, 1):
+        p.box(0.03, 0.22, 0.03, x=sx * 0.13, y=0.86, z=0.03, tile=19, rot=(0.3, 0, sx * 0.25))  # brazos
+    return p
+
+
+def make_deco_frame_arch():
+    """Cuadro (pared): pintura del Arco de Tijuana al atardecer, marco de madera con esquinas más gruesas."""
+    p = Piece('deco_frame_arch')
+    w, h, y = 0.92, 0.66, 1.42
+    p.box(w - 0.08, h - 0.08, 0.02, y=y + 0.04, z=WALL_Z + 0.02, tile=3, faces={'+z': 30})  # lienzo
+    for (bw, bh, x, yy) in ((w, 0.07, 0, y), (w, 0.07, 0, y + h - 0.07), (0.07, h, -w / 2 + 0.035, y), (0.07, h, w / 2 - 0.035, y)):
+        p.box(bw, bh, 0.05, x=x, y=yy, z=WALL_Z + 0.025, tile=15)
+    p.box(0.02, 0.02, 0.03, y=y + h + 0.06, z=WALL_Z + 0.015, tile=1)  # clavo
+    return p
+
+
+def make_deco_sign_fio():
+    """Letrero (pared) HOY NO FIO / MAÑANA SI: tabla colgada de un clavo con su mecatito en V."""
+    p = Piece('deco_sign_fio')
+    w, h, y = 0.95, 0.4, 1.5
+    p.box(w, h, 0.03, y=y, z=WALL_Z + 0.03, tile=15, faces={'+z': 31}, rot=(0, 0, 0.03))
+    p.box(0.025, 0.025, 0.04, y=y + h + 0.24, z=WALL_Z + 0.02, tile=1)  # clavo
+    for sx in (-1, 1):
+        p.box(0.012, 0.36, 0.012, x=sx * 0.2, y=y + h - 0.04, z=WALL_Z + 0.04, tile=6, rot=(0, 0, sx * 1.0))
+    return p
+
+
+def make_deco_papel_picado():
+    """Papel picado (pared, Don Chuy): mecate con banderitas de colores que cuelga en curva."""
+    p = Piece('deco_papel_picado')
+    y0 = 2.6
+    span = 2.1
+    n = 7
+    colors = (9, 17, 18, 0, 19, 9, 17)
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = -span / 2 + t * span
+        sag = 0.12 * (1 - (2 * t - 1) ** 2)  # el mecate cuelga más en medio
+        y = y0 - sag
+        p.box(0.24, 0.32, 0.008, x=x, y=y - 0.32, z=WALL_Z + 0.06, tile=colors[i], rot=(0.06, 0, (i % 2 - 0.5) * 0.12))
+        for k in range(3):  # cortes del papel (rombitos claros, como el papel recortado)
+            p.box(0.04, 0.04, 0.01, x=x + (k - 1) * 0.06, y=y - 0.17, z=WALL_Z + 0.066, tile=19, rot=(0, 0, 0.785))
+        p.box(0.14, 0.02, 0.01, x=x, y=y - 0.27, z=WALL_Z + 0.066, tile=19)
+    for i in range(4):  # mecate en 4 tramos
+        t0, t1 = i / 4, (i + 1) / 4
+        xa, xb = -span / 2 + t0 * span, -span / 2 + t1 * span
+        ya = y0 - 0.12 * (1 - (2 * t0 - 1) ** 2)
+        yb = y0 - 0.12 * (1 - (2 * t1 - 1) ** 2)
+        L = math.hypot(xb - xa, yb - ya)
+        p.box(L, 0.012, 0.012, x=(xa + xb) / 2, y=(ya + yb) / 2, z=WALL_Z + 0.06, tile=6, rot=(0, 0, math.atan2(yb - ya, xb - xa)))
+    return p
+
+
+def make_deco_talavera():
+    """Maceta de talavera (banqueta, Don Chuy): tibor azul y blanco con un agave chiquito."""
+    p = Piece('deco_talavera')
+    p.prism(0.2, 0.18, 0.12, seg=12, tile=28, cap=3)
+    p.prism(0.26, 0.2, 0.3, seg=12, y=0.12, tile=28, cap=3)
+    p.prism(0.22, 0.26, 0.12, seg=12, y=0.42, tile=28, cap=3)
+    p.prism(0.25, 0.25, 0.04, seg=12, y=0.52, tile=17, cap=3)  # labio azul
+    for i in range(9):  # agave: pencas puntiagudas
+        a = i * 2.39
+        p.box(0.07, 0.02, 0.42, x=math.sin(a) * 0.1, y=0.62 + (i % 3) * 0.04, z=math.cos(a) * 0.1, tile=29, rot=(-0.9 + (i % 3) * 0.2, a, 0))
+    return p
+
+
 def make_back_counter():
     """Mueble de preparación (3×1): gabinete, cubierta (y = 0.96) y pared de azulejo.
     Etapa 19 (documento "Vista de servicio"): la pared sube más y lleva arriba a la izquierda la REPISA DE SOPAS
@@ -1431,6 +1668,9 @@ def main():
     make_vendor_cart().build(mats)  # carrito del vendedor ambulante (Etapa 20)
     make_wall_shelf().build(mats)  # repisa de pared de arranque (Etapa 20.2)
     make_rep_dolly().build(mats)  # diablito del agente de productos nuevos (Etapa 20.2)
+    for make in (make_deco_monstera, make_deco_nopal, make_deco_catrina, make_deco_frame_arch, make_deco_sign_fio,
+                 make_deco_papel_picado, make_deco_talavera):
+        make().build(mats)  # decoración (Etapa 21.2)
     for make in (make_chuy_head, make_chuy_body, make_rep_head, make_rep_body, make_rep_briefcase):
         make().build(mats)  # ropa de los vendedores (Etapa 20.2): se pega a los huesos del cliente
     for make in (make_prep_microwave, make_prep_coffee, make_prep_stand, make_prep_water):

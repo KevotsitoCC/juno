@@ -22,7 +22,7 @@ function sideCells(col, row, w, d, rot) {
 export function computeAccessPoints(furniture, grid, nav) {
   const result = new Map();
   for (const item of furniture.items.values()) {
-    if (item.exterior) continue;
+    if (item.exterior || item.wall) continue; // Etapa 21.2: la decoración de pared no se visita
     const fp = grid.footprint(item.footprint, item.rot);
     const sides = [item.rot];
     if (DOUBLE_SIDED.has(item.type)) sides.push((item.rot + 2) % 4);

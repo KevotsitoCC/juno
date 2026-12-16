@@ -5,6 +5,7 @@ import { PRODUCTS_BY_ID } from '../data/products.js';
 import { ECONOMY_CONFIG } from '../data/gameConfig.js';
 import { SUPPLIERS_BY_ID, supplierUnitCost } from '../data/suppliers.js';
 import { crisp } from '../core/crisp.js';
+import { CATALOG_BY_ID } from '../data/catalog.js';
 
 /**
  * Proveedor (documento: "Clic en las cajas del proveedor para meter mercancía").
@@ -16,12 +17,17 @@ import { crisp } from '../core/crisp.js';
  *
  * Cada proveedor tiene su precio y tiempo de entrega (data/suppliers.js): al momento o al día siguiente.
  * Límite diario (crédito con el mayorista): ECONOMY_CONFIG.dailyUnits según la reputación.
+ * Etapa 21: también trae las CAJAS AZULES de MueblesYa (un mueble cada una, más grandes). Al meterlas, el mueble
+ * pasa a la barra del Plano (Progress.stash).
  * Eventos: 'supplier:delivered' { lines } · 'supplier:received' { productId, units } · 'supplier:changed'
+ *          'furniture:received' { itemId }
  */
 
 /** Dónde se apilan las cajas (banqueta, a la derecha de la tarima del proveedor). */
 const DROP = { x: 6.75, z: 7.15, y: 0.12, colStep: 0.6, rowStep: 0.48 };
 const CRATE = { w: 0.55, h: 0.4, d: 0.42 };
+/** Etapa 21: caja de mueble (MueblesYa): más grande y azul, en su propia fila a la izquierda de las de productos. */
+const FBOX = { w: 0.9, h: 0.72, d: 0.7, x: 5.55, z: 7.1, step: 1.0 };
 /** Hacia dónde "entra" una caja al meterla (la puerta de la tienda). */
 const INTO_STORE = new THREE.Vector3(3, 1.0, 5.2);
 const SQUASH = 0.09; // s: se aplasta antes de brincar (anticipación)
@@ -104,9 +110,20 @@ export class Supplier {
     this.events.emit('supplier:changed', { pending: this.crates.length });
   }
 
+  /** Etapa 21: deja en la banqueta la caja azul de un mueble de MueblesYa. */
+  deliverFurniture(itemId) {
+    const item = CATALOG_BY_ID[itemId];
+    if (!item) return;
+    this._dropFurnitureBox(item);
+    this._layout();
+    this.events.emit('supplier:furniture', { itemId });
+    this.events.emit('supplier:changed', { pending: this.crates.length });
+  }
+
   /** Restaura cajas sin meter y pedidos por llegar (partida guardada). */
-  load({ crates = [], pendingOrders = [] }) {
+  load({ crates = [], pendingOrders = [], furnitureBoxes = [] }) {
     for (const [productId, units] of crates) if (PRODUCTS_BY_ID[productId]) this._dropCrate(productId, units);
+    for (const id of furnitureBoxes) if (CATALOG_BY_ID[id]) this._dropFurnitureBox(CATALOG_BY_ID[id]);
     this._layout();
     this.pendingOrders = pendingOrders.filter(([id]) => PRODUCTS_BY_ID[id]).map(([productId, units]) => ({ productId, units }));
     this.events.emit('supplier:changed', { pending: this.crates.length });
@@ -132,6 +149,15 @@ export class Supplier {
     while (obj && !obj.userData.crate) obj = obj.parent;
     const crate = this.crates.find((c) => c.object === obj);
     if (!crate) return false;
+    if (crate.itemId) {
+      this.crates = this.crates.filter((c) => c !== crate);
+      crate.object.userData.crate = false;
+      this.leaving.push({ object: crate.object, t: 0, from: crate.object.position.clone() });
+      this._layout();
+      this.events.emit('furniture:received', { itemId: crate.itemId });
+      this.events.emit('supplier:changed', { pending: this.crates.length });
+      return true;
+    }
     this.inventory.addBackstock(crate.productId, crate.units);
     this.crates = this.crates.filter((c) => c !== crate);
     // Se aplasta, brinca hacia la puerta y se encoge (las de arriba bajan a su lugar).
@@ -163,9 +189,31 @@ export class Supplier {
     this.crates.push({ object: g, productId, units });
   }
 
+  /** Caja azul de MueblesYa: cartón azul, cinta amarilla y etiqueta con el mueble. */
+  _dropFurnitureBox(item) {
+    const g = new THREE.Group();
+    g.userData.crate = true;
+    g.add(box({ w: FBOX.w, h: FBOX.h, d: FBOX.d, color: 0x3b6fd1 }));
+    g.add(box({ w: FBOX.w + 0.02, h: 0.06, d: FBOX.d + 0.02, color: 0x2a55a8, y: FBOX.h - 0.06, cast: false })); // tapa
+    g.add(box({ w: 0.16, h: FBOX.h + 0.01, d: FBOX.d + 0.025, color: 0xffc93c, cast: false })); // cinta
+    const label = makeFurnitureLabel(item.name);
+    const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.36), crisp(new THREE.MeshStandardMaterial({ map: label, roughness: 0.9 })));
+    sticker.position.set(0.0, FBOX.h * 0.46, FBOX.d / 2 + 0.016);
+    g.add(sticker);
+    g.userData.label = label;
+    this.group.add(g);
+    this.crates.push({ object: g, itemId: item.id });
+  }
+
   /** Apila las cajas: 2 por fila, hasta 3 de alto, luego hacia la tienda. Al quitar una, las demás caen a su lugar. */
   _layout() {
-    this.crates.forEach(({ object }, i) => {
+    this.crates.filter((c) => c.itemId).forEach(({ object }, i) => {
+      const target = new THREE.Vector3(FBOX.x - (i % 3) * FBOX.step, DROP.y + Math.floor(i / 3) * FBOX.h, FBOX.z);
+      if (!object.userData.target) object.position.copy(target).setY(target.y + 2.5); // cae del cielo (la deja el camión)
+      object.userData.target = target;
+      object.rotation.y = ((i * 53) % 5) * 0.02 - 0.04;
+    });
+    this.crates.filter((c) => !c.itemId).forEach(({ object }, i) => {
       const col = i % 2;
       const level = Math.floor(i / 2) % 3;
       const row = Math.floor(i / 6);
@@ -191,8 +239,9 @@ export class Supplier {
     }
     this.arrow.visible = !!top;
     if (top) {
+      const lift = top.userData.crate && this.crates.find((c) => c.object === top)?.itemId ? FBOX.h : CRATE.h;
       const bob = Math.abs(Math.sin(this._time * 3.4));
-      this.arrow.position.set(top.position.x, top.position.y + CRATE.h + 0.45 + bob * 0.4, top.position.z);
+      this.arrow.position.set(top.position.x, top.position.y + lift + 0.45 + bob * 0.4, top.position.z);
       this.arrow.rotation.y += dt * 1.6;
       const s = 1 + (1 - bob) * 0.12; // se aplasta un poquito al "tocar" abajo
       this.arrow.scale.set(s * ARROW_SIZE, (2 - s) * ARROW_SIZE, s * ARROW_SIZE); // grande: se ve desde la banqueta de enfrente
@@ -237,6 +286,37 @@ function makeArrow() {
   }
   g.traverse((o) => (o.renderOrder = 3));
   return g;
+}
+
+/** Etiqueta de la caja de MueblesYa: logo arriba y el nombre del mueble. */
+function makeFurnitureLabel(name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 148;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fffaf0';
+  ctx.fillRect(0, 0, 256, 148);
+  ctx.fillStyle = '#2a55a8';
+  ctx.fillRect(0, 0, 256, 48);
+  ctx.strokeStyle = '#1d2b36';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 250, 142);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffc93c';
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillText('MueblesYa', 128, 26);
+  ctx.fillStyle = '#1d2b36';
+  let size = 34;
+  ctx.font = `900 ${size}px system-ui, sans-serif`;
+  while (ctx.measureText(name).width > 232 && size > 16) ctx.font = `900 ${--size}px system-ui, sans-serif`;
+  ctx.fillText(name, 128, 96);
+  ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillStyle = '#e85d4a';
+  ctx.fillText('▲ ESTE LADO ARRIBA ▲', 128, 130);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function makeLabel(name, units) {

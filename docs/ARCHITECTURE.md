@@ -496,3 +496,34 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   `chuy_body`: mandil de cuadritos y paliacate) y el agente (`rep_head`: copete y lentes; `rep_body`: saco de raya
   de gis, corbata y gafete; `rep_briefcase`). El atlas del kit creció a 7 filas (4 telas nuevas: cuadritos, lana,
   corbata, piel). Ayudante `ellipsoid_band()` en store_kit.py: prendas que abrazan el cuerpo.
+
+#### Etapa 20.2 (b) — Segunda ronda de quejas (2026-12-16)
+- **Meta del cambio exacto**: antes fallaba con un solo error en todo el día; ahora cuenta a cuántos clientes les diste el cambio exacto (`stats.exact` en `Checkout._settle`, meta `min(10, 2 + día)`). El ticket del cierre muestra el avance (`4/3`).
+- **Ticket del cierre (`DaySummary`)**: sin la X; el papel sale de la ranura negra de la impresora; abajo solo "Volver" (el día siguiente se empieza desde el Mercado, así la primera noche siempre pasa por su explicación). Si no cabe, el papel hace scroll por dentro.
+- **Reloj de pared** (`ClockWidget`): marco de madera, colgado de un clavito, marcas de las 12 horas; ya no es despertador.
+- **Tickets de comida** a la izquierda del reloj (CSS de los tickets limitado a `.hud-tickets` para no chocar con el `.tk` del cierre).
+- **Consejos de primera vez** (`src/ui/FirstTips.js`, flags `tipFirstCustomer` / `tipTrash` que "Partida nueva" reinicia):
+  - Primer cliente (`customer:arrived`): afuera, zoom al cliente (`Cinematics.focusOn`) y "¡Tu primer cliente! Entra a la tienda"; en otra vista, "Ve a la caja"; en la caja no dice nada.
+  - Primera basura: desde la caja la cámara voltea a la basura y explica que se limpia en Manage ("Limpiar ahora" / "Luego"). La lista de la primera noche también lo recuerda.
+
+### Etapa 21.1 — Inventario de muebles y Plano como editor (2026-12-16)
+- **Los muebles ya no se ponen solos.** `Progress.buy` cobra y el mueble llega **al día siguiente** (`progress.incoming`) en una **caja azul de MueblesYa** a la banqueta (`Supplier.deliverFurniture`, fila propia a la izquierda de las cajas de productos). Excepción: el kit de arranque (`STARTER_KIT`) el día 1 llega el mismo día ("envío de bienvenida", `progress.welcomeUsed`).
+- Al tocar la caja, el mueble pasa al **inventario** (`progress.stash`, evento `furniture:received` → `stash:changed`).
+- **Plano** (`ViewActions._buildManage`): barra de inventario abajo con pestañas **Muebles · Decoración** (estilo editor de Geometry Dash), herramientas (girar y zoom) a la izquierda con **Volver** arriba, y a la derecha "Reponer todo" y los conteos.
+  - Arrastrar un mueble de la barra a la tienda: `BuildMode.startFromStash` (lo pone en un lugar válido, sigue al puntero; si se suelta en un lugar que no vale o sobre la barra, regresa a la barra). Un toque lo pone solo en el primer lugar libre.
+  - Ficha del mueble: botón **Guardar** (`Progress.storeFurniture`): lo regresa a la barra y su mercancía a la bodega.
+- Partida: `progress.stash / incoming / welcome` y `furnitureBoxes` (cajas azules sin meter). Partidas viejas: si ya tenían muebles, el envío de bienvenida cuenta como usado.
+- Tutorial: explica el envío de bienvenida, que las cajas azules son muebles y agrega "Abre el Plano → Coloca tus muebles → Volver".
+- Pestaña Decoración: por ahora vacía (la decoración nueva es la Etapa 21.2).
+
+### Etapa 21.2 — Decoración adentro y afuera (2026-12-16)
+- **Catálogo** (`data/catalog.js`): la decoración lleva `mount` (`floor` piso · `wall` pared · `outside` banqueta) y `seller` (`shop` MueblesYa · `chuy` solo Don Chuy). La reputación sube una vez, al comprarla.
+  - MueblesYa: Planta grande, Cuadro del Arco, Letrero "Hoy no fío", Maceta y Banca. Llegan mañana en caja azul.
+  - Don Chuy (una pieza única por visita, a precio normal, te la da en mano → inventario): Nopal en maceta, Catrina de barro, Papel picado y Maceta de talavera.
+- **Todo va al inventario** (barra del Plano, pestaña Decoración):
+  - Piso: se arrastra como un mueble de 1×1 (bloquea la celda, cuenta para las reglas de paso).
+  - Pared (`ModelLibrary.isWall`): no ocupa piso. Al arrastrarla se pega a la pared más cercana (fondo, izquierda o derecha; la de enfrente es de vidrio) y mira hacia adentro (`BuildMode._nearestWall / validateWall / wallSpots`). No se cuelga arriba de un mueble alto. Si esa pared está bajada en el Plano, la pieza se esconde (`FurnitureLayer.updateWalls`).
+  - Banqueta: un toque la pone en el siguiente lugar libre de `EXTERIOR_SLOTS`; lo que ya está afuera aparece al final de la barra con "↩ guardar" (`Progress.storeOutside`).
+  - La ficha de un adorno de adentro trae Mover / Girar / Guardar como los muebles.
+- **Modelos** (`tools/blender/store_kit.py`, 7 piezas `deco_*`): texturas nuevas en el atlas (barro, talavera, hoja, cuadro del Arco al atardecer, letrero pintado a mano). El atlas ahora mide 2048×4096 (8 filas: el máximo seguro en celulares). Las piezas de pared tienen su espalda en `WALL_Z = -0.74` (orilla de la celda + grosor del muro).
+- Iconos de píxeles de MueblesYa para las 7 piezas (`osIcons.js`, colores de barro y azul talavera).

@@ -20,7 +20,7 @@ export class SaveGame {
     this.enabled = true;
     this._timer = null;
     const ev = game.events;
-    for (const name of ['progress:bought', 'furniture:added', 'vendor:bought', 'market:status', 'day:start', 'day:skipped', 'supplier:changed', 'supplier:scheduled', 'build:moved', 'sign:changed', 'prices:changed', 'inventory:changed', 'trash:changed']) {
+    for (const name of ['progress:bought', 'furniture:added', 'vendor:bought', 'market:status', 'day:start', 'day:skipped', 'supplier:changed', 'supplier:scheduled', 'build:moved', 'sign:changed', 'prices:changed', 'inventory:changed', 'trash:changed', 'stash:changed', 'furniture:received']) {
       ev.on(name, () => this.saveSoon());
     }
     window.addEventListener('beforeunload', () => this.save());
@@ -77,7 +77,8 @@ export class SaveGame {
       prices: g.pricing.serialize(),
       sections: Object.fromEntries([...g.inventory.sections.values()].map((s) => [s.key, [s.visual.productId, s.qty]])),
       backstock: Object.fromEntries([...g.inventory.backstock].filter(([, n]) => n > 0)),
-      crates: g.supplier.crates.map((c) => [c.productId, c.units]),
+      crates: g.supplier.crates.filter((c) => !c.itemId).map((c) => [c.productId, c.units]),
+      furnitureBoxes: g.supplier.crates.filter((c) => c.itemId).map((c) => c.itemId), // Etapa 21: cajas azules sin meter
       pendingOrders: g.supplier.pendingOrders.map((l) => [l.productId, l.units]),
       boughtToday: g.supplier.boughtToday,
       furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot, it.type, it.products ?? []]])),
@@ -136,7 +137,7 @@ export class SaveGame {
     g.ledger.load(data.history);
     for (const [key, [productId, qty]] of Object.entries(data.sections ?? {})) g.inventory.loadSection(key, productId, qty);
     g.inventory.backstock = new Map(Object.entries(data.backstock ?? {}));
-    g.supplier.load({ crates: data.crates ?? [], pendingOrders: data.pendingOrders ?? [] });
+    g.supplier.load({ crates: data.crates ?? [], pendingOrders: data.pendingOrders ?? [], furnitureBoxes: data.furnitureBoxes ?? [] });
     g.supplier.boughtToday = data.boughtToday ?? 0;
     (data.trash ?? []).forEach(([x, z]) => g.trash.drop(x, z));
     (data.spills ?? []).forEach(([x, z, kind, seed]) => g.trash.spill(x, z, kind, seed));
@@ -170,7 +171,7 @@ export class SaveGame {
     this.enabled = false;
     // Etapa 20.2: la partida nueva vuelve a empezar con el tutorial y la explicación de la primera noche.
     this.game.settings?.set('tutorialDone', 0);
-    this.game.settings?.set('nightTipDone', false); this.game.settings?.set('coachSales', 0);
+    this.game.settings?.set('nightTipDone', false); this.game.settings?.set('coachSales', 0); this.game.settings?.set('tipFirstCustomer', false); this.game.settings?.set('tipTrash', false);
     try {
       localStorage.removeItem(KEY);
     } catch {

@@ -1,7 +1,7 @@
 {
   "name": "juno",
   "private": true,
-  "version": "0.20.2",
+  "version": "0.21.2",
   "description": "JUNO — simulador de administración de un pequeño mercado (Three.js)",
   "type": "module",
   "scripts": {

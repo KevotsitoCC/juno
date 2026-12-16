@@ -4,16 +4,26 @@ import { ECONOMY_CONFIG, PROGRESS_CONFIG } from '../data/gameConfig.js';
 import { SUPPLIERS, supplierUnitCost } from '../data/suppliers.js';
 import { ModelLibrary } from '../world/models/ModelLibrary.js';
 
+/** ¿Se guarda en el inventario? (muebles y decoración) */
+const STASHABLE = (id) => ['furniture', 'decor'].includes(CATALOG_BY_ID[id]?.kind);
+
 /**
  * Progresión (Etapa 20): la tienda empieza vacía y crece con lo que compras.
  *
  *  - equipment: aparatos del mueble de atrás que ya compraste (microondas, garrafón, cafetera).
  *    Hasta comprarlos no se ven y nadie los pide.
- *  - decor: decoración de la banqueta (cada una en un lugar de EXTERIOR_SLOTS).
- *  - Los muebles comprados viven en FurnitureLayer como los demás (se guardan con su tipo).
+ *  - decor: decoración PUESTA en la banqueta (cada una en un lugar de EXTERIOR_SLOTS).
+ *  - Etapa 21.2: la decoración también va al inventario. La de MueblesYa llega mañana en caja azul; la de
+ *    Don Chuy te la da en mano (giveDecor). La de piso y pared se coloca como mueble; la de banqueta, en un lugar libre.
+ *  - Etapa 21: los muebles NO se ponen solos. Se compran, llegan AL DÍA SIGUIENTE en una caja azul de MueblesYa
+ *    a la banqueta (incoming → caja), al meter la caja pasan al inventario (stash) y se colocan arrastrándolos
+ *    desde la barra del Plano. Un mueble puesto se puede guardar otra vez (su mercancía regresa a la bodega).
+ *    Excepción: el kit de arranque (STARTER_KIT) del día 1 llega el mismo día ("envío de bienvenida").
+ *  - Los muebles puestos viven en FurnitureLayer como los demás (se guardan con su tipo).
  *  - Los primeros días llegan pocos clientes (PROGRESS_CONFIG.ramp).
  *
- * Eventos: 'progress:changed' { owned } · 'progress:bought' { item, furnitureId? }
+ * Eventos: 'progress:changed' { owned } · 'progress:bought' { item, arrives: 'today'|'tomorrow'|null }
+ *          'stash:changed' { stash }
  */
 export class Progress {
   constructor(game) {
@@ -21,6 +31,18 @@ export class Progress {
     this.equipment = new Set();
     this.decor = []; // [{ id, type, slot }]
     this.nextId = 1;
+    this.stash = []; // Etapa 21: ids del catálogo de muebles guardados (barra del Plano)
+    this.incoming = []; // Etapa 21: muebles comprados que llegan mañana
+    this.welcomeUsed = new Set(); // kit de arranque ya enviado el mismo día
+    game.events.on('day:start', () => {
+      const ids = this.incoming;
+      this.incoming = [];
+      for (const id of ids) game.supplier.deliverFurniture(id);
+    });
+    game.events.on('furniture:received', ({ itemId }) => {
+      this.stash.push(itemId);
+      this._stashChanged();
+    });
   }
 
   // ------------------------------------------------------------------ Consultas
@@ -35,16 +57,22 @@ export class Progress {
     return !device || this.has(device);
   }
 
-  /** Cuántos muebles de un tipo tienes. */
+  /** Cuántos muebles de un tipo tienes (puestos, guardados, en caja o por llegar). */
   count(type) {
-    return [...this.game.furniture.items.values()].filter((f) => f.type === type).length;
+    const placed = [...this.game.furniture.items.values()].filter((f) => f.type === type).length;
+    const boxes = this.game.supplier?.crates.filter((c) => c.itemId === type).length ?? 0;
+    return placed + boxes + this.stash.filter((id) => id === type).length + this.incoming.filter((id) => id === type).length;
+  }
+
+  /** Cuántos de un tipo hay en la barra del Plano. */
+  inStash(itemId) {
+    return this.stash.filter((id) => id === itemId).length;
   }
 
   /** ¿Ya lo compraste? (aparatos y decoración agotan su lugar; los muebles se pueden repetir). */
   owned(item) {
     if (item.kind === 'equipment') return this.has(item.id);
-    if (item.kind === 'decor') return this.decor.length >= EXTERIOR_SLOTS.length;
-    return false;
+    return false; // Etapa 21.2: la decoración va al inventario (sin límite)
   }
 
   /** Multiplicador de tiempo entre clientes y máximo dentro, según el día. */
@@ -79,8 +107,8 @@ export class Progress {
   // ------------------------------------------------------------------ Comprar
 
   /**
-   * Compra algo del catálogo. Devuelve { ok, reason?, furnitureId? }.
-   * Los muebles se colocan en un lugar libre y válido (luego el jugador los acomoda en el Plano).
+   * Compra algo del catálogo. Devuelve { ok, reason?, arrives? }.
+   * Etapa 21: los muebles llegan mañana en caja (el kit de arranque del día 1, hoy mismo).
    */
   buy(itemId) {
     const item = CATALOG_BY_ID[itemId];
@@ -88,30 +116,99 @@ export class Progress {
     if (!item) return { ok: false, reason: 'No existe.' };
     if (this.owned(item)) return { ok: false, reason: item.kind === 'equipment' ? 'Ya lo tienes.' : 'Ya no hay lugar en la banqueta.' };
     if (!wallet.canAfford(item.price)) return { ok: false, reason: 'No te alcanza.' };
-    if (item.kind === 'furniture') {
-      const blocked = this.game.buildMode?.blockedReason();
-      if (blocked) return { ok: false, reason: blocked.replace('mover muebles', 'recibir muebles') };
-    }
-    let furnitureId = null;
-    if (item.kind === 'furniture') {
-      furnitureId = this._placeFurniture(item);
-      if (!furnitureId) return { ok: false, reason: 'Ya no cabe en la tienda: acomoda o quita algo.' };
-    }
     wallet.spend(item.price);
+    let arrives = null;
+    if (item.kind === 'furniture') {
+      const welcome = this.game.dayCycle.day === 1 && STARTER_KIT.includes(item.id) && !this.welcomeUsed.has(item.id);
+      if (welcome) {
+        this.welcomeUsed.add(item.id);
+        this.game.supplier.deliverFurniture(item.id);
+        arrives = 'today';
+      } else {
+        this.incoming.push(item.id);
+        arrives = 'tomorrow';
+      }
+    }
     if (item.kind === 'equipment') this.equipment.add(item.id);
-    if (item.kind === 'decor') this.placeDecor(item);
-    this.game.events.emit('progress:bought', { item, furnitureId });
+    if (item.kind === 'decor') {
+      if (item.rep) this.game.reputation.add?.(item.rep, 'decor');
+      this.incoming.push(item.id); // llega mañana en caja azul, como los muebles
+      arrives = 'tomorrow';
+    }
+    this.game.events.emit('progress:bought', { item, arrives });
     this._changed();
-    return { ok: true, furnitureId };
+    return { ok: true, arrives };
   }
 
-  _placeFurniture(item) {
+  // ------------------------------------------------------------------ Inventario de muebles (Etapa 21)
+
+  /**
+   * Saca un mueble de la barra y lo pone en la tienda en (col, row, rot) o, si no se da, en el primer lugar válido.
+   * Devuelve el id del mueble puesto, o null si no se pudo (el mueble se queda en la barra).
+   */
+  placeFromStash(itemId, at = null) {
+    const i = this.stash.indexOf(itemId);
+    const item = CATALOG_BY_ID[itemId];
+    if (i < 0 || !item) return null;
+    const id = item.mount === 'outside' ? this.placeDecor(item) : this._placeFurniture(item, at);
+    if (!id) return null;
+    this.stash.splice(i, 1);
+    this._stashChanged();
+    return id;
+  }
+
+  /** Etapa 21.2: Don Chuy te da la decoración en mano: va directo al inventario. */
+  giveDecor(itemId) {
+    const item = CATALOG_BY_ID[itemId];
+    if (!item) return;
+    if (item.rep) this.game.reputation.add?.(item.rep, 'decor');
+    this.stash.push(itemId);
+    this._stashChanged();
+  }
+
+  /** Etapa 21.2: quita una decoración de la banqueta y la regresa al inventario. */
+  storeOutside(decoId) {
+    const d = this.decor.find((x) => x.id === decoId);
+    const item = d && CATALOG_BY_ID[d.type];
+    if (!item) return false;
+    this.decor = this.decor.filter((x) => x !== d);
+    this.game.furniture.remove(d.id);
+    this.stash.push(item.id);
+    this._stashChanged();
+    this._changed();
+    return true;
+  }
+
+  /** Quita un mueble de la tienda y lo regresa a la barra. Su mercancía regresa a la bodega. */
+  storeFurniture(furnitureId) {
+    const f = this.game.furniture.items.get(furnitureId);
+    const item = f && CATALOG_BY_ID[f.type];
+    if (!item || !STASHABLE(item.id) || f.exterior) return false;
+    this.game.stockInput?.select(null);
+    this.game.removeFurniture(furnitureId);
+    this.stash.push(item.id);
+    this._stashChanged();
+    return true;
+  }
+
+  _stashChanged() {
+    this.game.events.emit('stash:changed', { stash: [...this.stash] });
+  }
+
+  _placeFurniture(item, at = null) {
     const { furniture, grid, buildMode } = this.game;
-    const n = this.count(item.type);
+    const n = [...furniture.items.values()].filter((f) => f.type === item.type).length;
     const products = item.products ? item.products[n % item.products.length] : [];
     let id = `${item.type}-${this.nextId}`;
     while (furniture.items.has(id)) id = `${item.type}-${++this.nextId}`;
     this.nextId++;
+    // Etapa 21.2: la decoración de pared va al primer lugar libre de la pared.
+    if (ModelLibrary.isWall(item.type)) {
+      const spot = (at && buildMode?.validateWall(at.col, at.row, at.rot)?.valid ? at : null) ?? buildMode?.wallSpots().find((s) => buildMode.validateWall(s.col, s.row, s.rot).valid);
+      if (!spot || !this.game.addFurniture({ id, type: item.type, col: spot.col, row: spot.row, rot: spot.rot, products: [] })) return null;
+      this.game.events.emit('build:moved', { id });
+      return id;
+    }
     // Primero en cualquier celda libre; luego se busca un lugar que cumpla las reglas del Plano.
     const free = this._firstFree(item.type);
     if (!free) return null;
@@ -121,7 +218,8 @@ export class Progress {
       this.game.removeFurniture(id);
       return null;
     }
-    furniture.move(id, spot.col, spot.row, spot.rot);
+    const want = at && buildMode?.validate(id, at.col, at.row, at.rot ?? 0).valid ? at : spot;
+    furniture.move(id, want.col, want.row, want.rot ?? 0);
     this.game.customers.refreshLayout();
     this.game.stockInput?.invalidate();
     this.game.events.emit('build:moved', { id });
@@ -139,16 +237,17 @@ export class Progress {
     return null;
   }
 
-  /** Pone una decoración en el siguiente lugar libre de la banqueta (también la usa el vendedor). */
+  /** Pone una decoración en el siguiente lugar libre de la banqueta. Devuelve su id, o null si ya no hay lugar. */
   placeDecor(item) {
     const used = new Set(this.decor.map((d) => d.slot));
     const slot = EXTERIOR_SLOTS.findIndex((s, i) => !used.has(i) && (item.type === 'bench' ? s.wide : !s.wide));
     const at = slot >= 0 ? slot : EXTERIOR_SLOTS.findIndex((_, i) => !used.has(i));
+    if (at < 0) return null;
     const d = { id: `deco-${at}`, type: item.type, slot: at };
     this.decor.push(d);
     this._spawnDecor(d);
-    if (item.rep) this.game.reputation.add?.(item.rep, 'decor');
     this._changed();
+    return d.id;
   }
 
   _spawnDecor(d) {
@@ -172,12 +271,24 @@ export class Progress {
   // ------------------------------------------------------------------ Partida
 
   serialize() {
-    return { equipment: [...this.equipment], decor: this.decor.map((d) => [d.type, d.slot]), nextId: this.nextId };
+    return {
+      equipment: [...this.equipment],
+      decor: this.decor.map((d) => [d.type, d.slot]),
+      nextId: this.nextId,
+      stash: [...this.stash],
+      incoming: [...this.incoming],
+      welcome: [...this.welcomeUsed],
+    };
   }
 
   load(data = {}) {
     this.equipment = new Set(data.equipment ?? []);
     this.nextId = data.nextId ?? 1;
+    this.stash = (data.stash ?? []).filter(STASHABLE);
+    this.incoming = (data.incoming ?? []).filter(STASHABLE);
+    // Partidas viejas (antes de la Etapa 21): si ya tenían muebles, el envío de bienvenida ya se usó.
+    this.welcomeUsed = new Set(data.welcome ?? (this.game.furniture.items.size ? STARTER_KIT : []));
+    this._stashChanged();
     this.decor = [];
     for (const [type, slot] of data.decor ?? []) {
       const d = { id: `deco-${slot}`, type, slot };

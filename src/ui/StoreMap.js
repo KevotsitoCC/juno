@@ -110,7 +110,7 @@ export class StoreMap {
     parts.push(`<text class="smap-street" x="${cols / 2}" y="${rows + 0.85}">calle</text>`);
 
     for (const it of furniture.items.values()) {
-      if (it.exterior) continue;
+      if (it.exterior || it.wall) continue; // Etapa 21.2: lo colgado en la pared no ocupa piso
       const { w, d } = grid.footprint(it.footprint, it.rot);
       const sections = inventory.sectionsOf(it.id);
       const name = furnitureName(furniture, it.id);
@@ -119,7 +119,7 @@ export class StoreMap {
       const W = w - 0.16;
       const H = d - 0.16;
       if (!sections.length) {
-        const icon = it.type === 'computer_desk' ? '🖥' : it.type === 'counter' ? '$' : it.type === 'trash_bin' ? '🗑' : '';
+        const icon = it.type === 'computer_desk' ? '🖥' : it.type === 'counter' ? '$' : it.type === 'trash_bin' ? '🗑' : it.type.startsWith('deco_') ? '✿' : '';
         parts.push(`<g class="smap-fixed"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="0.15"/>${icon ? `<text x="${x + W / 2}" y="${y + H / 2 + 0.3}">${icon}</text>` : ''}</g>`);
         continue;
       }

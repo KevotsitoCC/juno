@@ -9,6 +9,8 @@ const MUST_REACH = [[11, 6], [11, 7], [11, 8], [11, 9], [10, 9]];
 const DOOR_ZONE = [[9, 10], [10, 10], [11, 10], [9, 9], [10, 9], [11, 9]];
 /** Hacia dónde mira cada cara según el giro (igual que restock/restockStops.js). */
 const NORMALS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+/** Etapa 21.2: muebles altos que no dejan colgar nada en la pared de arriba. */
+const TALL = new Set(['fridge', 'shelf', 'wall_shelf', 'snack_rack', 'back_counter', 'computer_desk', 'produce_stand']);
 const ARROW_OK = 0x5fe08a;
 const ARROW_BAD = 0xff5a4a;
 
@@ -53,6 +55,11 @@ const sidesOf = (f) => (DOUBLE_SIDED.has(f.type) ? [f.rot, (f.rot + 2) % 4] : [f
  *    que no vale, regresa a donde estaba y se dice por qué.
  *  - Un lugar es válido si cabe y no bloquea el paso: desde la puerta se debe llegar a la fila
  *    de la caja y a todos los muebles con productos.
+ *
+ *  - Etapa 21.2: la decoración de PARED no ocupa piso: al arrastrarla se pega sola a la pared más cercana
+ *    (fondo, izquierda o derecha; la de enfrente es de vidrio) y mira hacia adentro.
+ *  - Etapa 21: también se ARRASTRA un mueble desde la barra del Plano (Progress.stash) a la tienda
+ *    (startFromStash). Si se suelta en un lugar que no vale o sobre la barra, regresa a la barra.
  *
  * Eventos: 'build:changed' { active, valid, id } · 'build:moved' { id }
  */
@@ -170,6 +177,7 @@ export class BuildMode {
   rotate(id) {
     if (this.active) return this._rotatePreview();
     if (!this.isMovable(id)) return false;
+    if (this.game.furniture.items.get(id)?.wall) return this.game.hud.notices.toast('Lo de pared siempre mira hacia adentro: arrástralo a otra pared.'), false;
     const reason = this.blockedReason();
     if (reason) return this.game.hud.notices.toast(reason), false;
     const it = this.game.furniture.items.get(id);
@@ -183,9 +191,48 @@ export class BuildMode {
     return false;
   }
 
+  // ------------------------------------------------------------------ Pared (Etapa 21.2)
+
+  /** Lugares de pared: celda pegada al muro y su giro (0 = fondo, 1 = izquierda, 3 = derecha). */
+  wallSpots() {
+    const { cols, rows } = this.game.grid;
+    const out = [];
+    for (let c = 0; c < cols; c++) out.push({ col: c, row: 0, rot: 0 });
+    for (let r = 1; r < rows - 1; r++) out.push({ col: 0, row: r, rot: 1 }, { col: cols - 1, row: r, rot: 3 });
+    return out;
+  }
+
+  /** ¿Se puede colgar ahí? (es pared, no hay otra cosa colgada y abajo no hay un mueble alto) */
+  validateWall(col, row, rot, id = null) {
+    const { grid, furniture } = this.game;
+    const onWall = (rot === 0 && row === 0) || (rot === 1 && col === 0) || (rot === 3 && col === grid.cols - 1);
+    if (!grid.inBounds(col, row, 1, 1) || !onWall || row === grid.rows - 1) return { valid: false, reason: 'Va colgado en una pared.', faces: [] };
+    if (!furniture.wallFree(col, row, rot, id)) return { valid: false, reason: 'Ahí ya hay algo colgado.', faces: [] };
+    const below = grid.cells[row * grid.cols + col];
+    if (below && TALL.has(furniture.items.get(below)?.type)) return { valid: false, reason: 'Un mueble alto lo tapa.', faces: [] };
+    return { valid: true, reason: null, faces: [] };
+  }
+
+  /** La pared más cercana al punto (x, z) del piso: celda pegada a ella y su giro. */
+  _nearestWall(x, z) {
+    const { grid } = this.game;
+    const s = grid.cellSize;
+    const x0 = grid.origin.x;
+    const z0 = grid.origin.z;
+    const x1 = x0 + grid.cols * s;
+    const clampC = (v) => Math.max(0, Math.min(grid.cols - 1, Math.floor((v - x0) / s)));
+    const clampR = (v) => Math.max(1, Math.min(grid.rows - 2, Math.floor((v - z0) / s)));
+    const d = [
+      [z - z0, { col: clampC(x), row: 0, rot: 0 }],
+      [x - x0, { col: 0, row: clampR(z), rot: 1 }],
+      [x1 - x, { col: grid.cols - 1, row: clampR(z), rot: 3 }],
+    ].sort((a, b) => a[0] - b[0]);
+    return d[0][1];
+  }
+
   _rotatePreview(dir = 1) {
     const a = this.active;
-    if (!a) return;
+    if (!a || this.game.furniture.items.get(a.id)?.wall) return; // lo de pared mira hacia adentro solo
     a.rot = (a.rot + dir + 4) % 4;
     this._preview();
   }
@@ -197,6 +244,12 @@ export class BuildMode {
     if (!this.raycaster.ray.intersectPlane(this._plane, this._hit)) return;
     const { grid, furniture } = this.game;
     const it = furniture.items.get(this.active.id);
+    if (it.wall) {
+      const s = this._nearestWall(this._hit.x, this._hit.z);
+      if (s.col === this.active.col && s.row === this.active.row && s.rot === this.active.rot) return;
+      Object.assign(this.active, s);
+      return this._preview();
+    }
     const { w, d } = grid.footprint(it.footprint, this.active.rot);
     const cell = grid.worldToCell(this._hit.x - ((w - 1) * grid.cellSize) / 2, this._hit.z - ((d - 1) * grid.cellSize) / 2);
     if (cell.col === this.active.col && cell.row === this.active.row) return;
@@ -228,6 +281,7 @@ export class BuildMode {
   validate(id, col, row, rot) {
     const { grid, furniture, customers, inventory } = this.game;
     const it = furniture.items.get(id);
+    if (it?.wall) return this.validateWall(col, row, rot, id);
     const { w, d } = grid.footprint(it.footprint, rot);
     if (!grid.inBounds(col, row, w, d)) return { valid: false, reason: 'Fuera de la tienda.' };
     if (!grid.isFree(col, row, w, d, id)) return { valid: false, reason: 'Choca con otro mueble.' };
@@ -321,6 +375,10 @@ export class BuildMode {
   /** Flechas en el piso: una por cada cara del mueble que mueves (verde = libre, roja = tapada). */
   _arrows(faces) {
     const a = this.active;
+    if (a && this.game.furniture.items.get(a.id)?.wall) {
+      if (this._arrowGroup) this._arrowGroup.visible = false; // lo de pared no tiene "frente" que tapar
+      return;
+    }
     const root = this.game.trash?.group?.parent;
     if (!root) return;
     this._arrowGroup ??= new THREE.Group();
@@ -372,11 +430,52 @@ export class BuildMode {
     this._apply(a.id, a.col, a.row, a.rot);
   }
 
+  /**
+   * Etapa 21: empieza a arrastrar un mueble de la barra. Se pone de inmediato en un lugar válido (para que exista)
+   * y sigue al puntero; los eventos se escuchan en window porque el dedo/mouse empezó sobre la barra (HTML).
+   * @param {(x: number, y: number) => boolean} [overBar] si al soltar está sobre la barra, se guarda otra vez.
+   */
+  startFromStash(itemId, e, overBar = null) {
+    const reason = this.blockedReason();
+    if (reason) return this.game.hud.notices.toast(reason), false;
+    const id = this.game.progress.placeFromStash(itemId);
+    if (!id) return this.game.hud.notices.toast('Ya no cabe en la tienda: guarda o acomoda algo.'), false;
+    if (!this.start(id)) return false;
+    const pid = e.pointerId;
+    this.active.fromStash = itemId;
+    this.active.dragging = pid;
+    this.active.valid = false; // hasta que el puntero entre a la tienda
+    this.active.reason = 'Suéltalo dentro de la tienda.';
+    this.active.col = this.active.row = -999; // el primer movimiento siempre revisa el lugar
+    const move = (ev) => ev.pointerId === pid && this.active?.id === id && this._move(ev);
+    const up = (ev) => {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (this.active?.id !== id) return;
+      if (overBar?.(ev.clientX, ev.clientY)) return this.cancel(); // de regreso a la barra, sin regaño
+      this._up(ev, ev.type === 'pointercancel');
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    this._move(e);
+    return true;
+  }
+
   cancel() {
     const a = this.active;
     if (!a) return;
     this.active = null;
     this.canvas.style.cursor = '';
+    if (a.fromStash) {
+      // Venía de la barra: regresa a la barra.
+      if (this._arrowGroup) this._arrowGroup.visible = false;
+      this.game.progress.storeFurniture(a.id);
+      this._emit(null);
+      return;
+    }
     this.game.furniture.syncObject(this.game.furniture.items.get(a.id));
     this._emit(a.id);
   }

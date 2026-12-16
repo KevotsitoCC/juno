@@ -761,6 +761,7 @@ export class Checkout {
       }
     } else {
       c?.say('ok', 'happy');
+      s.exact = (s.exact ?? 0) + 1; // Etapa 20.2: cuenta para la meta "cambio exacto a N clientes"
     }
 
     if (c?.mystery) this._mysteryReport(c, result);
@@ -924,7 +925,7 @@ export class Checkout {
   }
 
   _emptyStats() {
-    return { served: 0, items: 0, sales: 0, cost: 0, cash: 0, overLoss: 0, shortGain: 0, angry: 0, waste: 0 };
+    return { served: 0, items: 0, sales: 0, cost: 0, cash: 0, overLoss: 0, shortGain: 0, angry: 0, waste: 0, exact: 0 };
   }
 
   _emitStats() {
