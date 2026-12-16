@@ -452,3 +452,15 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   `VENDOR_CONFIG` (primer día, cada cuántos días, hora en que se va, descuentos). Ofertas con semilla del día
   (`seeded`), clic en el carrito en Mercado → `.vendor` (tarjeta dibujada). Lo comprado: bodega o `progress.placeDecor`.
 - **Tutorial** v2 (`settings.tutorialDone === 2`): compra muebles → pide → mete cajas → surte → abre → cobra.
+
+### Etapa 20.1 — Tutorial guiado, Día 1 y la noche (2026-12-15)
+- `src/ui/Tutorial.js` (versión 3): pasos cortos de una sola acción. Cada paso tiene `target` (un botón por selector
+  o un punto 3D, como las cajas) y un aro `.tu-spot` que oscurece lo demás, late y lleva una manita; la tarjeta se pone
+  del lado contrario. El reloj se pausa (`dayCycle.pause('tutorial')`) y se esconde todo el tutorial.
+  Al terminar sale "Día N" en grande con **Abrir tienda**; al cerrar el ticket del día 1 (`summary:closed`) sale
+  "La noche" con qué hacer para el día siguiente (`settings.nightTipDone`).
+- Eventos nuevos: `os:app` (JunoOS, qué app se abrió) y `summary:closed` (DaySummary).
+  `OrderApp.prefill(packs, supplier)` llena el pedido inicial; `ShopApp.setTab(tab)`.
+- Letrero: la cámara se acerca viendo el lado de antes, `OpenSign.hold` retrasa el volteo y `Store.holdDoorClosed`
+  deja la puerta quieta durante la cinemática (el letrero cuelga de la hoja).
+- Volumen general un 20 % más bajo (`SFX_VOLUME` en sfx.js y `MASTER_VOLUME` en Music.js).

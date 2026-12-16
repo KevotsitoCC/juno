@@ -244,6 +244,7 @@ export class HUD {
     if (pc !== this._pc) this.root.classList.toggle('is-pc', (this._pc = pc));
     this.dialog.update(dt);
     this.bubbles.update(dt);
+    this.tutorial.update(); // el aro del tutorial sigue a su objetivo
   }
 
   _tilt(dir) {

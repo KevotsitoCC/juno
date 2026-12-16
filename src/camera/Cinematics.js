@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 
 const SUNRISE = 3.4; // s: de noche a mañana
-const SIGN_HOLD = 1.5; // s mirando el letrero mientras se voltea
+// Letrero (Etapa 20): se acerca viendo "CERRADO", se voltea a "ABIERTO", lo deja ver y se aleja.
+const SIGN_IN = 0.9; // s de acercamiento
+const SIGN_SHOW = 0.45; // s viendo el lado de antes
+const SIGN_AFTER = 1.7; // s viendo el lado nuevo
 
 /**
  * Cinemáticas cortas en la vista Mercado (Etapa 16):
@@ -78,8 +81,18 @@ export class Cinematics {
     const p = sign.getWorldPosition(new THREE.Vector3());
     p.y -= 0.12;
     this.game.cameraRig.setLookOffset(0, 0);
-    this.game.cameraRig.goTo({ position: [p.x + 0.35, p.y + 0.15, p.z + 1.7], target: p.toArray(), fov: 34 }, { duration: 0.7 });
-    this._play({ duration: 0.7 + SIGN_HOLD, update: () => {}, end: () => this._back(0.9) });
+    this.game.openSign.hold = SIGN_IN + SIGN_SHOW; // no se voltea hasta que la cámara llegue
+    this.game.store.holdDoorClosed = true; // el letrero cuelga de la puerta: que no se abra mientras lo vemos
+    this.game.store.setDoorOpen(false);
+    this.game.cameraRig.goTo({ position: [p.x + 0.2, p.y + 0.08, p.z + 1.15], target: p.toArray(), fov: 30 }, { duration: SIGN_IN });
+    this._play({
+      duration: SIGN_IN + SIGN_SHOW + SIGN_AFTER,
+      update: () => {},
+      end: () => {
+        this.game.store.holdDoorClosed = false;
+        this._back(1.3);
+      },
+    });
   }
 
   update(dt) {

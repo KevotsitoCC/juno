@@ -1541,3 +1541,59 @@ canvas.is-scrubbing { cursor: none !important; }
 .vendor-list button { font: inherit; font-size: 17px; padding: 4px 10px; border: 2px solid #3a2a1a; border-radius: 8px; background: #f6c344; cursor: pointer; box-shadow: 2px 2px 0 #3a2a1a; }
 .vendor-list button:disabled { background: #ddd; cursor: default; box-shadow: none; }
 .vendor-msg { margin: 8px 0 0; min-height: 1.2em; font-size: 18px; color: #2e8f5a; }
+
+/* ---------------------------------------------------------------- Tutorial guiado (Etapa 20) */
+/* Tarjeta grande y corta. Va arriba al centro, o abajo si el objetivo está arriba (.is-top = el objetivo está abajo). */
+#ui-root .hud-tutorial.hud-tutorial.hud-tutorial {
+  position: fixed; z-index: 90; left: 50%; right: auto; top: auto; bottom: 28px; margin: 0; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 28px)); padding: 18px 22px; gap: 16px; align-items: center;
+  border-width: 4px; box-shadow: 0 8px 0 var(--ink), 0 18px 40px rgba(0,0,0,.35);
+}
+#ui-root .hud-tutorial.hud-tutorial.is-top { top: 22px; bottom: auto; }
+#ui-root .hud-tutorial.hud-tutorial.is-center { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.hud-tutorial.is-entering { animation: tu-in .3s cubic-bezier(.3,1.5,.6,1); }
+@keyframes tu-in { from { opacity: 0; scale: .9; } }
+.hud-tutorial .tu-art { width: 84px; height: 84px; }
+.hud-tutorial .tu-body h3 { font-size: 26px; line-height: 1.1; margin: 4px 0 6px; }
+.hud-tutorial .tu-text { font-size: 18px; line-height: 1.35; margin: 0 0 10px !important; }
+.tu-dots { display: flex; gap: 5px; margin: 0 !important; }
+.tu-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(29,43,54,.18); }
+.tu-dots i.is-done { background: #4caf6a; }
+.tu-dots i.is-now { background: var(--accent); scale: 1.35; }
+.tu-skip { background: none; border: 0; color: var(--ink-soft); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: .7; margin-right: auto; }
+.tu-skip:hover { opacity: 1; }
+.tu-actions .tu-next { font-size: 18px; padding: 10px 22px; }
+
+/* Aro que resalta lo que hay que tocar: oscurece todo lo demás (no bloquea los clics). */
+.tu-spot {
+  position: fixed; z-index: 89; pointer-events: none !important; border-radius: 14px;
+  box-shadow: 0 0 0 4px #ffd36e, 0 0 0 9999px rgba(15, 18, 30, .55);
+  transition: left .18s, top .18s, width .18s, height .18s;
+}
+.tu-spot[hidden] { display: none; }
+.tu-spot::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 4px solid #ffd36e; animation: tu-ring 1.1s ease-out infinite; }
+@keyframes tu-ring { to { inset: -22px; opacity: 0; } }
+.tu-hand { pointer-events: none; position: absolute; left: 50%; bottom: 100%; font-size: 40px; translate: -50% -4px; animation: tu-hand .8s ease-in-out infinite alternate; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+.tu-spot.is-low .tu-hand { bottom: auto; top: 100%; rotate: 180deg; }
+@keyframes tu-hand { to { translate: -50% -16px; } }
+
+/* Durante el tutorial el reloj no corre: se esconde. */
+#ui-root.is-tutorial .hud-clock-slot { visibility: hidden; }
+
+/* Pantallas grandes: "Día 1" y "La noche". */
+.tu-big { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(15,18,30,.6); animation: os-fade .3s ease-out; }
+.tu-big-card {
+  width: min(560px, calc(100vw - 32px)); text-align: center; padding: 26px 30px 24px;
+  background: var(--paper); border: 4px solid var(--ink); border-radius: var(--radius);
+  box-shadow: 0 10px 0 var(--ink), 0 24px 60px rgba(0,0,0,.4); animation: tu-in .45s cubic-bezier(.3,1.5,.6,1);
+}
+.tu-big small { display: block; color: var(--accent); font-weight: 900; letter-spacing: 2px; text-transform: uppercase; font-size: 14px; }
+.tu-big h2 { margin: 2px 0 8px; font-size: 64px; line-height: 1; }
+.tu-big.is-day h2 { font-size: 96px; animation: tu-day 1s cubic-bezier(.3,1.6,.5,1) both .15s; }
+@keyframes tu-day { from { scale: .3; opacity: 0; rotate: -8deg; } }
+.tu-big p { font-size: 18px; margin: 0 0 14px; }
+.tu-big .hud-action { width: auto; margin: 4px auto 0; font-size: 20px; padding: 12px 28px; }
+.tu-big.is-night .tu-big-card { background: #2a2f4a; color: #f4efe2; border-color: #12142a; box-shadow: 0 10px 0 #12142a, 0 24px 60px rgba(0,0,0,.5); }
+.tu-big.is-night small { color: #ffd36e; }
+.tu-night { text-align: left; font-size: 17px; line-height: 1.4; margin: 0 auto 14px; padding-left: 24px; max-width: 440px; }
+.tu-night li { margin-bottom: 6px; }

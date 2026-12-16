@@ -24,6 +24,7 @@ const AMBIENCE = [
 ];
 // De noche (DayCycle.night) los pájaros se apagan y entran los grillos (loop en buffer: sin hueco al repetir).
 const NIGHT_AMBIENCE = { file: 'ambience/crickets.mp3', gain: 0.8 };
+const MASTER_VOLUME = 0.8; // Etapa 20: música y ambiente un poquito más bajos
 const SAMPLES = { doorbell: 'sfx/doorbell.flac' };
 
 /** Mezcla de cada lugar: volumen de cada capa y qué tan abierto está el filtro de la tienda (Hz). */
@@ -178,7 +179,7 @@ export class Music {
   _applyVolume() {
     if (!this.ready) return;
     const on = this.settings.get('music') !== false;
-    this.master.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.3);
+    this.master.gain.setTargetAtTime(on ? MASTER_VOLUME : 0, this.ctx.currentTime, 0.3);
   }
 
   /** Loop sin hueco (AudioBuffer): para ambientes cortos que se repiten mucho. */

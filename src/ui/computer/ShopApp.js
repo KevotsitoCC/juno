@@ -41,6 +41,11 @@ export class ShopApp {
     for (const ev of ['wallet:changed', 'progress:changed', 'market:status', 'furniture:added']) game.events.on(ev, () => this.el.isConnected && this.refresh());
   }
 
+  setTab(tab) {
+    this.tab = tab;
+    if (this.el.isConnected) this.refresh();
+  }
+
   refresh() {
     const { progress, wallet, dayCycle } = this.game;
     this.el.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === this.tab));

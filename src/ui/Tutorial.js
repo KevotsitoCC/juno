@@ -1,145 +1,275 @@
+import * as THREE from 'three';
 import { ICONS } from './illustrations.js';
+import { SFX } from '../audio/sfx.js';
 
 /**
- * Tutorial guiado de la primera partida (capa educativa).
- * Cada paso es una tarjeta: los de lectura esperan "Siguiente" (con el reloj en pausa),
- * los de acción esperan a que el jugador haga la cosa (abrir, cobrar, pedir…).
- * Se puede saltar; al terminarlo se guarda en Settings (tutorialDone) y no vuelve a salir.
+ * Tutorial guiado de la primera partida (Etapa 20, rehecho a petición del equipo).
+ *
+ *  - Pasos cortos: un título grande, una frase y una cosa que hacer.
+ *  - Lo que hay que tocar se RESALTA: el resto de la pantalla se oscurece, un aro late encima
+ *    y una manita lo señala. El objetivo puede ser un botón (selector CSS) o algo del mundo 3D
+ *    (se proyecta a la pantalla cada frame). La tarjeta se pone del lado contrario para no taparlo.
+ *  - El reloj se detiene durante TODO el tutorial y se esconde.
+ *  - Al terminar sale en grande "Día 1" con el botón para abrir la tienda.
+ *  - La primera noche (al cerrar el ticket del día 1) sale una tarjeta de qué hacer antes del día 2.
+ *
+ * Pasos: { title, text, art?, target?(game) → Element | THREE.Vector3 | null, wait?, when?(payload, game),
+ *          skip?(game) (ya está hecho: se salta), enter?(game), next? (botón en vez de esperar) }
+ * Se guarda en Settings: tutorialDone = TUTORIAL_VERSION, nightTipDone = true.
  */
-/** Etapa 20: el tutorial cambió (la tienda empieza vacía); quien terminó el anterior lo vuelve a ver. */
-const TUTORIAL_VERSION = 2;
+const TUTORIAL_VERSION = 3;
+
+const $ = (sel) => document.querySelector(sel);
+const view = (g) => g.views.current?.id;
+const look = (g) => g.views.current?.activeLook?.id;
+const osOpen = (g, id) => !!g.computer?.os?.windows?.has(id);
+/** Ya tiene mercancía (en la bodega, en los muebles o en cajas afuera). */
+const hasStock = (g) => g.supplier.crates.length > 0 || [...g.inventory.backstock.values()].some((n) => n > 0) || [...g.inventory.sections.values()].some((s) => s.qty > 0);
 
 const STEPS = [
+  { art: 'market', title: '¡Bienvenido a JUNO!', text: 'Tu tiendita está <b>vacía</b>. Te guío paso a paso para abrir tu primer día.', next: '¡Vamos!' },
+
+  // 1. Muebles
+  { title: 'Entra a la tienda', text: 'Toca <b>Entrar a la tienda</b>.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
+  { title: 'Voltea a la derecha', text: 'Ahí está la <b>computadora</b> de la tienda.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
+  { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
+  { title: 'Abre MueblesYa', text: 'Es la tienda de muebles.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
   {
-    art: 'market',
-    title: '¡Bienvenido a JUNO!',
-    text: 'Eres dueño de una tiendita de barrio que <b>está vacía</b>. Tienes el dinero justo para un estante, un refri y los primeros productos. Cada producto tiene un <b>costo</b> (lo que pagas al proveedor) y un <b>precio</b> (lo que cobras). La diferencia es tu <b>ganancia</b>.',
-    next: 'Siguiente',
-  },
-  {
-    art: 'restock',
-    title: 'Compra tus primeros muebles',
-    text: 'Entra a la tienda y, en la caja, voltea a la derecha: la <b>computadora</b>. Abre <b>MueblesYa</b> y compra un <b>Estante doble</b> y un <b>Refrigerador</b>. Llegan al momento; luego los puedes acomodar en el <b>Plano</b>.',
+    title: 'Compra un Estante doble',
+    text: 'Ahí acomodas latas y abarrotes.',
+    enter: (g) => g.computer.os.apps.shop.setTab('furniture'),
+    target: () => $('.shop [data-buy="shelf"]'),
     wait: 'progress:bought',
-    when: (_, game) => game.progress.count('shelf') > 0 && game.progress.count('fridge') > 0,
+    when: (_, g) => g.progress.count('shelf') > 0,
+    skip: (g) => g.progress.count('shelf') > 0,
   },
   {
-    art: 'restock',
-    title: 'Pide mercancía',
-    text: 'En la compu abre <b>Mayorista</b> y pide <b>2 paquetes</b> de cada producto de tus muebles con <b>El Rápido</b> (llega hoy). Ojo: ese dinero ya no es tuyo hasta que lo vendas.',
-    wait: 'supplier:changed', // El Rápido entrega al momento; el Mayorista mañana
-    when: (_, game) => game.supplier.crates.length > 0 || game.supplier.pendingOrders.length > 0,
+    title: 'Ahora un Refrigerador',
+    text: 'Para los refrescos y el agua.',
+    enter: (g) => g.computer.os.apps.shop.setTab('furniture'),
+    target: () => $('.shop [data-buy="fridge"]'),
+    wait: 'progress:bought',
+    when: (_, g) => g.progress.count('fridge') > 0,
+    skip: (g) => g.progress.count('fridge') > 0,
   },
+
+  // 2. Mercancía
+  { title: 'Abre el Mayorista', text: 'Ahí compras lo que vas a vender.', target: () => $('.os-icon[data-app="order"]'), wait: 'os:app', when: ({ id }) => id === 'order', skip: (g) => osOpen(g, 'order') || hasStock(g) },
   {
-    art: 'market',
+    title: 'Compra tu mercancía',
+    text: 'Ya te llené el pedido: <b>2 paquetes</b> de cada producto. Toca <b>Comprar</b>.',
+    enter: (g) => g.computer.os.apps.order.prefill(2, 'rapido'),
+    target: () => $('.oa-buy'),
+    wait: 'supplier:changed',
+    when: (_, g) => g.supplier.crates.length > 0,
+    skip: hasStock,
+  },
+  { title: 'Sal de la computadora', text: 'Toca <b>Salir</b>.', target: () => $('.os-power'), wait: 'computer:close', skip: (g) => !g.computer.isOpen },
+  { title: 'Sal a la calle', text: 'Las cajas llegaron <b>afuera</b>.', target: () => $('.hud-exit'), wait: 'view:changed', when: (_, g) => view(g) === 'market', skip: (g) => view(g) === 'market' },
+  {
     title: 'Mete las cajas',
-    text: 'Las cajas llegan <b>afuera de la tienda</b>. Haz clic en cada una para meterla a tu bodega.',
-    wait: 'supplier:received',
+    text: 'Toca <b>cada caja</b> para meterla a tu bodega.',
+    target: (g) => g.supplier.crates[0]?.object.getWorldPosition(new THREE.Vector3()).setY(0.5) ?? null,
+    wait: 'supplier:changed',
+    when: (_, g) => g.supplier.crates.length === 0,
+    skip: (g) => g.supplier.crates.length === 0,
   },
+
+  // 3. Surtir
+  { title: 'Entra otra vez', text: 'Ahora a llenar los muebles.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
+  { title: 'Voltea a la computadora', text: 'A la derecha.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
+  { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
+  { title: 'Abre Estantes', text: 'Ves qué tan llenos están tus muebles.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
   {
-    art: 'restock',
-    title: 'Surte tus muebles',
-    text: 'En la compu abre <b>Estantes</b>, elige un mueble y dale <b>Reponer</b>: lo de la bodega pasa a los estantes, donde los clientes lo ven.',
-    wait: 'inventory:changed',
-    when: (_, game) => [...game.inventory.sections.values()].some((s) => s.qty > 0),
-  },
-  {
-    art: 'market',
-    title: 'Abre la tienda',
-    text: 'Haz clic en el letrerito <b>ABIERTO / CERRADO</b> que cuelga en la puerta (o en el botón <b>Abrir tienda</b> de abajo). Ojo: el reloj corre aunque esté cerrada.',
-    wait: 'market:status',
-    when: ({ isOpen }) => isOpen,
-  },
-  {
-    art: 'cashier',
-    title: 'Ve a la caja',
-    text: 'Cuando un cliente llegue al mostrador te avisaremos. Entra a la vista <b>Cajero</b> (tecla <kbd>2</kbd>).',
+    title: 'Elige un mueble',
+    text: 'Tócalo en el mapa y luego <b>Reponer aquí</b>.',
+    target: () => $('.os-win-shelves .sh-go') ?? $('.os-win-shelves .smap'),
     wait: 'view:changed',
-    when: ({ view }) => view.id === 'cashier',
+    when: (_, g) => view(g) === 'restock',
+    skip: (g) => view(g) === 'restock',
   },
   {
-    art: 'cashier',
-    title: 'Cobra y da el cambio',
-    text: 'Arrastra cada producto a la bolsa. Luego mira abajo (<kbd>S</kbd>) para abrir la caja y da el cambio: <b>pago − total</b>. Si das de más, pierdes dinero.',
-    wait: 'checkout:sale',
+    title: 'Llénalo',
+    text: 'Toca <b>Reponer este mueble</b>: lo de la bodega pasa al estante.',
+    target: () => $('.hud-dock.is-restock .hud-action.is-primary'),
+    wait: 'inventory:changed',
+    when: (_, g) => [...g.inventory.sections.values()].some((s) => s.qty > 0),
   },
   {
-    art: 'manage',
-    title: '¡Primera venta!',
-    text: 'Abre tu <b>Libreta</b> (botón abajo a la derecha o tecla <kbd>L</kbd>): ahí están tus metas del día, tus números y los conceptos que vas descubriendo.',
-    wait: 'notebook:open',
-    next: 'Después',
-  },
-  {
-    art: 'restock',
-    title: 'Mantén la tienda surtida',
-    text: 'Con lo que ganes, compra más en <b>MueblesYa</b>: más estantes, y aparatos (microondas, garrafón, cafetera) para que los clientes te pidan comida. Los primeros días llegan pocos clientes; con <b>reputación</b> llegan más y el mayorista te fía más. Algunos días pasa <b>Don Chuy</b> con su carrito y ofertas.',
-    next: '¡A vender!',
+    title: 'Llena los demás',
+    text: 'Usa el <b>mapa</b> para ir a cada mueble (y a la otra cara del estante) y repón.',
+    target: () => $('.hud-dock.is-restock .smap'),
+    next: '¡Listo!',
   },
 ];
 
 export class Tutorial {
   constructor(root, game) {
+    this.root = root;
     this.game = game;
     this.index = -1;
     this._off = null;
     this.el = document.createElement('aside');
     this.el.className = 'hud-tutorial';
     this.el.hidden = true;
-    root.appendChild(this.el);
+    this.spot = document.createElement('div');
+    this.spot.className = 'tu-spot';
+    this.spot.hidden = true;
+    this.spot.innerHTML = '<span class="tu-hand" aria-hidden="true">👇</span>';
+    root.append(this.spot, this.el);
+    this._v = new THREE.Vector3();
+    // Primera noche: al cerrar el ticket del día 1, qué hacer antes de mañana.
+    game.events.on('summary:closed', () => {
+      if (game.dayCycle.day === 1 && game.dayCycle.dayOver && !game.settings.get('nightTipDone')) this.showNight();
+    });
   }
 
   get active() {
     return this.index >= 0;
   }
 
-  /** Empieza solo si el jugador no lo ha terminado antes. */
+  /** Empieza solo si el jugador no lo ha terminado (o cambió de versión). */
   maybeStart() {
     if (this.game.settings.get('tutorialDone') !== TUTORIAL_VERSION) this.start();
   }
 
   start() {
+    this.root.classList.add('is-tutorial');
     this._go(0);
   }
 
-  finish() {
+  finish({ skipped = false } = {}) {
     this._off?.();
     this._off = null;
     this.index = -1;
     this.el.hidden = true;
+    this.spot.hidden = true;
+    this.root.classList.remove('is-tutorial');
     this.game.dayCycle.pause('tutorial', false);
     this.game.settings.set('tutorialDone', TUTORIAL_VERSION);
+    const dc = this.game.dayCycle;
+    if (!skipped && dc.day === 1 && !dc.isOpen && !dc.dayOver) this.showDay();
   }
 
   _go(i) {
     this._off?.();
     this._off = null;
     if (i >= STEPS.length) return this.finish();
-    this.index = i;
     const step = STEPS[i];
-    // Los pasos de solo lectura detienen el reloj para leer con calma.
-    this.game.dayCycle.pause('tutorial', !step.wait);
+    if (step.skip?.(this.game)) return this._go(i + 1);
+    this.index = i;
+    step.enter?.(this.game);
+    this.game.dayCycle.pause('tutorial', true); // el reloj no corre en todo el tutorial
     this.el.innerHTML = `
-      <div class="tu-art">${ICONS[step.art] ?? ''}</div>
+      ${step.art ? `<div class="tu-art">${ICONS[step.art] ?? ''}</div>` : ''}
       <div class="tu-body">
-        <p class="tu-step">Paso ${i + 1} de ${STEPS.length}</p>
+        <p class="tu-dots" aria-label="Paso ${i + 1} de ${STEPS.length}">${STEPS.map((_, k) => `<i class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"></i>`).join('')}</p>
         <h3>${step.title}</h3>
-        <p>${step.text}</p>
+        <p class="tu-text">${step.text}</p>
         <div class="tu-actions">
-          <button type="button" class="hud-action is-subtle tu-skip">Saltar tutorial</button>
-          ${step.next ? `<button type="button" class="hud-action is-primary tu-next">${step.next}</button>` : '<span class="tu-wait">Esperando a que lo hagas…</span>'}
+          <button type="button" class="tu-skip">Saltar tutorial</button>
+          ${step.next ? `<button type="button" class="hud-action is-primary tu-next">${step.next}</button>` : ''}
         </div>
       </div>`;
     this.el.hidden = false;
+    this.el.classList.toggle('is-center', !step.target);
     this.el.classList.remove('is-entering');
     void this.el.offsetWidth;
     this.el.classList.add('is-entering');
-    this.el.querySelector('.tu-skip').addEventListener('click', () => this.finish());
-    this.el.querySelector('.tu-next')?.addEventListener('click', () => this._go(i + 1));
+    this.el.querySelector('.tu-skip').addEventListener('click', () => this.finish({ skipped: true }));
+    this.el.querySelector('.tu-next')?.addEventListener('click', () => {
+      SFX.click();
+      this._go(i + 1);
+    });
     if (step.wait) {
       this._off = this.game.events.on(step.wait, (payload) => {
-        if (!step.when || step.when(payload ?? {}, this.game)) queueMicrotask(() => this.index === i && this._go(i + 1));
+        if (!step.when || step.when(payload ?? {}, this.game)) queueMicrotask(() => this.index === i && (SFX.sparkle(), this._go(i + 1)));
       });
     }
+    this.update();
+  }
+
+  /** Cada frame: mueve el aro al objetivo (los botones cambian, las ventanas se arrastran, la cámara se mueve). */
+  update() {
+    if (this.index < 0) return;
+    const step = STEPS[this.index];
+    let rect = null;
+    const t = step.target?.(this.game);
+    if (t instanceof Element && t.getClientRects().length && !t.closest('[hidden]')) {
+      const r = t.getBoundingClientRect();
+      rect = { x: r.left, y: r.top, w: r.width, h: r.height };
+    } else if (t?.isVector3) {
+      const p = this._v.copy(t).project(this.game.cameraRig.camera);
+      if (p.z < 1) {
+        const x = (p.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-p.y * 0.5 + 0.5) * window.innerHeight;
+        rect = { x: x - 45, y: y - 45, w: 90, h: 90 };
+      }
+    }
+    this.spot.hidden = !rect;
+    if (rect) {
+      const pad = 8;
+      Object.assign(this.spot.style, { left: `${rect.x - pad}px`, top: `${rect.y - pad}px`, width: `${rect.w + pad * 2}px`, height: `${rect.h + pad * 2}px` });
+      this.spot.classList.toggle('is-low', rect.y < 90); // la manita va abajo si el objetivo está hasta arriba
+    }
+    // La tarjeta va del lado contrario al objetivo.
+    const low = rect && rect.y + rect.h / 2 > window.innerHeight * 0.5;
+    this.el.classList.toggle('is-top', !!low);
+  }
+
+  // ------------------------------------------------------------------ Pantallas grandes
+
+  _big(html, cls = '') {
+    const el = document.createElement('section');
+    el.className = `tu-big ${cls}`;
+    el.innerHTML = `<div class="tu-big-card">${html}</div>`;
+    this.root.appendChild(el);
+    return el;
+  }
+
+  /** "DÍA 1" en grande al terminar el tutorial, con el botón para abrir la tienda. */
+  showDay() {
+    const g = this.game;
+    g.dayCycle.pause('tutorial', true);
+    SFX.sparkle();
+    const el = this._big(
+      `<small>Tu tienda está lista</small>
+       <h2>Día ${g.dayCycle.day}</h2>
+       <p>Abre la tienda y atiende a tus primeros clientes. Hoy vendrán poquitos.</p>
+       <button type="button" class="hud-action is-primary is-big tu-open">Abrir tienda</button>`,
+      'is-day',
+    );
+    el.querySelector('.tu-open').addEventListener('click', () => {
+      el.remove();
+      g.dayCycle.pause('tutorial', false);
+      const open = () => {
+        if (g.screenTransition.active) return requestAnimationFrame(open);
+        if (!g.dayCycle.isOpen) g.dayCycle.open(); // con el acercamiento al letrero (Cinematics)
+      };
+      if (g.computer.isOpen) g.computer.close();
+      if (view(g) !== 'market') g.views.switchTo('market');
+      requestAnimationFrame(open);
+    });
+  }
+
+  /** La primera noche: qué hacer para prepararse para el día siguiente. */
+  showNight() {
+    const g = this.game;
+    g.settings.set('nightTipDone', true);
+    const el = this._big(
+      `<small>Terminó tu primer día</small>
+       <h2>La noche</h2>
+       <p>De noche no llegan clientes: es para <b>prepararte</b> para mañana.</p>
+       <ol class="tu-night">
+         <li><b>Banco:</b> mira cuánto ganaste hoy.</li>
+         <li><b>Mayorista:</b> pide lo que se acabó. El Mayorista del Centro es más barato y llega mañana.</li>
+         <li><b>Estantes:</b> llena lo que quedó vacío.</li>
+         <li><b>MueblesYa:</b> si te alcanza, compra otro mueble o un aparato.</li>
+       </ol>
+       <p>Cuando estés listo, toca <b>Empezar día ${g.dayCycle.day + 1}</b>.</p>
+       <button type="button" class="hud-action is-primary is-big tu-ok">¡Entendido!</button>`,
+      'is-night',
+    );
+    el.querySelector('.tu-ok').addEventListener('click', () => el.remove());
   }
 }

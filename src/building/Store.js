@@ -234,6 +234,7 @@ export class Store {
 
   /** Abre o cierra la puerta automática (animado en update). */
   setDoorOpen(open) {
+    if (this.holdDoorClosed) open = false; // Etapa 20: la cinemática del letrero (cuelga de la hoja) la quiere quieta
     this._doorTarget = open ? 1 : 0;
   }
 

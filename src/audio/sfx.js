@@ -7,6 +7,7 @@
 let ctx = null;
 let sfxOut = null; // volumen general de los efectos (se apaga desde Ajustes)
 let sfxOn = true;
+const SFX_VOLUME = 0.8; // Etapa 20: todo un poquito más bajo
 
 /** AudioContext compartido (también lo usa la música). */
 export function audio() {
@@ -15,7 +16,7 @@ export function audio() {
     if (!AC) return null;
     ctx = new AC();
     sfxOut = ctx.createGain();
-    sfxOut.gain.value = sfxOn ? 1 : 0;
+    sfxOut.gain.value = sfxOn ? SFX_VOLUME : 0;
     sfxOut.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
@@ -29,7 +30,7 @@ export function sfxOutput() {
 
 export function setSfxEnabled(on) {
   sfxOn = !!on;
-  if (sfxOut) sfxOut.gain.setTargetAtTime(sfxOn ? 1 : 0, ctx.currentTime, 0.05);
+  if (sfxOut) sfxOut.gain.setTargetAtTime(sfxOn ? SFX_VOLUME : 0, ctx.currentTime, 0.05);
 }
 
 /** Tono corto con envolvente (frecuencia en Hz, duración en s). */

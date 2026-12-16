@@ -56,6 +56,7 @@ export class OpenSign {
     this.angle = Math.PI; // π = se ve "CERRADO" desde afuera
     this.target = Math.PI;
     this.swing = 0;
+    this.hold = 0; // s que espera antes de voltearse (la cinemática primero se acerca)
     this.plate.rotation.y = this.angle;
 
     game.events.on('market:status', ({ isOpen }) => this.set(isOpen));
@@ -101,6 +102,11 @@ export class OpenSign {
 
   update(dt) {
     if (!this.plate) return;
+    if (this.hold > 0) {
+      this.hold -= dt;
+      if (this.hold <= 0) this.swing = 1;
+      return;
+    }
     const diff = this.target - this.angle;
     if (Math.abs(diff) > 0.001) this.angle += diff * Math.min(1, dt * 7);
     else this.angle = this.target;

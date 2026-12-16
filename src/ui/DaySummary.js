@@ -125,7 +125,9 @@ export class DaySummary {
 
   close() {
     clearTimeout(this._timer);
+    const was = !this.el.hidden;
     this.el.hidden = true;
+    if (was) this.game.events.emit('summary:closed', {}); // Etapa 20: la primera noche sale la explicación
     this.el.classList.remove('is-torn');
   }
 }

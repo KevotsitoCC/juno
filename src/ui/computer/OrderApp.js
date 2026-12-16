@@ -182,6 +182,14 @@ export class OrderApp {
     buy.textContent = over ? 'Pasa tu límite' : total && !wallet.canAfford(total) ? 'No alcanza' : sup.delivery === 'now' ? 'Comprar' : 'Comprar (mañana)';
   }
 
+  /** Tutorial (Etapa 20): llena el pedido con N paquetes de cada producto que ya acomodas en tus muebles. */
+  prefill(packs, supplierId) {
+    this.packs.clear();
+    for (const id of this.game.inventory.carriedProducts()) this.packs.set(id, packs);
+    if (supplierId) this.supplierId = supplierId;
+    if (this.el.isConnected) this.refresh();
+  }
+
   _buy() {
     if (!this.game.supplier.order(this._lines(), this.supplierId)) return;
     this.packs.clear();

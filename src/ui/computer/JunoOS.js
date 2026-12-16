@@ -135,7 +135,11 @@ export class JunoOS {
     SFX.click();
     if (id === 'plan') return this.computer.launch('manage');
     if (id === 'notebook') return this.game.hud.notebook.open();
-    if (this.windows.has(id)) return this._focus(id);
+    if (this.windows.has(id)) {
+      this._focus(id);
+      this.game.events.emit('os:app', { id });
+      return;
+    }
     const app = this.apps[id];
     const el = document.createElement('section');
     el.className = `os-win os-win-${id}`;
@@ -155,6 +159,7 @@ export class JunoOS {
     app.refresh();
     this._focus(id);
     this._renderTasks();
+    this.game.events.emit('os:app', { id }); // Etapa 20: el tutorial sabe qué app abriste
   }
 
   closeApp(id) {
