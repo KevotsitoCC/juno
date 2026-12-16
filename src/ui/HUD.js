@@ -11,6 +11,8 @@ import { Notices } from './Notices.js';
 import { CheckoutPanel } from './CheckoutPanel.js';
 import { SpeechBubbles } from './SpeechBubbles.js';
 import { DialogBox } from './DialogBox.js';
+import { CashierCoach } from './CashierCoach.js';
+import { OrderTickets } from './OrderTickets.js';
 import { ShelfPanel } from './ShelfPanel.js';
 import { SignEditor } from './SignEditor.js';
 import { formatMoney } from '../data/money.js';
@@ -97,6 +99,8 @@ export class HUD {
     this.notices = new Notices(root.querySelector('.hud-notices'), game);
     this.checkoutPanel = new CheckoutPanel(root, game);
     this.dialog = new DialogBox(root, game);
+    this.coach = new CashierCoach(root, game); // Etapa 20.2: instrucciones de la caja en las primeras ventas
+    this.tickets = new OrderTickets(root, game); // Etapa 20.2: tickets con dibujitos de los calentables
     this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game, this.dialog);
     this.dialog.onAway = (c, text, mood) => this.bubbles.say(c, text, mood);
     this.shelfPanel = new ShelfPanel(root, game);
@@ -243,6 +247,7 @@ export class HUD {
     const pc = !!this.game.computer?.isOpen; // con la compu abierta no se ven "Salir" ni la libreta
     if (pc !== this._pc) this.root.classList.toggle('is-pc', (this._pc = pc));
     this.dialog.update(dt);
+    this.coach.update(dt);
     this.bubbles.update(dt);
     this.tutorial.update(); // el aro del tutorial sigue a su objetivo
   }

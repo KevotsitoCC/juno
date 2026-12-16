@@ -33,7 +33,7 @@ from zfight import separate_coplanar  # noqa: E402
 # --------------------------------------------------------------------------- Atlas
 
 ATLAS = 2048      # ancho
-ROWS = 6          # filas de 4 cuadros → alto 2560 (WebGL2 acepta tamaños no potencia de 2)
+ROWS = 7          # filas de 4 cuadros → alto 3584 (WebGL2 acepta tamaños no potencia de 2). Etapa 20.2: +1 fila (ropa)
 ATLAS_H = ROWS * 512
 TILE = 512
 GUTTER = 16  # orilla repetida alrededor de cada cuadro (evita costuras con mipmaps)
@@ -380,6 +380,45 @@ def paint_cream_plastic():
     return scratches(img, 25, hexc(0xd9d0bb), length=(6, 30), seed=40)
 
 
+def paint_gingham():
+    """Tela de cuadritos azul y blanco (mandil de Don Chuy), con hilo y un poco de mugre."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32)
+    step = INNER / 8
+    a = ((xx // step) % 2).astype(np.float32)
+    b = ((yy // step) % 2).astype(np.float32)
+    k = (a + b)[..., None]  # 0 blanco, 1 azul claro (mezcla), 2 azul
+    white, mid, blue = hexc(0xf4f1e8), hexc(0x8fb2dd), hexc(0x3f6fb5)
+    img = np.where(k == 0, white, np.where(k == 1, mid, blue))
+    weave = (np.sin(xx * 1.7) * np.sin(yy * 1.7))[..., None] * 0.04
+    img = np.clip((img + weave) * (1 + (fbm(INNER, 5, 3, seed=61)[..., None] - 0.5) * 0.08), 0, 1)
+    return spots(img, fbm(INNER, 3, 3, seed=62), 0.78, hexc(0xb8a98a), soft=0.2)
+
+
+def paint_suit():
+    """Lana azul marino con raya de gis (saco del agente)."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32)
+    img = colorize(hexc(0x2c3550), fbm(INNER, 8, 3, seed=63), 0.12)
+    stripe = (np.abs((xx % (INNER / 6)) - 2) < 1.6)[..., None]
+    img = np.where(stripe, img * 0.6 + hexc(0x8a93ad) * 0.4, img)
+    twill = (np.sin((xx + yy) * 0.9) * 0.035)[..., None]
+    return np.clip(img + twill, 0, 1)
+
+
+def paint_tie():
+    """Corbata roja con rayas diagonales doradas."""
+    yy, xx = np.mgrid[0:INNER, 0:INNER].astype(np.float32)
+    img = colorize(hexc(0xc0392b), fbm(INNER, 6, 3, seed=64), 0.1)
+    d = ((xx + yy) % (INNER / 5)) < INNER / 26
+    return np.where(d[..., None], hexc(0xf2c14e), img)
+
+
+def paint_leather():
+    """Piel café del portafolio: poros, brillo gastado y orilla más oscura."""
+    img = colorize(hexc(0x7a4a2a), fbm(INNER, 16, 3, seed=65), 0.22)
+    img = spots(img, fbm(INNER, 5, 3, seed=66), 0.72, hexc(0x9c6a42), soft=0.3)
+    return scratches(img, 18, hexc(0x5a341c), length=(10, 50), seed=67)
+
+
 # Índice: (pintor, metros por repetición (u, v) o None = se ajusta a la cara)
 TILES = [
     (paint_teal_paint, (0.5, 0.5)),    # 0  pintura turquesa gastada (postes)
@@ -405,6 +444,11 @@ TILES = [
     (paint_snack_sign, None),          # 20 letrero BOTANAS
     (paint_wicker, (0.3, 0.3)),        # 21 mimbre (canastas)
     (paint_produce_sign, None),        # 22 pizarrón FRUTAS Y VERDURAS
+    (paint_cream_plastic, (0.5, 0.5)), # 23 (libre: repite el plástico crema)
+    (paint_gingham, (0.22, 0.22)),     # 24 tela de cuadritos (mandil)
+    (paint_suit, (0.4, 0.4)),          # 25 lana con raya de gis (saco)
+    (paint_tie, (0.12, 0.12)),         # 26 corbata
+    (paint_leather, (0.4, 0.4)),       # 27 piel (portafolio)
 ]
 
 
@@ -599,6 +643,193 @@ def make_shelf():
             p.box(3.58, 0.04, 0.36, y=y, z=s * 0.264, tile=1)
             lip = '+z' if s > 0 else '-z'
             p.box(3.58, 0.055, 0.012, y=y - 0.012, z=s * (0.264 + 0.186), tile=1, faces={lip: 14})
+    return p
+
+
+def make_wall_shelf():
+    """Repisa de pared (2×1, Etapa 20.2): el mueble chico de arranque, de UN solo lado.
+    Va con la espalda contra la pared; frente hacia +Z. Repisas: y = 0.15, 0.6, 1.05; z = 0.04
+    (igual que createWallShelf). Piezas: zoclo oscuro, tablero perforado atrás, costados de lámina
+    verde despintada, tres repisas de metal con su tira de precios y un copete de madera arriba."""
+    p = Piece('wall_shelf')
+    p.box(1.9, 0.15, 0.46, z=0.0, tile=3, faces={'+y': 1})  # zoclo
+    p.box(1.84, 1.55, 0.04, y=0.15, z=-0.2, tile=0, faces={'+z': 2})  # tablero perforado (solo de frente)
+    for sx in (-0.93, 0.93):
+        p.box(0.05, 1.62, 0.46, x=sx, tile=0)  # costados
+    for y in (0.15, 0.6, 1.05):
+        p.box(1.8, 0.04, 0.36, y=y, z=0.04, tile=1)
+        p.box(1.8, 0.055, 0.012, y=y - 0.012, z=0.04 + 0.186, tile=1, faces={'+z': 14})  # tira de precios
+    p.box(1.9, 0.16, 0.05, y=1.62, z=-0.19, tile=15)  # copete de madera
+    p.box(1.94, 0.03, 0.08, y=1.78, z=-0.18, tile=5)  # moldura de arriba
+    return p
+
+
+def make_rep_dolly():
+    """Diablito del agente de productos (Etapa 20.2). Frente hacia +Z (la calle).
+    Dos largueros de metal, pala abajo, dos ruedas atrás (octágono de dos cajas), manija arriba
+    y tres cajas de cartón de distinto tamaño (la de arriba un poco chueca). El letrero es de código."""
+    p = Piece('rep_dolly')
+    for x in (-0.22, 0.22):
+        p.box(0.04, 1.25, 0.04, x=x, y=0.06, z=-0.18, tile=1, rot=(-0.12, 0, 0))  # largueros (un poco inclinados)
+    p.box(0.5, 0.025, 0.28, y=0.04, z=-0.02, tile=1)  # pala
+    p.box(0.5, 0.04, 0.04, y=0.62, z=-0.24, tile=1)  # travesaño
+    p.box(0.52, 0.05, 0.05, y=1.27, z=-0.33, tile=5)  # manija
+    for x in (-0.3, 0.3):
+        for a in (0.0, math.pi / 4):
+            p.box(0.22, 0.22, 0.05, x=x, y=0.0, z=-0.2, tile=3, rot=(0, 0, a))
+        p.box(0.06, 0.06, 0.07, x=x, y=0.08, z=-0.2, tile=1)
+    carton(p, 0.46, 0.3, 0.3, 0, 0.065, 0.0, 0.0)
+    carton(p, 0.42, 0.26, 0.28, 0.01, 0.365, -0.01, 0.06)
+    carton(p, 0.34, 0.2, 0.24, -0.02, 0.625, 0.0, -0.12)
+    return p
+
+
+# ------------------------------------------------------------- Ropa de los vendedores (Etapa 20.2)
+# Los vendedores usan el MISMO frijolito que los clientes (characters/customer.glb), con ropa encima.
+# Medidas del personaje ya escalado a 1.5 m, parado en el origen y mirando a +Z (las toma de su malla):
+BODY_CY, BODY_RY, BODY_R = 0.7225, 0.4176, 0.259  # cuerpo: elipsoide (centro y, radio alto, radio)
+HEAD_CY, HEAD_R = 1.328, 0.171                    # cabeza: esfera
+# En el juego cada pieza se pega a un hueso (cabeza o espalda) y se mueve con la animación.
+
+
+def ellipsoid_band(p, y0, y1, a0, a1, off, tile, cy=BODY_CY, ry=BODY_RY, rr=BODY_R, seg=18, rows=4):
+    """Tira de tela pegada a un elipsoide: alturas y0..y1, ángulos a0..a1 (0 = frente, +X a la derecha).
+    off = separación de la piel (que no se encime). Es una "cáscara" de una cara, como una prenda."""
+    p._gid += 1
+    su, sv = TILES[tile][1] or (1.0, 1.0)
+
+    def r_at(y):
+        t = (y - cy) / ry
+        return rr * math.sqrt(max(0.0, 1 - t * t)) + off
+
+    na = max(1, round(seg * (a1 - a0) / (2 * math.pi)))
+    ys = [y0 + (y1 - y0) * k / rows for k in range(rows + 1)]
+    for j in range(rows):
+        ya, yb = ys[j], ys[j + 1]
+        ra, rb = r_at(ya), r_at(yb)
+        v0 = (ya / sv) % 1
+        v1 = min(1, v0 + (yb - ya) / sv)
+        for i in range(na):
+            b0 = a0 + (a1 - a0) * i / na
+            b1 = a0 + (a1 - a0) * (i + 1) / na
+            pts = [
+                (math.sin(b0) * ra, ya, math.cos(b0) * ra),
+                (math.sin(b1) * ra, ya, math.cos(b1) * ra),
+                (math.sin(b1) * rb, yb, math.cos(b1) * rb),
+                (math.sin(b0) * rb, yb, math.cos(b0) * rb),
+            ]
+            u0 = ((b0 - a0) * rr / su) % 1
+            u1 = min(1, u0 + (b1 - b0) * max(ra, rb) / su)
+            p._quad(pts, [tile_uv(tile, u0, v0), tile_uv(tile, u1, v0), tile_uv(tile, u1, v1), tile_uv(tile, u0, v1)])
+
+
+def head_band(p, y0, y1, a0, a1, off, tile, rows=3):
+    ellipsoid_band(p, y0, y1, a0, a1, off, tile, cy=HEAD_CY, ry=HEAD_R, rr=HEAD_R, seg=16, rows=rows)
+
+
+def body_z(y, x=0.0, off=0.0):
+    """Qué tan adelante está la panza (z) a esa altura y, para pegar cosas al frente."""
+    t = (y - BODY_CY) / BODY_RY
+    r = BODY_R * math.sqrt(max(0.0, 1 - t * t)) + off
+    return math.sqrt(max(0.0, r * r - x * x))
+
+
+def make_chuy_head():
+    """Don Chuy, cabeza: sombrero de palma (ala ancha con la orilla levantada, copa y listón rojo)
+    y un bigotote de cepillo con las puntas caídas. Origen = pies del personaje; se pega al hueso Head."""
+    p = Piece('chuy_head')
+    top = HEAD_CY + HEAD_R  # coronilla (1.499)
+    brim_y = top - 0.075
+    p.prism(0.31, 0.3, 0.022, seg=14, y=brim_y, tile=21)                    # ala
+    p.prism(0.335, 0.31, 0.04, seg=14, y=brim_y + 0.022, tile=21, open_top=True)  # orilla levantada
+    p.prism(0.115, 0.15, 0.14, seg=10, y=brim_y + 0.02, tile=21, cap=21)     # copa
+    p.prism(0.142, 0.152, 0.035, seg=10, y=brim_y + 0.025, tile=9, open_top=True)  # listón rojo
+    # Bigote: tres bloques que siguen la curva de la cara + dos puntas caídas.
+    my = HEAD_CY - 0.05
+    zf = math.sqrt(HEAD_R ** 2 - 0.05 ** 2)
+    p.box(0.07, 0.034, 0.03, y=my, z=zf + 0.004, tile=5)
+    for sx in (-1, 1):
+        p.box(0.05, 0.03, 0.03, x=sx * 0.05, y=my - 0.004, z=zf - 0.012, tile=5, rot=(0, sx * 0.5, sx * -0.25))
+        p.box(0.022, 0.05, 0.022, x=sx * 0.078, y=my - 0.045, z=zf - 0.03, tile=5, rot=(0, sx * 0.7, sx * 0.15))
+    return p
+
+
+def make_chuy_body():
+    """Don Chuy, cuerpo: mandil de cuadritos (falda + peto con bolsa), cintas a la cintura
+    y paliacate rojo al cuello con su nudo al frente. Se pega al hueso Espalda."""
+    p = Piece('chuy_body')
+    ellipsoid_band(p, 0.36, 0.74, -1.25, 1.25, 0.012, 24, rows=5)   # falda del mandil
+    ellipsoid_band(p, 0.74, 0.98, -0.55, 0.55, 0.014, 24, rows=3)   # peto
+    ellipsoid_band(p, 0.735, 0.765, 0, 2 * math.pi, 0.02, 19, rows=1)  # cinta de la cintura (crema)
+    ellipsoid_band(p, 0.36, 0.375, -1.25, 1.25, 0.016, 19, rows=1)  # dobladillo
+    # Bolsa del mandil (con un lápiz asomado: vende y apunta).
+    zb = body_z(0.55, off=0.022)
+    p.box(0.16, 0.1, 0.012, x=0.04, y=0.5, z=zb, tile=24, rot=(-0.33, 0, 0))
+    p.box(0.012, 0.07, 0.012, x=0.09, y=0.56, z=zb - 0.006, tile=14, rot=(-0.33, 0, 0.2))
+    # Paliacate al cuello y su nudo.
+    ellipsoid_band(p, 1.0, 1.085, 0, 2 * math.pi, 0.022, 9, rows=2)
+    zn = body_z(1.0, off=0.03)
+    p.box(0.09, 0.09, 0.02, y=0.94, z=zn, tile=9, rot=(-0.6, 0, math.pi / 4))
+    p.box(0.035, 0.035, 0.03, y=1.0, z=zn + 0.005, tile=9)
+    return p
+
+
+def make_rep_head():
+    """Agente, cabeza: copete engominado (casquete + mechón al frente) y lentes de armazón grueso."""
+    p = Piece('rep_head')
+    head_band(p, HEAD_CY + 0.06, HEAD_CY + HEAD_R, 0, 2 * math.pi, 0.012, 5, rows=3)  # casquete de pelo
+    head_band(p, HEAD_CY - 0.02, HEAD_CY + 0.06, 1.2, 2 * math.pi - 1.2, 0.012, 5, rows=2)  # nuca y patillas
+    # Copete: dos bloques encimados que salen hacia la frente (ladeado, como recién peinado con gel).
+    p.box(0.17, 0.05, 0.1, x=-0.015, y=HEAD_CY + 0.1, z=0.11, tile=5, rot=(0.55, 0.1, 0.1))
+    p.box(0.12, 0.04, 0.07, x=-0.03, y=HEAD_CY + 0.125, z=0.145, tile=5, rot=(0.8, 0.15, 0.15))
+    # Lentes: dos marcos cuadrados (4 barritas c/u), puente y patitas hacia las orejas.
+    ly = HEAD_CY + 0.005
+    for sx in (-1, 1):
+        cx = sx * 0.058
+        zf = math.sqrt(max(0.0, HEAD_R ** 2 - cx * cx)) + 0.006
+        ry = sx * -0.34
+        for (w, h, x, y) in ((0.075, 0.012, cx, ly + 0.025), (0.075, 0.012, cx, ly - 0.037), (0.012, 0.062, cx - 0.032, ly - 0.031), (0.012, 0.062, cx + 0.032, ly - 0.031)):
+            p.box(w, h, 0.012, x=x, y=y, z=zf, tile=5, rot=(0, ry, 0))
+        p.box(0.012, 0.012, 0.15, x=sx * 0.155, y=ly + 0.02, z=0.04, tile=5, rot=(0, sx * 0.25, 0))  # patita
+    p.box(0.03, 0.01, 0.012, y=ly + 0.012, z=HEAD_R + 0.006, tile=5)  # puente
+    return p
+
+
+def make_rep_body():
+    """Agente, cuerpo: saco de raya de gis abotonado abajo y abierto en V arriba (se ve la camisa),
+    corbata roja, dos botones, solapas y gafete con listón. Se pega al hueso Espalda."""
+    p = Piece('rep_body')
+    v = 0.42  # medio ancho de la V del cuello (radianes)
+    ellipsoid_band(p, 0.40, 0.80, 0, 2 * math.pi, 0.014, 25, rows=5)          # saco abajo (cerrado)
+    ellipsoid_band(p, 0.80, 1.08, v, 2 * math.pi - v, 0.014, 25, rows=4)      # saco arriba (abierto en V)
+    ellipsoid_band(p, 0.80, 1.08, -v, v, 0.008, 19, rows=4)                   # camisa
+    ellipsoid_band(p, 0.40, 0.42, 0, 2 * math.pi, 0.018, 3, rows=1)           # dobladillo oscuro
+    # Solapas: dos tiras inclinadas sobre la orilla de la V.
+    for sx in (-1, 1):
+        x = sx * 0.075
+        p.box(0.03, 0.26, 0.012, x=x, y=0.8, z=body_z(0.93, x, 0.024), tile=3, rot=(-0.32, sx * 0.3, sx * -0.28))
+    # Corbata: nudo + cuerpo que baja pegado a la camisa y se mete al saco.
+    p.box(0.045, 0.04, 0.03, y=1.03, z=body_z(1.05, off=0.012), tile=26)
+    p.box(0.055, 0.2, 0.012, y=0.82, z=body_z(0.92, off=0.02), tile=26, rot=(-0.3, 0, 0))
+    for y in (0.6, 0.7):
+        p.box(0.025, 0.025, 0.012, y=y, z=body_z(y + 0.012, off=0.022), tile=5)  # botones
+    # Gafete en el pecho izquierdo (del personaje) con su listón.
+    gx = -0.11
+    gz = body_z(0.92, gx, 0.026)
+    p.box(0.07, 0.05, 0.008, x=gx, y=0.86, z=gz, tile=19, rot=(-0.3, -0.45, 0))
+    p.box(0.07, 0.012, 0.009, x=gx, y=0.9, z=gz + 0.002, tile=9, rot=(-0.3, -0.45, 0))
+    return p
+
+
+def make_rep_briefcase():
+    """Portafolio de piel parado junto al agente: caja, orilla cosida, broches de metal y asa."""
+    p = Piece('rep_briefcase')
+    p.box(0.36, 0.27, 0.1, tile=27)
+    p.box(0.37, 0.02, 0.105, y=0.17, tile=3)  # costura / tapa
+    for sx in (-1, 1):
+        p.box(0.035, 0.03, 0.012, x=sx * 0.1, y=0.165, z=0.055, tile=1)  # broches
+        p.box(0.02, 0.06, 0.03, x=sx * 0.06, y=0.27, tile=3)  # postes del asa
+    p.box(0.14, 0.022, 0.032, y=0.32, tile=3)  # asa
     return p
 
 
@@ -1198,6 +1429,10 @@ def main():
     make_desk_drawer().build(mats)  # cajones del escritorio (se abren con clic)
     make_notebook_prop().build(mats)  # libreta 3D del mostrador
     make_vendor_cart().build(mats)  # carrito del vendedor ambulante (Etapa 20)
+    make_wall_shelf().build(mats)  # repisa de pared de arranque (Etapa 20.2)
+    make_rep_dolly().build(mats)  # diablito del agente de productos nuevos (Etapa 20.2)
+    for make in (make_chuy_head, make_chuy_body, make_rep_head, make_rep_body, make_rep_briefcase):
+        make().build(mats)  # ropa de los vendedores (Etapa 20.2): se pega a los huesos del cliente
     for make in (make_prep_microwave, make_prep_coffee, make_prep_stand, make_prep_water):
         make().build(mats)  # aparatos de la vista de servicio (Etapa 19)
     path = os.path.join(out_dir, 'store_kit.glb')

@@ -237,7 +237,7 @@ export class Checkout {
 
   /**
    * Si falta contestar, avisa (sonido + el panel tiembla) y regresa true para que la acción no se haga.
-   * Se usa antes de escanear, preparar, tomar dinero del cajón y entregar el cambio.
+   * Se usa antes de tomar dinero del cajón y entregar el cambio (Etapa 20.2: escanear y preparar ya no se bloquean).
    */
   needsAnswer() {
     if (!this.awaitingAnswer) return false;
@@ -265,7 +265,7 @@ export class Checkout {
 
   /** Clic en un aparato: prepara el siguiente calentable que le toca. */
   prepare(device) {
-    if (this.phase !== 'bagging' || this.needsAnswer()) return false;
+    if (this.phase !== 'bagging') return false;
     if (device === 'coffee' && this.coffee) return false; // el café se sirve a mano (CoffeeStation)
     // Si ya está listo, el clic lo saca del aparato.
     const ready = this.orders.find((o) => o.state === 'ready' && o.product.prep.device === device);
@@ -907,7 +907,7 @@ export class Checkout {
       scanned: this.items.filter((it) => it.scanned).length,
       scannedTotal: this.scannedTotal,
       bagged: this.items.filter((it) => it.bagged).length,
-      orders: this.orders.map((o) => ({ name: o.wants ? describeCoffee(o).replace(/^un /, '') : o.product.name, price: o.product.price, state: o.state, t: Math.max(0, o.t), device: PREP_DEVICES[o.product.prep.device].label, coffee: !!o.wants })),
+      orders: this.orders.map((o) => ({ id: o.product.id, wants: o.wants ? { ...o.wants } : null, cook: o.product.prep.cook ?? 0, dur: o.product.prep.seconds ?? 3, deviceId: o.product.prep.device, name: o.wants ? describeCoffee(o).replace(/^un /, '') : o.product.name, price: o.product.price, state: o.state, t: Math.max(0, o.t), device: PREP_DEVICES[o.product.prep.device].label, coffee: !!o.wants })),
       coffeeHint: (this.service ?? this.coffee)?.hint(this._look) ?? null,
       question: this.question && { text: this.question.q.text, answers: this.question.q.answers.map((a) => a.text), answered: this.question.answered },
       total: this.total,

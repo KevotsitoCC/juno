@@ -17,7 +17,7 @@
 
 export const STORAGE_TYPES = {
   refrigerated: { label: 'Refrigerador', furniture: ['fridge'] },
-  shelf: { label: 'Estante normal', furniture: ['shelf'] },
+  shelf: { label: 'Estante normal', furniture: ['shelf', 'wall_shelf'] },
   snack_rack: { label: 'Estante de papitas y dulces', furniture: ['snack_rack'] },
   produce: { label: 'Canastas de frutas y verduras', furniture: ['produce_stand'] },
   prep: { label: 'Se prepara en la caja', furniture: [] },

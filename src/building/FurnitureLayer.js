@@ -39,7 +39,7 @@ export class FurnitureLayer {
   }
 
   /** Tipos de mueble que el jugador puede mover y girar. */
-  static MOVABLE = new Set(['fridge', 'shelf', 'snack_rack', 'produce_stand', 'trash_bin']);
+  static MOVABLE = new Set(['fridge', 'shelf', 'wall_shelf', 'snack_rack', 'produce_stand', 'trash_bin']);
 
   /**
    * Mueve o gira un mueble interior (sin reconstruirlo: conserva sus productos).

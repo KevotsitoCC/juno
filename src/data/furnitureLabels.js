@@ -2,6 +2,7 @@
 export const FURNITURE_LABELS = {
   fridge: 'Refrigerador',
   shelf: 'Estante',
+  wall_shelf: 'Repisa',
   snack_rack: 'Estante de papitas y dulces',
   produce_stand: 'Canastas',
   trash_bin: 'Bote de basura',

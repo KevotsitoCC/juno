@@ -13,7 +13,7 @@ import { SFX } from '../audio/sfx.js';
  *  - Al terminar sale en grande "Día 1" con el botón para abrir la tienda.
  *  - La primera noche (al cerrar el ticket del día 1) sale una tarjeta de qué hacer antes del día 2.
  *
- * Pasos: { title, text, art?, target?(game) → Element | THREE.Vector3 | null, wait?, when?(payload, game),
+ * Pasos: { title, text, art?, away?(game) (esconde la tarjeta), target?(game) → Element | THREE.Vector3 | null, wait?, when?(payload, game),
  *          skip?(game) (ya está hecho: se salta), enter?(game), next? (botón en vez de esperar) }
  * Se guarda en Settings: tutorialDone = TUTORIAL_VERSION, nightTipDone = true.
  */
@@ -29,19 +29,28 @@ const hasStock = (g) => g.supplier.crates.length > 0 || [...g.inventory.backstoc
 const STEPS = [
   { art: 'market', title: '¡Bienvenido a JUNO!', text: 'Tu tiendita está <b>vacía</b>. Te guío paso a paso para abrir tu primer día.', next: '¡Vamos!' },
 
+  // 0. Tu tienda (Etapa 20.2: lo primero es hacerla tuya)
+  {
+    title: 'Ponle nombre a tu tienda',
+    text: 'Toca <b>Letrero</b>: escribe el nombre, elige colores y dibuja. Luego <b>Aplicar al letrero</b>.',
+    target: (g) => (g.hud.signEditor.el.hidden ? $('.hud-dock.is-market .is-soft') : null),
+    away: (g) => !g.hud.signEditor.el.hidden, // con el taller abierto, la tarjeta se quita del camino
+    wait: 'sign:changed',
+  },
+
   // 1. Muebles
   { title: 'Entra a la tienda', text: 'Toca <b>Entrar a la tienda</b>.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
   { title: 'Voltea a la derecha', text: 'Ahí está la <b>computadora</b> de la tienda.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
   { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
   { title: 'Abre MueblesYa', text: 'Es la tienda de muebles.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
   {
-    title: 'Compra un Estante doble',
-    text: 'Ahí acomodas latas y abarrotes.',
+    title: 'Compra una Repisa de pared',
+    text: 'Es chica y de un lado: ahí van las latas.',
     enter: (g) => g.computer.os.apps.shop.setTab('furniture'),
-    target: () => $('.shop [data-buy="shelf"]'),
+    target: () => $('.shop [data-buy="wall_shelf"]'),
     wait: 'progress:bought',
-    when: (_, g) => g.progress.count('shelf') > 0,
-    skip: (g) => g.progress.count('shelf') > 0,
+    when: (_, g) => g.progress.count('wall_shelf') + g.progress.count('shelf') > 0,
+    skip: (g) => g.progress.count('wall_shelf') + g.progress.count('shelf') > 0,
   },
   {
     title: 'Ahora un Refrigerador',
@@ -97,7 +106,7 @@ const STEPS = [
   },
   {
     title: 'Llena los demás',
-    text: 'Usa el <b>mapa</b> para ir a cada mueble (y a la otra cara del estante) y repón.',
+    text: 'Usa el <b>mapa</b> para ir a cada mueble. Toca una repisa para elegir <b>qué va ahí</b> y su <b>etiqueta</b> para cambiar el precio.',
     target: () => $('.hud-dock.is-restock .smap'),
     next: '¡Listo!',
   },
@@ -116,7 +125,9 @@ export class Tutorial {
     this.spot.className = 'tu-spot';
     this.spot.hidden = true;
     this.spot.innerHTML = '<span class="tu-hand" aria-hidden="true">👇</span>';
-    root.append(this.spot, this.el);
+    // El aro va fuera de #ui-root: en celular la interfaz tiene zoom 0.62 y el aro se encogía y caía fuera de lugar.
+    document.body.appendChild(this.spot);
+    root.appendChild(this.el);
     this._v = new THREE.Vector3();
     // Primera noche: al cerrar el ticket del día 1, qué hacer antes de mañana.
     game.events.on('summary:closed', () => {
@@ -194,6 +205,8 @@ export class Tutorial {
     if (this.index < 0) return;
     const step = STEPS[this.index];
     let rect = null;
+    this.el.classList.toggle('is-away', !!step.away?.(this.game));
+    if (this.game.screenTransition.active || this.game.cinematic) return void (this.spot.hidden = true);
     const t = step.target?.(this.game);
     if (t instanceof Element && t.getClientRects().length && !t.closest('[hidden]')) {
       const r = t.getBoundingClientRect();
@@ -236,6 +249,7 @@ export class Tutorial {
       `<small>Tu tienda está lista</small>
        <h2>Día ${g.dayCycle.day}</h2>
        <p>Abre la tienda y atiende a tus primeros clientes. Hoy vendrán poquitos.</p>
+       <p>En la caja te voy diciendo qué hacer, arriba, en tus primeras ventas.</p>
        <button type="button" class="hud-action is-primary is-big tu-open">Abrir tienda</button>`,
       'is-day',
     );
@@ -265,6 +279,7 @@ export class Tutorial {
          <li><b>Mayorista:</b> pide lo que se acabó. El Mayorista del Centro es más barato y llega mañana.</li>
          <li><b>Estantes:</b> llena lo que quedó vacío.</li>
          <li><b>MueblesYa:</b> si te alcanza, compra otro mueble o un aparato.</li>
+         <li><b>El agente de productos</b> pasa cada 3 días: solo él vende lo que el Mayorista no tiene.</li>
        </ol>
        <p>Cuando estés listo, toca <b>Empezar día ${g.dayCycle.day + 1}</b>.</p>
        <button type="button" class="hud-action is-primary is-big tu-ok">¡Entendido!</button>`,

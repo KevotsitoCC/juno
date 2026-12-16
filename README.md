@@ -146,4 +146,16 @@ Etapa 20 (progresión, versión 0.20.0):
 - Vendedor ambulante: Don Chuy llega el día 2 y luego cada 3 días hasta las 3 pm, con ofertas de un solo día.
 - Tutorial nuevo para la tienda vacía (sale otra vez aunque ya hayas hecho el anterior).
 
+Etapa 20.1 y 20.2 (versión 0.20.2):
+- Tutorial guiado: resalta lo que hay que tocar, el reloj se detiene; empieza en el taller del letrero.
+  Al terminar sale "Día 1" en grande y la primera noche explica cómo prepararte. Funciona en celular.
+- Se arranca con una **repisa de pared** chica (un solo lado) y el refri; el Mayorista solo vende lo básico.
+- **Agente de productos** (días 3, 6, 9…): solo él vende los productos que el Mayorista no maneja.
+- En Reponer: toca una repisa para elegir qué producto va ahí y su etiqueta para cambiar el precio.
+- Contestar al cliente ya no bloquea escanear (solo el cambio). "Partida nueva" vuelve a mostrar el tutorial.
+- Se arregló arrastrar productos en la caja. Al atender ya no hay tarjeta: las preguntas salen en el diálogo del
+  cliente. Los precios del refri se ven y sus puertas se quedan abiertas al reponer. "Modo reto" está en Ajustes.
+- La tarjeta de la venta desapareció: en tus primeras 3 ventas un globito te dice qué hacer. Los calentables salen en
+  tickets con dibujitos. MueblesYa tiene iconos pixelados. Don Chuy y el agente usan el modelo de los clientes con ropa.
+
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

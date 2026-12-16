@@ -1508,6 +1508,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .shop-card { border: 1.5px solid #9aa4b1; background: #f7f8fa; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
 .shop-card.is-owned { background: #e6f7f5; border-color: #3fa7a0; }
 .shop-icon { font-style: normal; font-size: 34px; line-height: 1; }
+.shop-icon svg { display: block; width: 48px; height: 48px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(29, 43, 54, 0.25)); }
 .shop-card b { font-size: 15px; }
 .shop-card p { margin: 0; font-size: 12px; color: #4b5563; }
 .shop-card .shop-unlocks { color: #0b3a8c; font-weight: 700; }
@@ -1597,3 +1598,133 @@ canvas.is-scrubbing { cursor: none !important; }
 .tu-big.is-night small { color: #ffd36e; }
 .tu-night { text-align: left; font-size: 17px; line-height: 1.4; margin: 0 auto 14px; padding-left: 24px; max-width: 440px; }
 .tu-night li { margin-bottom: 6px; }
+#ui-root .hud-tutorial.hud-tutorial.is-away { opacity: 0; pointer-events: none; }
+
+/* ---------------------------------------------------------------- Globito de la repisa (Etapa 20.2) */
+.shelf-pop {
+  position: fixed; z-index: 80; width: 250px; max-height: min(360px, calc(100vh - 16px)); overflow: auto;
+  background: var(--paper, #fffaf0); color: var(--ink, #1d2b36); border: 3px solid var(--ink, #1d2b36); border-radius: 14px;
+  box-shadow: 0 5px 0 var(--ink, #1d2b36), 0 14px 30px rgba(0,0,0,.3); padding: 10px 12px;
+  font: 600 14px system-ui, sans-serif; animation: tu-in .2s cubic-bezier(.3,1.5,.6,1);
+}
+.shelf-pop[hidden] { display: none; }
+.sp-pop-title { margin: 0 0 8px; font-size: 16px; font-weight: 900; }
+.sp-pop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.sp-pop-list button {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer;
+  padding: 7px 10px; border: 2px solid rgba(29,43,54,.18); border-radius: 9px; background: #fff; font: inherit; color: inherit; text-align: left;
+}
+.sp-pop-list button:hover { border-color: var(--ink, #1d2b36); background: #fff7d6; }
+.sp-pop-list button.is-on { border-color: #4caf6a; background: #e9f8ee; }
+.sp-pop-list i { color: #d99a00; font-style: normal; }
+.sp-pop-list small { font-size: 12px; color: #2f7a4a; white-space: nowrap; }
+.sp-pop-list small.is-none { color: #b0463a; }
+.sp-pop-hint { margin: 8px 0 0; font-size: 12px; opacity: .7; }
+.sp-pop-price { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.sp-pop-price button {
+  width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--ink, #1d2b36); background: #fff; font: 900 24px system-ui; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink, #1d2b36);
+}
+.sp-pop-price button:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 var(--ink, #1d2b36); }
+.sp-pop-price button:disabled { opacity: .35; cursor: default; }
+.sp-pop-price strong { font-size: 30px; min-width: 80px; text-align: center; }
+.sp-pop-price strong.is-high { color: #c0392b; }
+.sp-pop-price strong.is-low { color: #c08a00; }
+.sp-pop-link { background: none; border: 0; padding: 0; font: inherit; color: #2f6fb0; text-decoration: underline; cursor: pointer; }
+.sp-pop-profit { margin: 4px 0 0; font-size: 13px; color: #2f7a4a; }
+.sp-pop-profit.is-loss { color: #c0392b; }
+
+/* ---------------------------------------------------------------- Respuestas junto al diálogo (Etapa 20.2) */
+/* Van dentro de la caja de diálogo, debajo de la pregunta; la caja baja para no tapar el escáner. */
+#ui-root .hud-dialog.has-answers { bottom: 12px; }
+#ui-root.is-asking .hud-tilt-zone.is-down { display: none; }
+.hud-answers {
+  display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 4px; pointer-events: auto !important;
+}
+.hud-answers[hidden] { display: none; }
+.hud-answers button {
+  display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 9px 16px 9px 10px; border: 0; border-radius: 4px;
+  background: #fff4e0; color: #2a1d45; font: 700 16px/1.2 ui-monospace, 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  box-shadow: 0 0 0 3px #2a1d45, 0 6px 0 3px #2a1d45; transition: transform .08s;
+}
+.hud-answers button:hover { background: #ffe08a; transform: translateY(-3px); }
+.hud-answers button:active { transform: translateY(2px); }
+.hud-answers b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 3px; background: #ff7eb6; color: #2a1d45; font-size: 13px; }
+.hud-answers.is-nudge { animation: ans-nudge .45s; }
+@keyframes ans-nudge { 20%, 60% { translate: -10px 0; } 40%, 80% { translate: 10px 0; } }
+/* La tarjeta de la venta, cuando sale (calentables o cobrar), más chica. */
+.hud-checkout.is-compact .co-head { display: none; }
+.hud-checkout .co-mode[hidden], .hud-checkout .co-row[hidden], .hud-checkout .co-items[hidden] { display: none; }
+
+/* Dinero en la mano al dar el cambio (Etapa 20.2: reemplaza a la tarjeta de la venta) */
+.hud-hand {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6;
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  background: #fff8e8; color: #2a1d45; font: 700 14px/1 var(--font-ui, system-ui); box-shadow: 0 0 0 3px #2a1d45, 0 5px 0 3px #2a1d45;
+}
+.hud-hand[hidden] { display: none; }
+.hud-hand b { font-size: 20px; color: #2e8f5a; }
+.hud-hand kbd { padding: 2px 6px; border-radius: 4px; background: #2a1d45; color: #fff; font: 700 11px/1.2 ui-monospace, monospace; }
+.hud-hand i { font-style: normal; opacity: .55; }
+.hud-hand:hover i { opacity: 1; }
+
+/* ------------------------------------------------- Entrenador de la caja (Etapa 20.2) */
+.hud-coach {
+  position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 6; pointer-events: none !important;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
+  max-width: min(460px, calc(100vw - 340px)); padding: 10px 16px 8px 12px; border-radius: 14px;
+  background: #fff8e8; color: #2a1d45; box-shadow: 0 0 0 3px #2a1d45, 0 6px 0 3px #2a1d45;
+  font: 600 15px/1.3 var(--font-ui, system-ui);
+}
+.hud-coach[hidden] { display: none; }
+.hud-coach::after { /* piquito hacia abajo */
+  content: ''; position: absolute; left: 50%; bottom: -12px; width: 16px; height: 16px; margin-left: -8px;
+  background: #fff8e8; box-shadow: 3px 3px 0 0 #2a1d45; transform: rotate(45deg);
+}
+.cc-icon { grid-row: span 2; font-style: normal; font-size: 28px; line-height: 1; }
+.cc-text { margin: 0; }
+.cc-text b { color: #c2410c; }
+.cc-count { font-size: 11px; opacity: .55; }
+.hud-coach.is-pop { animation: cc-pop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes cc-pop { from { transform: translate(-50%, -8px) scale(.9); opacity: 0; } }
+
+/* ------------------------------------------------- Tickets de pedido (Etapa 20.2) */
+.hud-tickets { position: absolute; right: 18px; top: 132px; z-index: 5; pointer-events: none !important; }
+.hud-tickets[hidden] { display: none; }
+.tk-rail { height: 8px; margin: 0 -8px; border-radius: 4px; background: linear-gradient(#c9d2da, #8a9aa6); box-shadow: 0 0 0 2px #2a1d45; }
+.tk-list { display: flex; flex-direction: row-reverse; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tk {
+  position: relative; width: 92px; padding: 16px 8px 18px; margin-top: -2px; text-align: center;
+  background: #fffdf4; color: #2a1d45; box-shadow: 2px 3px 0 rgba(42, 29, 69, 0.25);
+  /* orilla de abajo cortada en zigzag, como papel de comanda */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 90% 100%, 80% calc(100% - 6px), 70% 100%, 60% calc(100% - 6px), 50% 100%, 40% calc(100% - 6px), 30% 100%, 20% calc(100% - 6px), 10% 100%, 0 calc(100% - 6px));
+  transform-origin: 50% 0; animation: tk-in .45s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i) * 80ms);
+  background-image: repeating-linear-gradient(transparent 0 15px, rgba(74, 163, 223, 0.12) 15px 16px);
+}
+@keyframes tk-in { from { transform: translateY(-30px) rotate(-8deg); opacity: 0; } }
+.tk-pin { position: absolute; left: 50%; top: -1px; width: 22px; height: 10px; margin-left: -11px; border-radius: 0 0 4px 4px; background: #e85d4a; box-shadow: 0 0 0 2px #2a1d45; }
+.tk-num { position: absolute; left: 6px; top: 10px; font: 800 11px/1 ui-monospace, monospace; opacity: .5; }
+.tk-food { display: block; width: 62px; height: 62px; margin: 0 auto; }
+.tk-device { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; }
+.tk-device svg { width: 30px; height: 30px; }
+.tk-secs { font: 800 13px/1 ui-monospace, monospace; padding: 2px 4px; border-radius: 4px; background: #2a1d45; color: #7fe0a8; }
+.tk-extras { display: flex; justify-content: center; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
+.tk-extras li { position: relative; width: 24px; height: 24px; }
+.tk-extras svg { width: 24px; height: 24px; }
+.tk-extras li.is-no { opacity: .35; }
+.tk-extras li.is-no::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 3px; margin-top: -1.5px; background: #e85d4a; transform: rotate(-35deg); border-radius: 2px; }
+.tk-bar { display: block; height: 8px; margin: 6px 4px 0; border-radius: 4px; background: #e5e1d6; box-shadow: inset 0 0 0 2px #2a1d45; overflow: hidden; }
+.tk-bar i { display: block; height: 100%; width: 0; background: #f6c344; transition: width .25s linear; }
+.tk.is-cooking .tk-food { animation: tk-wiggle .6s ease-in-out infinite; }
+@keyframes tk-wiggle { 50% { transform: rotate(4deg) scale(1.04); } }
+.tk-stamp {
+  position: absolute; left: 50%; top: 84px; padding: 2px 6px; border: 3px solid #2e8f5a; border-radius: 6px; color: #2e8f5a;
+  font: 900 15px/1 var(--font-ui, system-ui); transform: translateX(-50%) rotate(-14deg); background: rgba(255, 253, 244, 0.85);
+  animation: tk-stamp .35s cubic-bezier(.3, 1.8, .5, 1) both;
+}
+.tk-stamp.is-done { font-size: 26px; }
+.tk.is-ready { animation: tk-in .45s both, tk-swing 1.2s ease-in-out .45s infinite; }
+.tk.is-done { opacity: .45; }
+@keyframes tk-stamp { from { transform: translateX(-50%) rotate(-14deg) scale(2.2); opacity: 0; } }
+@keyframes tk-swing { 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
+@media (max-height: 500px) { .hud-tickets { top: 96px; } .tk { width: 76px; } .tk-food { width: 48px; height: 48px; } }

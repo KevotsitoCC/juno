@@ -8,12 +8,12 @@ const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 /** Altura del modelo GLB del cliente en el juego (m). */
-const GLB_HEIGHT = 1.5;
+export const GLB_HEIGHT = 1.5;
 /**
  * El GLB del equipo camina hacia su +X (medido con la animación Walk: el pie apoyado se queda atrás).
  * Este giro lo deja mirando a +Z, la convención del juego. Antes era +π/2 y caminaban de espaldas.
  */
-const GLB_FACING = -Math.PI / 2;
+export const GLB_FACING = -Math.PI / 2;
 /** Mientras el cajero lo atiende, la paciencia baja a este ritmo. */
 const SERVED_PATIENCE_RATE = 0.25;
 /** Velocidad de la animación de caminar respecto a su duración original. */

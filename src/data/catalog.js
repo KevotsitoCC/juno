@@ -10,36 +10,39 @@
  * Precios en pesos. Equilibrio: un día normal deja ~$300–600; el primer aparato se junta en 2–3 días.
  */
 export const CATALOG = [
-  // Muebles
+  // Muebles (Etapa 20.2: los productos de arranque son solo los de BASE_PRODUCTS; lo demás lo vende el agente)
+  {
+    id: 'wall_shelf', kind: 'furniture', type: 'wall_shelf', name: 'Repisa de pared', price: 180, icon: '📚',
+    note: 'Chica y de un solo lado: va con la espalda contra la pared.',
+    products: [['frijoles', 'atun', 'elote', 'salsas', 'frijoles', 'atun']],
+  },
   {
     id: 'shelf', kind: 'furniture', type: 'shelf', name: 'Estante doble', price: 350, icon: '🗄️',
-    note: 'Dos caras: abarrotes y latas. No va pegado a la pared.',
+    note: 'Dos caras: abarrotes y latas. Va en medio de la tienda.',
     products: [
       ['atun', 'frijoles', 'elote', 'salsas'],
-      ['jalapenos', 'leche_condensada', 'atun', 'frijoles'],
-      ['elote', 'salsas', 'jalapenos', 'atun'],
+      ['elote', 'salsas', 'atun', 'frijoles'],
     ],
   },
   {
     id: 'fridge', kind: 'furniture', type: 'fridge', name: 'Refrigerador', price: 550, icon: '🧊',
-    note: 'Refrescos, lácteos y carnes. Sube el recibo de luz.',
+    note: 'Refrescos y leche. Sube el recibo de luz.',
     products: [
-      ['cola', 'cola_azul', 'agua', 'cola'],
-      ['leche', 'yogurt', 'queso', 'crema'],
-      ['jamon', 'salchichas', 'pollo', 'agua'],
+      ['cola', 'agua', 'cola_azul', 'leche'],
+      ['agua', 'leche', 'cola', 'cola_azul'],
     ],
   },
   {
     id: 'snack_rack', kind: 'furniture', type: 'snack_rack', name: 'Rack de botanas', price: 260, icon: '🍿',
     note: 'Papitas y dulces: se venden solitos.',
-    products: [['takis', 'chetos', 'chips', 'chocolates', 'paletas', 'caramelo', 'chicles', 'takis']],
+    products: [['takis', 'chetos', 'paletas', 'chicles', 'takis', 'chetos', 'paletas', 'chicles']],
   },
   {
     id: 'produce_stand', kind: 'furniture', type: 'produce_stand', name: 'Canasta de frutas', price: 200, icon: '🧺',
     note: 'Frutas y verduras frescas.',
     products: [
-      ['manzana', 'platano', 'tomate', 'cebolla', 'limon', 'zanahoria'],
-      ['cilantro', 'tomate', 'platano', 'manzana', 'cebolla', 'limon'],
+      ['platano', 'manzana', 'tomate', 'limon', 'platano', 'tomate'],
+      ['manzana', 'tomate', 'limon', 'platano', 'manzana', 'limon'],
     ],
   },
   { id: 'trash_bin', kind: 'furniture', type: 'trash_bin', name: 'Bote de basura', price: 60, icon: '🗑️', note: 'Los clientes tiran menos al piso.' },
@@ -74,5 +77,20 @@ export const DEVICE_EQUIPMENT = { microwave: 'microwave', water: 'water', coffee
  * que traen, comprados con El Rápido (llega al momento). El dinero inicial alcanza EXACTO para eso
  * (Progress.starterBudget): si compras otra cosa, ya no te alcanza todo.
  */
-export const STARTER_KIT = ['shelf', 'fridge'];
+export const STARTER_KIT = ['wall_shelf', 'fridge'];
+
+/**
+ * Etapa 20.2 — productos limitados: el Mayorista y El Rápido solo venden estos.
+ * Todos los demás (jalapeños, queso, pollo, chocolates…) solo los vende el agente de productos
+ * (ProductRep), cuando pasa por la tienda.
+ */
+export const BASE_PRODUCTS = new Set([
+  'frijoles', 'atun', 'elote', 'salsas', // latas
+  'agua', 'cola', 'cola_azul', 'leche', // refri
+  'takis', 'chetos', 'paletas', 'chicles', // botanas
+  'platano', 'manzana', 'tomate', 'limon', // frutas y verduras
+  'maruchan', 'pizza', 'hotdog', 'cafe', 'cafe_leche', // calentables (con su aparato)
+]);
+/** ¿Se puede pedir al Mayorista / El Rápido? */
+export const inSupplierCatalog = (id) => BASE_PRODUCTS.has(id);
 export const STARTER_PACKS = 2;

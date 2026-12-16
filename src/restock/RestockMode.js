@@ -5,6 +5,7 @@ import { setSectionQty, popUnit } from '../world/models/productFill.js';
 import { SFX } from '../audio/sfx.js';
 import { Assets } from '../world/models/Assets.js';
 import { crisp } from '../core/crisp.js';
+import { ShelfPopup } from './ShelfPopup.js';
 
 const CARDBOARD = 0xc89b62;
 const TAPE = 0xe9d9b4;
@@ -57,6 +58,7 @@ export class RestockMode {
     this.cartonPiece = Assets.kitPiece('carton'); // caja con textura del kit (si cargó)
     this.hitGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
     this.hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    this.popup = new ShelfPopup(game); // Etapa 20.2: elegir producto de la repisa y precio desde la etiqueta
 
     game.events.on('restock:stop', ({ stop }) => this.setStop(stop));
     game.events.on('view:changed', ({ view }) => {
@@ -86,6 +88,7 @@ export class RestockMode {
     if (!object) return;
     object.updateMatrixWorld(true);
     for (const s of stop.sections) this.markers.set(s.key, this._createMarker(s, object));
+    this._openDoors(stop.furnitureId); // Etapa 20.2: el refri se queda abierto mientras estás frente a él (se ven los precios)
     this._refresh();
   }
 
@@ -229,6 +232,7 @@ export class RestockMode {
   /** Resorte: abren con un rebotecito y cierran solas un rato después de reponer. */
   _updateDoors(dt) {
     for (const [id, d] of this.doors) {
+      if (this.stop?.furnitureId === id) d.hold = 0.6; // sigue abierto hasta que te vas a otro mueble
       if (d.hold > 0) d.hold -= dt;
       else d.target = 0;
       const k = DOOR_SPEED * DOOR_SPEED;
@@ -332,7 +336,7 @@ export class RestockMode {
     ctx.textAlign = 'left';
     ctx.font = '600 22px system-ui, sans-serif';
     ctx.fillStyle = missing ? '#ffd9d2' : '#f6c344';
-    ctx.fillText(missing ? 'Sin bodega · pide más' : `En bodega: ${back}`, 16, 64);
+    ctx.fillText(missing ? 'Sin bodega · tócalo' : `En bodega: ${back}`, 16, 64);
     m.texture.needsUpdate = true;
   }
 
@@ -385,19 +389,40 @@ export class RestockMode {
     return best;
   }
 
+  /** Etiqueta de precio bajo el cursor (las de la cara de atrás no cuentan: son de un solo lado). */
+  _tagAt() {
+    const t = this.stop && this.game.priceTags.byFurniture.get(this.stop.furnitureId);
+    const hit = t && this.raycaster.intersectObject(t.mesh, false)[0];
+    return hit ? t.sections[Math.floor(hit.faceIndex / 2)] ?? null : null;
+  }
+
+  /** ¿Se puede reponer ya? (hay huecos y hay de ese producto en la bodega) */
+  _canFill(key) {
+    const s = this.game.inventory.sections.get(key);
+    return !!s && s.qty < s.visual.capacity && this.game.inventory.inBackstock(s.visual.productId) > 0;
+  }
+
   _move(e) {
     if (!this.active) return;
     this._setPointer(e);
+    if (this._tagAt()) return void (this.canvas.style.cursor = CURSORS.point);
     const key = this._sectionAt();
-    const m = key && this.markers.get(key);
-    this.canvas.style.cursor = m && m.box.visible ? CURSORS.grab : '';
+    this.canvas.style.cursor = key ? (this._canFill(key) ? CURSORS.grab : CURSORS.point) : '';
   }
 
+  /**
+   * Etapa 20.2: clic en la etiqueta → precio; clic en una repisa → se repone si hay en la bodega,
+   * y si no (o ya está llena) eliges qué producto va ahí.
+   */
   _click(e) {
-    if (!this.active) return;
+    if (!this.active || this.popup.open) return;
     this._setPointer(e);
+    const tag = this._tagAt();
+    if (tag) return this.popup.price(tag.visual.productId, e.clientX, e.clientY);
     const key = this._sectionAt();
-    if (key) this.restock(key);
+    if (!key) return;
+    if (this._canFill(key)) this.restock(key);
+    else this.popup.picker(key, e.clientX, e.clientY);
   }
 }
 

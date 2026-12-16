@@ -72,10 +72,12 @@ export class CashierInput {
     const obj = this._pick(this._targets(look));
     if (!obj) return;
     const c = this.checkout;
-    if (c.needsAnswer()) return; // Etapa 18: primero contesta la pregunta del cliente
     if (obj.userData.denomination) return c.takeFromDrawer(obj.userData.denomination);
     if (obj.userData.isTray) return c.deliver();
-    if ((obj.userData.prepDevice === 'coffee' || this.game.service) && coffee) return this.game.views.current.focusCoffee?.();
+    // Un aparato del mueble de atrás → vista de servicio. (Antes la condición era "coffee || game.service" y,
+    // como game.service siempre existe, CUALQUIER clic —también en los productos— se iba aquí y no se podía arrastrar.)
+    const device = obj.userData.prepDevice;
+    if (device && (device === 'coffee' || this.game.service) && coffee) return this.game.views.current.focusCoffee?.();
     if (obj.userData.prepDevice) return c.prepare(obj.userData.prepDevice);
     const item = c.itemFromObject(obj);
     if (item) {

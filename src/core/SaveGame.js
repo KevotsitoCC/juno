@@ -83,6 +83,7 @@ export class SaveGame {
       furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot, it.type, it.products ?? []]])),
       progress: g.progress.serialize(),
       vendor: g.vendor?.serialize(),
+      rep: g.rep?.serialize(),
       trash: g.trash.serialize(),
       spills: g.trash.serializeSpills(),
       sign: g.store.sign.serialize(),
@@ -156,6 +157,7 @@ export class SaveGame {
     dc.isOpen = false;
     dc.refresh();
     g.vendor?.load(data.vendor); // después del día: las ofertas dependen de qué día es
+    g.rep?.load(data.rep);
     g.events.emit('wallet:changed', { money: g.wallet.money, today: { ...g.wallet.today } });
     g.events.emit('reputation:changed', { value: g.reputation.value, delta: 0, reason: 'load', today: g.reputation.today });
     g.events.emit('checkout:stats', { ...g.checkout.stats });
@@ -166,6 +168,9 @@ export class SaveGame {
   /** Borra la partida y empieza de nuevo. */
   reset() {
     this.enabled = false;
+    // Etapa 20.2: la partida nueva vuelve a empezar con el tutorial y la explicación de la primera noche.
+    this.game.settings?.set('tutorialDone', 0);
+    this.game.settings?.set('nightTipDone', false); this.game.settings?.set('coachSales', 0);
     try {
       localStorage.removeItem(KEY);
     } catch {

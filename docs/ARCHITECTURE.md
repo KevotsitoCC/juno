@@ -464,3 +464,35 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - Letrero: la cámara se acerca viendo el lado de antes, `OpenSign.hold` retrasa el volteo y `Store.holdDoorClosed`
   deja la puerta quieta durante la cinemática (el letrero cuelga de la hoja).
 - Volumen general un 20 % más bajo (`SFX_VOLUME` en sfx.js y `MASTER_VOLUME` en Music.js).
+
+### Etapa 20.2 — Quejas del equipo: repisa chica, productos limitados y agente (2026-12-15)
+- **Escaneo:** una pregunta del cliente sin contestar ya no bloquea escanear ni preparar; solo bloquea el cambio.
+- **Partida nueva** (`SaveGame.reset`) borra también `tutorialDone` y `nightTipDone`: vuelve a salir el tutorial.
+- **Tutorial en celular:** el aro `.tu-spot` vive en `document.body` (fuera del `zoom: 0.62` de `#ui-root`).
+  El primer paso ahora es el taller del letrero (`sign:changed`); la tarjeta se quita con `away()` mientras está abierto.
+- **Repisa de pared** (`wall_shelf`, 2×1, un solo lado, 6 secciones): pieza `wall_shelf` del kit de Blender y
+  `createWallShelf`. Es el mueble de arranque (`STARTER_KIT = ['wall_shelf', 'fridge']`, dinero inicial $2,410).
+- **Productos limitados:** `BASE_PRODUCTS` (catalog.js) son los únicos del Mayorista y El Rápido.
+- **Agente de productos** (`src/progression/ProductRep.js`, `REP_CONFIG`): Lic. Ramírez pasa los días 3, 6, 9…
+  hasta las 5 pm con su diablito (pieza `rep_dolly`) y ofrece 3 productos que SOLO él vende. Reutiliza
+  `StreetVendor` (ahora recibe `cfg` y `texts`). Se guarda en la partida (`rep`).
+- **Reponer** (`ShelfPopup`): clic en una repisa → se repone si hay en bodega; si no (o ya está llena) eliges qué
+  producto va ahí. Clic en la etiqueta de precio del estante → subes o bajas el precio ahí mismo.
+- **Arrastrar en la caja** (CashierInput): la condición de "ir a la cafetera" estaba mal agrupada desde la Etapa 19
+  y se comía cualquier clic en un producto. Ahora solo aplica a un aparato (`userData.prepDevice`).
+- **Refri:** las etiquetas de precio van al frente del filo de cada repisa (`tag` en las filas de `createFridge`) y
+  las puertas se quedan abiertas mientras Reponer está frente al refri.
+- **Atender sin tarjeta:** la pregunta del cliente y sus respuestas salen dentro de la caja de diálogo (DialogBox,
+  `.hud-answers`, teclas 1-2-3). La tarjeta de la venta (CheckoutPanel) solo aparece con calentables pendientes o al
+  cobrar. Mientras preguntan se oculta la zona de "mirar abajo" (`#ui-root.is-asking`). "Modo reto" pasó a Ajustes.
+- **Sin tarjeta de venta** (pedido del equipo): `CheckoutPanel` ya no se muestra; queda una pastilla `.hud-hand`
+  con el dinero en la mano al dar el cambio (clic = regresarlo). Espacio entrega en cualquier momento del cobro.
+  Las instrucciones las da `CashierCoach` (globito arriba) en las primeras 3 ventas (`settings.coachSales`).
+- **Tickets de pedido** (`OrderTickets`): cada calentable sale en un papelito con dibujos SVG (platillo, aparato con
+  sus segundos, extras del café con ✓ o tachados) y su estado (barrita al calentar, sello ¡LISTO!).
+- **MueblesYa**: iconos pixelados 16×16 (`osIcons.js`, `shop_<id>`) como el resto de JUNO OS, en vez de emojis.
+- **Vendedores con el modelo de los clientes** (`vendorModel.js`): mismo `customer.glb` animado, de su color, con
+  ropa del kit de Blender pegada a los huesos `Head` / `Espalda`: Don Chuy (`chuy_head`: sombrero de palma y bigote;
+  `chuy_body`: mandil de cuadritos y paliacate) y el agente (`rep_head`: copete y lentes; `rep_body`: saco de raya
+  de gis, corbata y gafete; `rep_briefcase`). El atlas del kit creció a 7 filas (4 telas nuevas: cuadritos, lana,
+  corbata, piel). Ayudante `ellipsoid_band()` en store_kit.py: prendas que abrazan el cuerpo.

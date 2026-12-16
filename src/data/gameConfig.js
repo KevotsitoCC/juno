@@ -85,6 +85,20 @@ export const VENDOR_CONFIG = {
   position: [6.4, 0.12, 7.5],
 };
 
+/**
+ * Agente de productos nuevos (Etapa 20.2, ProductRep): pasa los días 3, 6, 9… (Don Chuy va los 2, 5, 8…).
+ * Trae `offers` productos que el Mayorista no maneja, en cajas de `units`, a precio de El Rápido × priceFactor.
+ */
+export const REP_CONFIG = {
+  firstDay: 3,
+  everyDays: 3,
+  leaveHour: 17,
+  offers: 3,
+  units: 12,
+  priceFactor: 1,
+  position: [-5.6, 0.12, 7.6],
+};
+
 /** Calentables: probabilidad de que un cliente pida uno en la caja. */
 export const PREP_CONFIG = { orderChance: 0.22 };
 

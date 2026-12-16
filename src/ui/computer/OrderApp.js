@@ -3,6 +3,7 @@ import { ECONOMY_CONFIG } from '../../data/gameConfig.js';
 import { SUPPLIERS, SUPPLIERS_BY_ID, supplierUnitCost } from '../../data/suppliers.js';
 import { formatMoney } from '../../data/money.js';
 import { ProductViewer } from './ProductViewer.js';
+import { inSupplierCatalog } from '../../data/catalog.js';
 
 const CAT_ICON = { meat: '🍗', dairy: '🥛', produce: '🍅', canned: '🥫', candy: '🍬', chips: '🥔', drinks: '🥤', hot: '🔥' };
 
@@ -101,9 +102,12 @@ export class OrderApp {
     return !!p && this._unlocked(p) && (this.category === 'all' || p.category === this.category);
   }
 
-  /** Etapa 20: sopas, pizza y hot dog salen hasta que compras su aparato. */
+  /**
+   * Etapa 20: sopas, pizza y hot dog salen hasta que compras su aparato.
+   * Etapa 20.2: el Mayorista solo vende los productos base; los demás los trae el agente de productos.
+   */
   _unlocked(p) {
-    return this.game.progress?.canPrepare(p) ?? true;
+    return inSupplierCatalog(p.id) && (this.game.progress?.canPrepare(p) ?? true);
   }
 
   _lines() {
@@ -185,7 +189,7 @@ export class OrderApp {
   /** Tutorial (Etapa 20): llena el pedido con N paquetes de cada producto que ya acomodas en tus muebles. */
   prefill(packs, supplierId) {
     this.packs.clear();
-    for (const id of this.game.inventory.carriedProducts()) this.packs.set(id, packs);
+    for (const id of this.game.inventory.carriedProducts()) if (inSupplierCatalog(id)) this.packs.set(id, packs);
     if (supplierId) this.supplierId = supplierId;
     if (this.el.isConnected) this.refresh();
   }

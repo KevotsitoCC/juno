@@ -15,6 +15,7 @@ import { CustomerManager } from '../npcs/CustomerManager.js';
 import { BASE_LAYOUT } from '../data/storeLayout.js';
 import { Progress } from '../progression/Progress.js';
 import { StreetVendor } from '../progression/StreetVendor.js';
+import { ProductRep } from '../progression/ProductRep.js';
 import { Checkout } from '../cashier/Checkout.js';
 import { DAY_CONFIG } from '../data/gameConfig.js';
 import { CashierInput } from '../cashier/CashierInput.js';
@@ -147,6 +148,7 @@ export class Game {
     this.restockMode = new RestockMode({ canvas, game: this }); // vista Reponer: cajas flotantes
     this.openSign = new OpenSign({ store: this.store, canvas, game: this }); // "Abierto/Cerrado" de la puerta
     this.vendor = new StreetVendor(this, canvas); // Etapa 20: Don Chuy y su carrito, algunos días
+    this.rep = new ProductRep(this, canvas); // Etapa 20.2: agente que vende los productos que el Mayorista no maneja
     this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
@@ -219,6 +221,7 @@ export class Game {
     this.supplier.update(dt);
     this.openSign.update(dt);
     this.vendor.update(dt);
+    this.rep.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);
     this.screenTransition.render(this.renderer);

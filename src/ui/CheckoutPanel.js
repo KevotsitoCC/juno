@@ -37,6 +37,17 @@ export class CheckoutPanel {
       </div>
     `;
     mount.appendChild(this.el);
+    // Etapa 20.2 (pedido del equipo): la tarjeta ya NO se muestra (lo de la venta sale en la pantalla de la caja,
+    // la pregunta en el diálogo, los calentables en sus tickets y las instrucciones en CashierCoach).
+    // Se queda oculta porque sus botones calculan el estado de "entregar" (Espacio). Solo queda esta pastilla
+    // con el dinero que llevas en la mano (en el cajón no se ve la pantalla de la caja).
+    this.handPill = document.createElement('button');
+    this.handPill.type = 'button';
+    this.handPill.className = 'hud-hand';
+    this.handPill.hidden = true;
+    this.handPill.title = 'Regresar el dinero al cajón';
+    mount.appendChild(this.handPill);
+    this.handPill.addEventListener('click', () => game.checkout.clearHand());
     const $ = (s) => this.el.querySelector(s);
     // Etapa 18: si intentas cobrar sin contestar, la pregunta tiembla y te lo recuerda.
     game.events.on('checkout:needAnswer', () => {
@@ -65,7 +76,7 @@ export class CheckoutPanel {
     this.$.deliver.addEventListener('click', () => game.checkout.deliver());
     // Espacio = entregar / cobrar (Etapa 17: no hay que atinarle al botón).
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Space' || e.repeat || this.el.hidden || game.computer?.isOpen) return;
+      if (e.code !== 'Space' || e.repeat || game.views.current?.id !== 'cashier' || game.computer?.isOpen) return;
       if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       const b = this.$.deliver;
       e.preventDefault();
@@ -86,8 +97,16 @@ export class CheckoutPanel {
 
   _render(s) {
     const inCashier = this.game.views.current?.id === 'cashier';
-    this.el.hidden = !inCashier || s.phase === 'idle';
-    if (this.el.hidden) return;
+    // Etapa 20.2 (pedido del equipo): mientras atiendes no hay tarjeta; la pregunta sale junto al diálogo
+    // del cliente (DialogBox) y el ticket se ve en la pantalla de la caja. La tarjeta solo aparece
+    // si hay calentables por preparar o al cobrar (el dinero que llevas en la mano y "Entregar").
+    const pendingOrders = s.orders.some((o) => o.state !== 'done');
+    const paying = s.phase === 'paying' || s.phase === 'settling';
+    const shown = inCashier && (paying || (s.phase === 'bagging' && pendingOrders));
+    this.el.hidden = true;
+    this.handPill.hidden = !(inCashier && s.phase === 'paying' && s.hand.length);
+    if (!this.handPill.hidden) this.handPill.innerHTML = `<span>✋ En tu mano</span><b>$${formatMoney(s.handTotal)}</b><kbd>Espacio</kbd> entregar <i>↺</i>`;
+    if (!shown) return;
     const $ = this.$;
     const type = s.customer?.type;
     $.type.textContent = type?.label ?? '';
@@ -101,15 +120,17 @@ export class CheckoutPanel {
       .filter((o) => o.state !== 'done')
       .map((o) => `<li class="is-${o.state}"><span>${o.name}${o.coffee ? '' : ` · ${o.device}`}</span><span>${o.state === 'cooking' ? `${Math.ceil(o.t)} s…` : o.state === 'ready' ? '¡listo! sácalo' : o.coffee ? 'sírvelo' : 'por preparar'}</span></li>`)
       .join('');
-    const q = s.question;
-    $.question.hidden = !q || q.answered;
-    if (q && !q.answered) {
+    const q = null; // las preguntas ya no van aquí (DialogBox)
+    $.question.hidden = true;
+    $.items.hidden = true;
+    $.mode.closest('.co-mode').hidden = true; // "Modo reto" se cambia en Ajustes
+    if (q) {
       $.questionText.textContent = `«${q.text}»`;
       const html = q.answers.map((a, i) => `<button type="button" class="hud-action" data-answer="${i}">${a}</button>`).join('');
       if ($.answers.innerHTML !== html) $.answers.innerHTML = html;
     }
     $.total.textContent = formatMoney(s.phase === 'bagging' ? s.scannedTotal : s.total);
-    const paying = s.phase === 'paying' || s.phase === 'settling';
+    $.total.parentElement.hidden = !paying;
     $.paid.hidden = !paying;
     $.paidValue.textContent = formatMoney(s.paid);
 

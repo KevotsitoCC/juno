@@ -8,6 +8,7 @@ import { VENDOR_CONFIG } from '../data/gameConfig.js';
 import { formatMoney } from '../data/money.js';
 import { SFX } from '../audio/sfx.js';
 import { crisp } from '../core/crisp.js';
+import { createVendorModel } from './vendorModel.js';
 
 /**
  * Vendedor ambulante (Etapa 20): algunos días Don Chuy se para con su carrito en la banqueta
@@ -17,17 +18,34 @@ import { crisp } from '../core/crisp.js';
  * Las ofertas salen de una semilla del día: si recargas la página son las mismas.
  * Lo que ya le compraste ese día se guarda en la partida (serialize / load).
  */
+/** Textos de Don Chuy (ProductRep usa los suyos). */
+const DON_CHUY = {
+  name: 'Don Chuy',
+  sign: ['¡OFERTAS!', 'Don Chuy · solo hoy'],
+  say: '“¡Pásele, pásele! Hoy se lo dejo baratito.”',
+  arrive: '🛒 Llegó Don Chuy con su carrito: tiene ofertas hasta las 3 pm. Haz clic en él.',
+  leave: '🛒 Don Chuy ya se fue. Vuelve en unos días.',
+  productWhere: 'Va directo a tu bodega',
+  thanks: '“¡Ahí se lo dejo en su bodega!”',
+};
+
 export class StreetVendor {
-  constructor(game, canvas) {
+  /**
+   * @param {object} cfg    firstDay, everyDays, leaveHour, position… (VENDOR_CONFIG por defecto)
+   * @param {object} texts  nombre y frases (Etapa 20.2: el agente de productos reutiliza esta clase)
+   */
+  constructor(game, canvas, cfg = VENDOR_CONFIG, texts = DON_CHUY) {
     this.game = game;
     this.canvas = canvas;
+    this.cfg = cfg;
+    this.texts = texts;
     this.offers = [];
     this.bought = new Set(); // índices comprados hoy
     this.boughtDay = 0;
     this.here = false;
     this.group = new THREE.Group();
-    this.group.name = 'StreetVendor';
-    this.group.position.set(...VENDOR_CONFIG.position);
+    this.group.name = this.constructor.name;
+    this.group.position.set(...cfg.position);
     this.group.visible = false;
     game.world.add(this.group);
     this._buildModel();
@@ -44,7 +62,7 @@ export class StreetVendor {
 
   /** ¿Viene hoy? A partir del día 2, cada VENDOR_CONFIG.everyDays días. */
   visitsOn(day) {
-    return day >= VENDOR_CONFIG.firstDay && (day - VENDOR_CONFIG.firstDay) % VENDOR_CONFIG.everyDays === 0;
+    return day >= this.cfg.firstDay && (day - this.cfg.firstDay) % this.cfg.everyDays === 0;
   }
 
   // ------------------------------------------------------------------ Modelo
@@ -66,20 +84,22 @@ export class StreetVendor {
     ctx.fillStyle = '#c0392b';
     ctx.font = '900 40px "Gochi Hand", cursive';
     ctx.textAlign = 'center';
-    ctx.fillText('¡OFERTAS!', 128, 46);
+    ctx.fillText(this.texts.sign[0], 128, 46);
     ctx.fillStyle = '#3a2a1a';
     ctx.font = '700 24px "Gochi Hand", cursive';
-    ctx.fillText('Don Chuy · solo hoy', 128, 80);
+    ctx.fillText(this.texts.sign[1], 128, 80);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.29), crisp(new THREE.MeshBasicMaterial({ map: tex })));
     sign.position.set(-0.1, 0.62, 0.32);
     this.group.add(sign);
-    // El vendedor, atrás del carrito, mirando a la calle.
-    const man = ModelLibrary.create('customer', { shirt: 0xf2f2ee, pants: 0x3b4a6b });
+    // El vendedor, atrás del carrito, mirando a la calle: el frijolito de los clientes, color canela,
+    // con sombrero de palma, bigote, mandil de cuadritos y paliacate (Etapa 20.2).
+    const { group: man, mixer } = createVendorModel({ color: 0xc98a52, wear: [['chuy_head', 'Head'], ['chuy_body', 'Espalda']] });
     man.position.set(-0.25, 0, -0.95);
     this.group.add(man);
     this.man = man;
+    this.mixer = mixer;
     // Zona de clic (invisible) un poco más grande que el carrito.
     this.hit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.3, 1.8), new THREE.MeshBasicMaterial({ visible: false }));
     this.hit.position.set(0, 1.1, -0.3);
@@ -95,8 +115,8 @@ export class StreetVendor {
       this.boughtDay = day;
     }
     this.offers = this.visitsOn(day) ? this._makeOffers(day) : [];
-    this._setHere(this.offers.length > 0 && this.game.dayCycle.hour < VENDOR_CONFIG.leaveHour);
-    if (this.here) this.game.hud?.notices?.toast('🛒 Llegó Don Chuy con su carrito: tiene ofertas hasta las 3 pm. Haz clic en él.');
+    this._setHere(this.offers.length > 0 && this.game.dayCycle.hour < this.cfg.leaveHour);
+    if (this.here) this.game.hud?.notices?.toast(this.texts.arrive);
   }
 
   _setHere(here) {
@@ -130,10 +150,11 @@ export class StreetVendor {
     return offers;
   }
 
-  update() {
-    if (this.here && this.game.dayCycle.hour >= VENDOR_CONFIG.leaveHour) {
+  update(dt = 0) {
+    if (this.here) this.mixer?.update(dt);
+    if (this.here && this.game.dayCycle.hour >= this.cfg.leaveHour) {
       this._setHere(false);
-      this.game.hud?.notices?.toast('🛒 Don Chuy ya se fue. Vuelve en unos días.');
+      this.game.hud?.notices?.toast(this.texts.leave);
     }
     if (this.here && this.man) this.man.rotation.y = Math.sin(performance.now() * 0.0012) * 0.25; // voltea a ver a la gente
   }
@@ -175,8 +196,8 @@ export class StreetVendor {
     el.innerHTML = `
       <div class="vendor-card">
         <button type="button" class="vendor-x" aria-label="Cerrar">×</button>
-        <h3>Don Chuy</h3>
-        <p class="vendor-say">“¡Pásele, pásele! Hoy se lo dejo baratito.”</p>
+        <h3>${this.texts.name}</h3>
+        <p class="vendor-say">${this.texts.say}</p>
         <ul class="vendor-list"></ul>
         <p class="vendor-msg" role="status"></p>
       </div>`;
@@ -207,11 +228,11 @@ export class StreetVendor {
       .map((o, i) => {
         const done = this.bought.has(i);
         const name = o.kind === 'product' ? `${o.units} × ${PRODUCTS_BY_ID[o.productId].name}` : CATALOG_BY_ID[o.itemId].name;
-        const where = o.kind === 'product' ? 'Va directo a tu bodega' : 'Para tu banqueta';
+        const where = o.kind === 'product' ? this.texts.productWhere : 'Para tu banqueta';
         const afford = wallet.canAfford(o.price);
         return `<li class="${done ? 'is-done' : ''}">
           <div><b>${name}</b><small>${where}</small></div>
-          <div class="vendor-price"><s>$${formatMoney(o.normal)}</s><strong>$${formatMoney(o.price)}</strong></div>
+          <div class="vendor-price">${o.normal > o.price ? `<s>$${formatMoney(o.normal)}</s>` : ''}<strong>$${formatMoney(o.price)}</strong></div>
           <button type="button" data-offer="${i}" ${done || !afford ? 'disabled' : ''}>${done ? 'Comprado' : afford ? 'Lo quiero' : 'No alcanza'}</button>
         </li>`;
       })
@@ -228,8 +249,8 @@ export class StreetVendor {
     else progress.placeDecor(CATALOG_BY_ID[o.itemId]);
     this.bought.add(i);
     SFX.sparkle();
-    this.panel.querySelector('.vendor-msg').textContent = o.kind === 'product' ? '“¡Ahí se lo dejo en su bodega!”' : '“¡Se le va a ver bien bonito!”';
-    this.game.events.emit('vendor:bought', { offer: o });
+    this.panel.querySelector('.vendor-msg').textContent = o.kind === 'product' ? this.texts.thanks : '“¡Se le va a ver bien bonito!”';
+    this.game.events.emit('vendor:bought', { offer: o, who: this.texts.name });
     this._render();
   }
 
@@ -246,12 +267,12 @@ export class StreetVendor {
     this.bought = new Set(data?.day === day ? data.bought : []);
     const dc = this.game.dayCycle;
     this.offers = this.visitsOn(day) ? this._makeOffers(day) : [];
-    this._setHere(this.offers.length > 0 && !dc.dayOver && dc.hour < VENDOR_CONFIG.leaveHour);
+    this._setHere(this.offers.length > 0 && !dc.dayOver && dc.hour < this.cfg.leaveHour);
   }
 }
 
 /** Número al azar con semilla (mulberry32): mismas ofertas el mismo día. */
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -263,7 +284,7 @@ function seeded(seed) {
 }
 
 /** Carrito de cajas simples si no cargó el kit de Blender. */
-function fallbackCart() {
+export function fallbackCart() {
   const g = new THREE.Group();
   const m = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.62, 0.62), m(0xf4f2ec));

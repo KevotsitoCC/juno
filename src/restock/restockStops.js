@@ -7,7 +7,7 @@ const NORMALS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const DISTANCES = [2.1, 1.9, 1.7, 1.5, 1.3];
 const EYE_Y = 1.55;
 /** Ancho de cada mueble (en metros) para encuadrarlo completo. */
-const WIDTHS = { shelf: 3.7, fridge: 1.9, snack_rack: 1.76, produce_stand: 1.9 };
+const WIDTHS = { shelf: 3.7, wall_shelf: 2.7, fridge: 1.9, snack_rack: 1.76, produce_stand: 1.9 };
 const TARGET_Y = { fridge: 1.0 };
 
 /**

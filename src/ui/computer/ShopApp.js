@@ -2,6 +2,7 @@ import { CATALOG } from '../../data/catalog.js';
 import { PRODUCTS_BY_ID } from '../../data/products.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
+import { osIcon, hasOsIcon } from './osIcons.js';
 
 const TABS = [
   { id: 'furniture', label: 'Muebles' },
@@ -60,7 +61,7 @@ export class ShopApp {
         const label = owned ? (c.kind === 'equipment' ? '✓ Ya es tuyo' : 'Sin lugar') : closedOnly ? 'Cierra para recibir' : afford ? 'Comprar' : 'No alcanza';
         const unlocks = c.unlocks ? `<p class="shop-unlocks">Desbloquea: ${c.unlocks.map((id) => PRODUCTS_BY_ID[id]?.name).filter(Boolean).join(', ')}</p>` : '';
         return `<li class="shop-card${owned ? ' is-owned' : ''}">
-          <i class="shop-icon" aria-hidden="true">${c.icon}</i>
+          <i class="shop-icon" aria-hidden="true">${hasOsIcon(`shop_${c.id}`) ? osIcon(`shop_${c.id}`) : c.icon}</i>
           <b>${c.name}</b>
           <p>${c.note}</p>${unlocks}
           ${have ? `<small class="shop-have">Tienes ${have}</small>` : ''}

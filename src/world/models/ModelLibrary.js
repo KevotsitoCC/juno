@@ -12,6 +12,7 @@ const DEFINITIONS = {
   counter: { footprint: { w: 3, d: 1 }, create: P.createCounter },
   back_counter: { footprint: { w: 3, d: 1 }, create: P.createBackCounter },
   shelf: { footprint: { w: 4, d: 1 }, create: P.createShelf },
+  wall_shelf: { footprint: { w: 2, d: 1 }, create: P.createWallShelf }, // Etapa 20.2: un solo lado, contra la pared
   fridge: { footprint: { w: 2, d: 1 }, create: P.createFridge },
   snack_rack: { footprint: { w: 2, d: 1 }, create: P.createSnackRack },
   produce_stand: { footprint: { w: 2, d: 1 }, create: P.createProduceStand },

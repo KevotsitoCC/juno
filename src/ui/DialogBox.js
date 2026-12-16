@@ -8,6 +8,9 @@ import { SFX } from '../audio/sfx.js';
  * - Si el mismo cliente dice algo nuevo, reemplaza lo que tenía formado.
  * - Sobre la cabeza del cliente que habla aparece un globito "…" (SpeechBubbles en modo marcador)
  *   para saber quién es.
+ * - Etapa 20.2: si el cliente de la caja hizo una pregunta, su línea se queda en la caja y las respuestas
+ *   salen como botones DENTRO de la caja, debajo de la pregunta (.hud-answers), en vez de en la tarjeta de la venta.
+ *   Con respuestas la caja baja un poco para no tapar el escáner.
  */
 const CPS = 42; // letras por segundo
 const HOLD = 1.3; // s que se queda el texto completo (+ un poco por letra)
@@ -29,6 +32,30 @@ export class DialogBox {
     this.restEl = this.el.querySelector('.dlg-rest');
     this.queue = [];
     this.current = null;
+    // Respuestas a la pregunta del cliente (botones arriba de la caja de diálogo).
+    this.answersEl = document.createElement('div');
+    this.answersEl.className = 'hud-answers';
+    this.answersEl.hidden = true;
+    this.el.appendChild(this.answersEl);
+    this.answersEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-answer]');
+      if (b) game.checkout.answer(Number(b.dataset.answer));
+    });
+    game.events.on('checkout:changed', () => this._renderAnswers());
+    // Teclas 1, 2, 3 = respuesta (solo con una pregunta en pantalla).
+    window.addEventListener('keydown', (e) => {
+      const n = Number(e.key);
+      if (!this._question || !(n >= 1 && n <= this._question.answers.length) || game.computer?.isOpen) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      game.checkout.answer(n - 1);
+    });
+    game.events.on('view:changed', () => this._renderAnswers());
+    game.events.on('checkout:needAnswer', () => {
+      const el = this.answersEl;
+      el.classList.remove('is-nudge');
+      void el.offsetWidth;
+      el.classList.add('is-nudge');
+    });
     game.events.on('customer:say', ({ customer, text, mood }) => this.say(customer, text, mood));
     game.events.on('day:start', () => this.clear());
   }
@@ -54,6 +81,40 @@ export class DialogBox {
     this.el.hidden = true;
   }
 
+  /** Pregunta sin contestar del cliente que está en la caja (o null). */
+  get _question() {
+    const c = this.game.checkout;
+    if (!c?.question || c.question.answered || this.game.views.current?.id !== 'cashier') return null;
+    return c.snapshot().question; // { text, answers: [texto…] }
+  }
+
+  _renderAnswers() {
+    const q = this._question;
+    this.answersEl.hidden = !q;
+    this.el.classList.toggle('has-answers', !!q);
+    // Las respuestas quedan sobre la zona de "mirar abajo": mientras preguntan, esa zona se quita (aún no se cobra).
+    // Al contestar, regresa hasta que el mouse sube (si no, se voltearía sola al cajón bajo el cursor).
+    const root = this.el.parentElement;
+    if (q) root?.classList.add('is-asking');
+    else if (root?.classList.contains('is-asking') && !this._release) {
+      this._release = (e) => {
+        if (e.clientY > window.innerHeight - 120 || this._question) return;
+        root.classList.remove('is-asking');
+        window.removeEventListener('pointermove', this._release);
+        this._release = null;
+      };
+      window.addEventListener('pointermove', this._release);
+    }
+    if (!q) return;
+    const html = q.answers.map((a, i) => `<button type="button" data-answer="${i}"><b>${i + 1}</b>${a}</button>`).join('');
+    if (this.answersEl.innerHTML !== html) this.answersEl.innerHTML = html;
+    // Si la línea de la pregunta ya se fue (o la tapó otra), se vuelve a mostrar para leerla mientras eliges.
+    if (this.current?.text !== q.text) {
+      const customer = this.game.checkout.customer;
+      this._start({ customer, text: q.text, mood: 'neutral', typed: q.text.length, hold: 0 });
+    }
+  }
+
   /** Quién está hablando ahora (para el globito sobre su cabeza). */
   get speaker() {
     return this.current?.customer ?? null;
@@ -64,6 +125,7 @@ export class DialogBox {
     const type = line.customer?.type;
     this.nameEl.textContent = type?.label ? `Cliente ${type.label.toLowerCase()}` : 'Cliente';
     this.el.className = `hud-dialog is-${line.mood}`;
+    this.el.classList.toggle('has-answers', !!this._question);
     this.el.hidden = false;
     this._render();
   }
@@ -92,6 +154,8 @@ export class DialogBox {
       this._render();
       return;
     }
+    const cq = this.game.checkout?.question;
+    if (cq && !cq.answered && cq.q.text === l.text) return; // la pregunta se queda hasta que la contestes
     l.hold += dt;
     if (l.hold >= HOLD + l.text.length * 0.025 || (this.queue.length && l.hold > 0.6)) {
       const next = this.queue.shift();

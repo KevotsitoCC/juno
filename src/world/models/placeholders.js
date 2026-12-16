@@ -249,6 +249,30 @@ export function createShelf({ products = [] } = {}) {
   return g;
 }
 
+/**
+ * Repisa de pared (2×1 celdas, Etapa 20.2): el mueble chico de arranque, de un solo lado.
+ * 3 repisas × 2 secciones = 6 secciones, todas de frente (sin flip).
+ */
+export function createWallShelf({ products = [] } = {}) {
+  const g = new THREE.Group();
+  const piece = kit('wall_shelf');
+  if (piece) g.add(piece);
+  else {
+    g.add(box({ w: 1.9, h: 0.15, d: 0.46, color: PALETTE.woodDark }));
+    g.add(box({ w: 1.84, h: 1.55, d: 0.04, color: PALETTE.shelf, y: 0.15, z: -0.2 }));
+    [-0.93, 0.93].forEach((x) => g.add(box({ w: 0.05, h: 1.62, d: 0.46, color: PALETTE.wallTrim, x })));
+  }
+  const slots = [];
+  const rows = [];
+  [0.15, 0.6, 1.05].forEach((y) => {
+    if (!piece) g.add(box({ w: 1.8, h: 0.04, d: 0.36, color: PALETTE.shelf, y, z: 0.04 }));
+    for (let x = -0.8; x <= 0.81; x += 0.3) slots.push([x, y + 0.04, 0.04]);
+    rows.push({ y: y + 0.04, z: 0.06, x0: -0.88, x1: 0.88, depth: 0.32, height: 0.4 });
+  });
+  g.add(fillRows(rows, products, 2) ?? productInstances(slots, [0.2, 0.26, 0.22], undefined, 2));
+  return g;
+}
+
 /** Refrigerador vertical con puertas de vidrio (2×1 celdas). */
 export function createFridge({ products = [] } = {}) {
   const g = new THREE.Group();
@@ -264,7 +288,8 @@ export function createFridge({ products = [] } = {}) {
   [0.25, 0.65, 1.05, 1.45].forEach((y) => {
     if (!piece) g.add(box({ w: 1.7, h: 0.03, d: 0.3, color: PALETTE.metal, y, z: 0.33, cast: false }));
     for (let x = -0.72; x <= 0.73; x += 0.16) slots.push([x, y + 0.03, 0.47]);
-    rows.push({ y: y + 0.03, z: 0.36, x0: -0.82, x1: 0.82, depth: 0.3, height: 0.37 });
+    // tag: la etiqueta va AL FRENTE del filo de la repisa (antes quedaba enterrada en ella y no se veía).
+    rows.push({ y: y + 0.03, z: 0.36, x0: -0.82, x1: 0.82, depth: 0.3, height: 0.37, tag: { y: y + 0.012, z: 0.562 } });
   });
   g.add(fillRows(rows, products, 2) ?? productInstances(slots, [0.1, 0.26, 0.1], [PALETTE.blue, PALETTE.cream, PALETTE.red, PALETTE.green, PALETTE.yellow], 1));
   // Etapa 16: puertas con bisagra (se abren al reponer; ver RestockMode). Bisagras en las orillas de afuera.
