@@ -35,6 +35,8 @@ export class DialogBox {
 
   say(customer, text, mood = 'neutral') {
     if (!text) return;
+    // Etapa 18: la caja de abajo es solo para quien está en la caja; los demás hablan en un globo encima.
+    if (customer && customer.state !== 'atCounter' && this.onAway) return this.onAway(customer, String(text), mood);
     this.queue = this.queue.filter((l) => l.customer !== customer);
     const line = { customer, text: String(text), mood, typed: 0, hold: 0 };
     if (this.current?.customer === customer) {

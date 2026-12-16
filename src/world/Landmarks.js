@@ -9,7 +9,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const URL = `${import.meta.env.BASE_URL}models/world/arco_tijuana.glb`;
 
 /** Dónde va el arco: detrás de los edificios del centro, un poco a la izquierda. */
-const ARCH = { x: -11, z: -44, height: 9.5, rotY: 0 };
+// Etapa 17: "el arco está muy pequeño y negro" → más alto y de metal dorado claro (el real se ve brillante de día).
+const ARCH = { x: -12, z: -46, height: 21, rotY: 0 };
+const ARCH_MAT = new THREE.MeshStandardMaterial({ color: 0xe2c27a, metalness: 0.25, roughness: 0.42, emissive: 0x3a2a10, emissiveIntensity: 0.35 });
 
 export class Landmarks {
   constructor() {
@@ -33,6 +35,7 @@ export class Landmarks {
     model.position.sub(new THREE.Vector3(center.x, fit.min.y, center.z));
     model.traverse((o) => {
       if (!o.isMesh) return;
+      o.material = ARCH_MAT; // sin mapa de entorno el metal puro se veía negro
       o.castShadow = false; // está lejos: fuera del mapa de sombras
       o.receiveShadow = false;
     });

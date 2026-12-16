@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { STORAGE_TYPES } from '../data/products.js';
 
 /** Tipos de mueble que tienen dos frentes (góndolas dobles). */
-const DOUBLE_SIDED = new Set(['shelf']);
+export const DOUBLE_SIDED = new Set(['shelf']);
 
 /** Celdas del lado indicado de un rectángulo (w×d en celdas) según la rotación. */
 function sideCells(col, row, w, d, rot) {
@@ -33,7 +33,7 @@ export function computeAccessPoints(furniture, grid, nav) {
         // Mira hacia el punto del mueble más cercano a la celda.
         const center = nav.center(c, r);
         const back = { 0: [0, -1], 1: [-1, 0], 2: [0, 1], 3: [1, 0] }[rot];
-        points.push({ cell: [c, r], face: new THREE.Vector3(center.x + back[0], 0, center.z + back[1]) });
+        points.push({ cell: [c, r], side: rot, face: new THREE.Vector3(center.x + back[0], 0, center.z + back[1]) });
       }
     }
     if (points.length) result.set(item.id, points);

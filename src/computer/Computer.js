@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DeskDrawers } from './DeskDrawers.js';
 import { JunoOS } from '../ui/computer/JunoOS.js';
 import { drawOsIcon } from '../ui/computer/osIcons.js';
 import { formatMoney } from '../data/money.js';
@@ -21,6 +22,7 @@ export class Computer {
   constructor({ game, canvas, root }) {
     this.game = game;
     this.canvas = canvas;
+    this.root = root;
     this.os = new JunoOS(root, game, this);
     this._resume = false; // volver a abrir la pantalla al llegar a la compu
     this._opening = 0;
@@ -59,6 +61,7 @@ export class Computer {
     if (!desk) return;
     this.screen = desk.userData.screen;
     this.led = desk.userData.led;
+    this.drawers = new DeskDrawers(this.game, desk, this.root); // Etapa 17: cajones con secretos
     this.screen.material = crisp(new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }));
     this._drawScreen();
   }
@@ -86,6 +89,7 @@ export class Computer {
     const view = this.game.views.current;
     if (view?.id !== 'cashier') return;
     if (view.activeLook?.id !== 'computer') view.lookAt?.('computer');
+    this.drawers?.closeAll();
     this.game.cameraRig.setLookOffset(0, 0);
     this.game.cameraRig.goTo(this.screenPose(), { duration: ZOOM_TIME });
     this._opening = ZOOM_TIME * 0.85;
@@ -125,6 +129,7 @@ export class Computer {
 
   update(dt) {
     this._time += dt;
+    this.drawers?.update(dt);
     if (this.led) this.led.visible = this.os.isOpen || Math.sin(this._time * 3) > -0.6;
     if (this._opening > 0) {
       this._opening -= dt;
@@ -157,12 +162,22 @@ export class Computer {
     return this.raycaster.intersectObject(this.desk, true).length > 0;
   }
 
+  /** Cajón u objeto de un cajón bajo el puntero (tienen prioridad sobre prender la compu). */
+  _drawerAt(e) {
+    if (!this._atDesk || this.isOpen || !this.drawers) return null;
+    this._setPointer(e);
+    return this.drawers.pick(this.raycaster);
+  }
+
   _move(e) {
     if (!this._atDesk || this.isOpen) return;
-    if (this._overDesk(e)) this.canvas.style.cursor = CURSORS.point;
+    if (this._drawerAt(e) || this._overDesk(e)) this.canvas.style.cursor = CURSORS.point;
   }
 
   _click(e) {
+    const d = this._drawerAt(e);
+    if (d?.egg) return this.drawers.reveal(d.egg);
+    if (d) return this.drawers.toggle(d.drawer);
     if (this._overDesk(e)) this.open();
   }
 

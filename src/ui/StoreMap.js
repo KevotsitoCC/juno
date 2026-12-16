@@ -2,6 +2,8 @@ import { furnitureName } from '../data/furnitureLabels.js';
 import { STORE } from '../building/storeConfig.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
+/** Hacia dónde mira el frente de un mueble según su giro (igual que restock/restockStops.js). */
+const NORMALS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 /** Color de un mueble según qué tan lleno está (y si hay con qué llenarlo). */
 function fillColor(ratio, canFill) {
@@ -38,8 +40,8 @@ export class StoreMap {
     this.el.appendChild(this.tip);
 
     this.svg.addEventListener('click', (e) => {
-      const id = e.target.closest('[data-id]')?.dataset.id;
-      if (id && this.onPick) this.onPick(id);
+      const g = e.target.closest('[data-id]');
+      if (g && this.onPick) this.onPick(g.dataset.id, g.dataset.face);
     });
     this.svg.addEventListener('pointerover', (e) => {
       const g = e.target.closest('[data-id]');
@@ -55,10 +57,40 @@ export class StoreMap {
     for (const ev of ['inventory:changed', 'build:moved', 'supplier:received', 'day:start']) game.events.on(ev, mark);
   }
 
-  setCurrent(furnitureId) {
-    if (this.current === furnitureId) return;
+  /** Resalta un mueble (y, si se da, solo una de sus caras: 'a' o 'b'). */
+  setCurrent(furnitureId, face = null) {
+    if (this.current === furnitureId && this.currentFace === face) return;
     this.current = furnitureId;
-    this.svg.querySelectorAll('[data-id]').forEach((g) => g.classList.toggle('is-current', g.dataset.id === furnitureId));
+    this.currentFace = face;
+    this.svg.querySelectorAll('[data-id]').forEach((g) =>
+      g.classList.toggle('is-current', g.dataset.id === furnitureId && (!face || g.dataset.face === face)),
+    );
+  }
+
+  /** Una cara (o el mueble entero) pintada según qué tan llena está. */
+  _face(id, face, sections, name, x, y, W, H, split) {
+    const { inventory } = this.game;
+    let qty = 0;
+    let cap = 0;
+    let canFill = false;
+    for (const s of sections) {
+      qty += s.qty;
+      cap += s.visual.capacity;
+      if (s.qty < s.visual.capacity && inventory.inBackstock(s.visual.productId) > 0) canFill = true;
+    }
+    const ratio = cap ? qty / cap : 0;
+    const pct = Math.round(ratio * 100);
+    const horizontal = W >= H;
+    const bar = horizontal
+      ? `<rect class="smap-bar" x="${x + 0.12}" y="${y + H - 0.22}" width="${Math.max(0.05, (W - 0.24) * ratio)}" height="0.12" rx="0.06"/>`
+      : `<rect class="smap-bar" x="${x + W - 0.22}" y="${y + 0.12 + (H - 0.24) * (1 - ratio)}" width="0.12" height="${Math.max(0.05, (H - 0.24) * ratio)}" rx="0.06"/>`;
+    const tip = `${name}: ${pct} %${canFill ? ' · hay en bodega' : ratio < 1 ? ' · pide más' : ''}`;
+    const cur = id === this.current && (!this.currentFace || this.currentFace === face);
+    const label = split ? `<text class="smap-face" x="${x + W / 2}" y="${y + H / 2 + 0.17}">${face.toUpperCase()}</text>` : '';
+    return `<g class="smap-item${cur ? ' is-current' : ''}${canFill ? ' can-fill' : ''}" data-id="${id}" data-face="${face}" data-tip="${tip}">
+        <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="0.14" fill="${fillColor(ratio, canFill)}"/>${bar}${label}
+        ${canFill ? `<circle class="smap-dot" cx="${x + 0.28}" cy="${y + 0.28}" r="0.15"/>` : ''}
+      </g>`;
   }
 
   render() {
@@ -91,26 +123,22 @@ export class StoreMap {
         parts.push(`<g class="smap-fixed"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="0.15"/>${icon ? `<text x="${x + W / 2}" y="${y + H / 2 + 0.3}">${icon}</text>` : ''}</g>`);
         continue;
       }
-      let qty = 0;
-      let cap = 0;
-      let canFill = false;
-      for (const s of sections) {
-        qty += s.qty;
-        cap += s.visual.capacity;
-        if (s.qty < s.visual.capacity && inventory.inBackstock(s.visual.productId) > 0) canFill = true;
-      }
-      const ratio = cap ? qty / cap : 0;
-      const pct = Math.round(ratio * 100);
-      // Barra de llenado a lo largo del mueble
-      const horizontal = W >= H;
-      const bar = horizontal
-        ? `<rect class="smap-bar" x="${x + 0.12}" y="${y + H - 0.26}" width="${Math.max(0.05, (W - 0.24) * ratio)}" height="0.14" rx="0.07"/>`
-        : `<rect class="smap-bar" x="${x + W - 0.26}" y="${y + 0.12 + (H - 0.24) * (1 - ratio)}" width="0.14" height="${Math.max(0.05, (H - 0.24) * ratio)}" rx="0.07"/>`;
-      const tip = `${name}: ${pct} %${canFill ? ' · hay en bodega' : ratio < 1 ? ' · pide más' : ''}`;
-      parts.push(`<g class="smap-item${it.id === this.current ? ' is-current' : ''}${canFill ? ' can-fill' : ''}" data-id="${it.id}" data-tip="${tip}">
-        <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="0.18" fill="${fillColor(ratio, canFill)}"/>${bar}
-        ${canFill ? `<circle class="smap-dot" cx="${x + 0.32}" cy="${y + 0.32}" r="0.17"/>` : ''}
-      </g>`);
+      // Etapa 18: un mueble de dos caras se dibuja partido a la mitad (lado A / lado B), cada mitad
+      // con su propio color. La mitad A queda del lado hacia donde mira el frente del mueble.
+      const faces = ['a', 'b']
+        .map((f) => ({ f, secs: sections.filter((sec) => !!sec.visual.def.flip === (f === 'b')) }))
+        .filter((x) => x.secs.length);
+      const [nx, nz] = NORMALS[it.rot % 4];
+      const alongZ = nz !== 0; // el frente mira hacia arriba/abajo del mapa → se parte en franjas horizontales
+      faces.forEach(({ f, secs }, i) => {
+        let rx = x, ry = y, rw = W, rh = H;
+        if (faces.length === 2) {
+          const sign = f === 'a' ? (alongZ ? nz : nx) : -(alongZ ? nz : nx); // + = abajo / derecha
+          if (alongZ) { rh = H / 2 - 0.03; ry = sign > 0 ? y + H / 2 + 0.03 : y; }
+          else { rw = W / 2 - 0.03; rx = sign > 0 ? x + W / 2 + 0.03 : x; }
+        }
+        parts.push(this._face(it.id, f, secs, name + (faces.length === 2 ? ` · lado ${f.toUpperCase()}` : ''), rx, ry, rw, rh, faces.length === 2));
+      });
     }
     this.svg.innerHTML = parts.join('');
   }

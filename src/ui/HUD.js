@@ -28,6 +28,27 @@ const TILT_UP_KEYS = ['ArrowUp', 'w', 'W'];
 /** Tiempo con el mouse en el borde antes de voltear (ms). */
 const TURN_DWELL_MS = 280;
 
+/** Ícono de pantalla completa (cuatro esquinas). */
+const FULL_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+
+/** Botón de la libreta (Etapa 18): una libreta de espiral dibujada, no un botón con texto. */
+const NOTEBOOK_ART = `<svg class="nb-art" viewBox="0 0 96 112" aria-hidden="true">
+  <rect x="14" y="14" width="74" height="92" rx="6" fill="#d9cfb6" stroke="#2f3a45" stroke-width="4"/>
+  <rect x="12" y="10" width="74" height="92" rx="6" fill="#fdfaf0" stroke="#2f3a45" stroke-width="4"/>
+  <g class="nb-art-cover">
+    <rect x="8" y="8" width="76" height="94" rx="7" fill="#e85d4a" stroke="#2f3a45" stroke-width="4"/>
+    <path d="M14 96h64" stroke="#b8402f" stroke-width="4" stroke-linecap="round"/>
+    <rect x="22" y="34" width="54" height="34" rx="4" fill="#fdfaf0" stroke="#2f3a45" stroke-width="3"/>
+    <text x="49" y="49" text-anchor="middle" font-family="Gochi Hand, Comic Sans MS, cursive" font-size="15" fill="#2f3a45">Libreta</text>
+    <path d="M28 58h42" stroke="#a9c6e8" stroke-width="2.5"/>
+    <path d="M70 6l8 0 0 30-4-4-4 4z" fill="#ffd24a" stroke="#2f3a45" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <g fill="none" stroke="#2f3a45" stroke-width="4" stroke-linecap="round">
+    ${[22, 34, 46, 58, 70].map((x) => `<path d="M${x} 16v-9a4 4 0 0 1 8 0v4"/>`).join('')}
+  </g>
+  <g class="nb-art-pencil"><path d="M84 40l8 4-22 52-6 4-1-7z" fill="#7fc97a" stroke="#2f3a45" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>`;
+
 export class HUD {
   constructor(root, game) {
     this.root = root;
@@ -40,6 +61,7 @@ export class HUD {
         <nav class="hud-nav" aria-label="Vistas"></nav>
         <div class="hud-money" title="Tu dinero. Entre paréntesis, lo que entró hoy por ventas."><i class="hud-ico">${ICONS.money}</i><span>Dinero</span><strong>$0</strong><em></em></div>
         <div class="hud-rep" title="Reputación de la tienda (0 a 100). Con más reputación llegan más clientes y el mayorista te fía más."><i class="hud-ico">${ICONS.star}</i><span>Reputación</span><b class="hud-stars" aria-hidden="true"></b><strong>50</strong><em></em></div>
+        <button type="button" class="hud-full" aria-label="Pantalla completa" title="Pantalla completa" hidden>${FULL_ICON}</button>
         <div class="hud-clock-slot"></div>
       </header>
       <div class="hud-bubbles" aria-live="polite"></div>
@@ -53,7 +75,8 @@ export class HUD {
       </div>
       <div class="hud-dock"></div>
       <nav class="hud-rail" aria-label="Herramientas del plano" hidden></nav>
-      <button type="button" class="hud-notebook-btn" title="Libreta del emprendedor (tecla L)"><i class="hud-ico">${ICONS.notebook}</i>Libreta<span class="hud-badge" hidden></span></button>
+      <button type="button" class="hud-exit" hidden><span aria-hidden="true">⟵</span> Salir</button>
+      <button type="button" class="hud-notebook-btn" title="Libreta del emprendedor (tecla L)" aria-label="Libreta">${NOTEBOOK_ART}<span class="hud-badge" hidden></span></button>
       <footer class="hud-hint"></footer>
     `;
 
@@ -75,12 +98,32 @@ export class HUD {
     this.checkoutPanel = new CheckoutPanel(root, game);
     this.dialog = new DialogBox(root, game);
     this.bubbles = new SpeechBubbles(root.querySelector('.hud-bubbles'), game, this.dialog);
+    this.dialog.onAway = (c, text, mood) => this.bubbles.say(c, text, mood);
     this.shelfPanel = new ShelfPanel(root, game);
     this.signEditor = new SignEditor(root, game);
     this.notebook = new Notebook(root, game);
     this.daySummary = new DaySummary(root, game);
     this.tutorial = new Tutorial(root, game);
     const nbBtn = root.querySelector('.hud-notebook-btn');
+    this.nbBtn = nbBtn;
+    // Etapa 18: "Salir" (de la caja a la calle) arriba a la izquierda, en lugar de las pestañas de vistas.
+    this.exitBtn = root.querySelector('.hud-exit');
+    this.exitBtn.addEventListener('click', () => game.views.switchTo('market'));
+    // Pantalla completa (sobre todo para celular). iPhone no la deja usar fuera de videos: ahí no sale.
+    const full = root.querySelector('.hud-full');
+    full.hidden = !document.fullscreenEnabled;
+    full.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else {
+          await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+          await screen.orientation?.lock?.('landscape').catch(() => {});
+        }
+      } catch {
+        /* el navegador no quiso: no pasa nada */
+      }
+    });
+    document.addEventListener('fullscreenchange', () => full.classList.toggle('is-on', !!document.fullscreenElement));
     const badge = nbBtn.querySelector('.hud-badge');
     let fresh = 0;
     nbBtn.addEventListener('click', () => this.notebook.toggle());
@@ -194,6 +237,11 @@ export class HUD {
 
   /** Por frame: globos de diálogo. */
   update(dt) {
+    // Etapa 18: durante las transiciones y cinemáticas se esconde toda la interfaz.
+    const hide = this.game.screenTransition.active || !!this.game.cinematic;
+    if (hide !== this._hidden) this.root.classList.toggle('is-transit', (this._hidden = hide));
+    const pc = !!this.game.computer?.isOpen; // con la compu abierta no se ven "Salir" ni la libreta
+    if (pc !== this._pc) this.root.classList.toggle('is-pc', (this._pc = pc));
     this.dialog.update(dt);
     this.bubbles.update(dt);
   }
@@ -219,6 +267,9 @@ export class HUD {
       btn.title = reachable ? '' : 'Entra desde Mercado';
     });
     const keys = views.list().filter((v) => v.id === view.id || (v.inNav && views.canSwitch(v.id))).map((v) => `<kbd>${v.key}</kbd>`).join(' ');
+    this.root.dataset.view = view.id;
+    this.exitBtn.hidden = view.id !== 'cashier';
+    this.nbBtn.hidden = view.id !== 'cashier'; // la libreta solo se usa adentro
     const canTurn = typeof view.turn === 'function';
     this.turnBox.hidden = !canTurn;
     this.root.querySelector('.hud-hint').innerHTML =

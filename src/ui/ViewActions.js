@@ -10,6 +10,7 @@
  * (no se recrean), para que un clic nunca se pierda por un re-render.
  */
 import { ECONOMY_CONFIG } from '../data/gameConfig.js';
+import { DOODLES } from './doodles.js';
 import { StoreMap } from './StoreMap.js';
 
 export class ViewActions {
@@ -45,21 +46,21 @@ export class ViewActions {
     const { dayCycle } = this.game;
     const day = this._button(() => (dayCycle.dayOver ? dayCycle.startNextDay() : dayCycle.toggle()));
     day.classList.add('is-big');
-    const sign = this._button(() => this.game.hud.signEditor.open(), '✎', 'Letrero');
+    const sign = this._button(() => this.game.hud.signEditor.open(), DOODLES.pencil, 'Letrero');
     sign.classList.add('is-big', 'is-soft');
-    const enter = this._button(() => this.game.views.switchTo('cashier'), '🚪', 'Entrar a la tienda');
+    const enter = this._button(() => this.game.views.switchTo('cashier'), DOODLES.door, 'Entrar a la tienda');
     enter.classList.add('is-big', 'is-enter');
     this._refresh = () => {
-      if (dayCycle.dayOver) this._label(day, '☀', `Empezar día ${dayCycle.day + 1}`);
-      else if (dayCycle.isOpen) this._label(day, '■', 'Cerrar tienda');
-      else this._label(day, '▶', 'Abrir tienda');
+      if (dayCycle.dayOver) this._label(day, DOODLES.sun, `Empezar día ${dayCycle.day + 1}`);
+      else if (dayCycle.isOpen) this._label(day, DOODLES.stop, 'Cerrar tienda');
+      else this._label(day, DOODLES.play, 'Abrir tienda');
       day.classList.toggle('is-primary', !dayCycle.isOpen);
       day.classList.toggle('is-closing', dayCycle.isOpen);
     };
   }
 
   _buildCashier() {
-    const use = this._button(() => this.game.computer.open(), '🖥', 'Usar computadora');
+    const use = this._button(() => this.game.computer.open(), DOODLES.computer, 'Usar computadora');
     use.classList.add('is-big', 'is-primary', 'is-pc');
     this._refresh = () => {
       const view = this.game.views.current;
@@ -70,22 +71,22 @@ export class ViewActions {
   _buildRestock() {
     const { restockMode, inventory } = this.game;
     const view = this.game.views.views.get('restock');
-    this.restockMap ??= new StoreMap(this.game, { compact: true, onPick: (id) => view.goToFurniture(id) });
+    this.restockMap ??= new StoreMap(this.game, { compact: true, onPick: (id, face) => view.goToFurniture(id, face) });
     this.mount.appendChild(this.restockMap.el);
     this.restockMap._dirty = true;
     this.restockMap.render();
     const col = document.createElement('div');
     col.className = 'hud-dock-col';
     this.mount.appendChild(col);
-    const fill = this._button(() => restockMode.restockStop(), '📦', 'Reponer este mueble', col);
+    const fill = this._button(() => restockMode.restockStop(), DOODLES.box, 'Reponer este mueble', col);
     fill.classList.add('is-big', 'is-primary');
-    const back = this._button(() => this.game.computer.resume(), '🖥', 'Volver a la compu', col);
+    const back = this._button(() => this.game.computer.resume(), DOODLES.computer, 'Volver a la compu', col);
     back.classList.add('is-soft');
     this._refresh = () => {
       const pending = restockMode.pending;
       fill.disabled = !pending.some((s) => inventory.inBackstock(s.visual.productId));
       this.restockMap.render();
-      this.restockMap.setCurrent(restockMode.stop?.furnitureId ?? null);
+      this.restockMap.setCurrent(restockMode.stop?.furnitureId ?? null, restockMode.stop ? (restockMode.stop.flip ? 'b' : 'a') : null);
     };
   }
 
@@ -104,7 +105,7 @@ export class ViewActions {
       <hr>
       <div class="rail-stats"></div>
       <button type="button" data-a="back" class="is-wide is-back" title="Volver a la computadora">🖥<small>Volver</small></button>
-      <p class="rail-help">Arrastra un mueble para moverlo · arrastra el piso para girar</p>`;
+      <p class="rail-help">Arrastra un mueble para moverlo · arrastra el piso para mover la vista · clic derecho para girar</p>`;
     r.onclick = (e) => {
       const act = e.target.closest('[data-a]')?.dataset.a;
       if (act === 'l') view.rotate(-1);

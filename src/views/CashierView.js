@@ -30,10 +30,18 @@ export class CashierView extends BaseView {
     });
     this.lookIndex = 0;
     this.tilted = false; // mirando al cajón
-    this.coffeeMode = false; // acercado a la cafetera (servir café a mano)
+    this.coffeeMode = false;
+    this.microMode = false; // acercado a la cafetera (servir café a mano)
     this.nextLook = null; // al entrar, mirar aquí (p. ej. 'computer' al volver de Reponer o Manage)
     this._focusTimer = 0;
     this._mouse = { x: 0, y: 0 };
+
+    // Etapa 18: al entregar el cambio (Espacio o la charola), la cámara sube sola del cajón al mostrador.
+    game.events.on('checkout:delivered', () => {
+      setTimeout(() => {
+        if (game.views.current === this && this.tilted && !this.coffeeMode) this.tilt(-1);
+      }, 220);
+    });
 
     // La cámara sigue un poco al mouse (mirada libre); en los bordes, voltea del todo.
     window.addEventListener('pointermove', (e) => {
@@ -107,17 +115,45 @@ export class CashierView extends BaseView {
   /** Punto de vista activo, incluido el cajón. */
   get activeLook() {
     if (this.tilted) return CASHIER_DRAWER_LOOK;
+    if (this.microMode) return this._microLook();
     if (this.coffeeMode) return this._coffeeLook();
     return this.currentLook;
   }
 
-  /** Encuadre cercano de la cafetera y sus accesorios (calculado desde el mueble de atrás). */
+  /** Teclado del microondas (Etapa 19): cámara de frente al microondas. */
+  _microLook() {
+    const back = this.game.checkout.backCounter;
+    const eye = back.localToWorld(new THREE.Vector3(-0.42, 1.42, 0.95)).toArray();
+    const target = back.localToWorld(new THREE.Vector3(-0.58, 1.13, 0.0)).toArray();
+    return { id: 'microwave', label: 'Microondas', position: eye, target, fov: 46 };
+  }
+
+  focusMicrowave() {
+    if (!this.coffeeMode) return;
+    this.microMode = true;
+    this.game.cameraRig.goTo(this.activeLook, { duration: 0.45 });
+    this.game.events.emit('cashier:look', this.activeLook);
+  }
+
+  unfocusMicrowave() {
+    if (!this.microMode) return;
+    this.microMode = false;
+    if (this.game.views.current !== this) return;
+    this.game.cameraRig.goTo(this.activeLook, { duration: 0.45 });
+    this.game.events.emit('cashier:look', this.activeLook);
+  }
+
+  /**
+   * Vista de servicio (Etapa 19): todo el mueble de atrás de cerca — sopas, microondas, cafetera,
+   * objetos del café y dispensador. (El id sigue siendo 'coffee' porque así lo conoce la cafetera.)
+   */
   _coffeeLook() {
     if (this._coffeeLookCache) return this._coffeeLookCache;
     const back = this.game.checkout.backCounter;
-    const eye = back.localToWorld(new THREE.Vector3(0.7, 1.9, 0.92)).toArray();
-    const target = back.localToWorld(new THREE.Vector3(0.7, 1.2, -0.06)).toArray();
-    this._coffeeLookCache = { id: 'coffee', label: 'Cafetera', position: eye, target, fov: 50 };
+    const wide = !!this.game.service;
+    const eye = back.localToWorld(wide ? new THREE.Vector3(0.0, 2.1, 1.62) : new THREE.Vector3(0.7, 1.9, 0.92)).toArray();
+    const target = back.localToWorld(wide ? new THREE.Vector3(0.0, 1.28, -0.12) : new THREE.Vector3(0.7, 1.2, -0.06)).toArray();
+    this._coffeeLookCache = { id: 'coffee', label: wide ? 'Servicio' : 'Cafetera', position: eye, target, fov: wide ? 56 : 50 };
     return this._coffeeLookCache;
   }
 
@@ -135,6 +171,7 @@ export class CashierView extends BaseView {
   carryToCounter(dir) {
     const from = this.currentLook;
     this.coffeeMode = false;
+    this.microMode = false;
     this.tilted = false;
     this.lookIndex = 0;
     const to = this.currentLook;
@@ -159,6 +196,7 @@ export class CashierView extends BaseView {
     this.nextLook = null;
     this.tilted = false;
     this.coffeeMode = false;
+    this.microMode = false;
     super.enter(opts);
     this.game.events.emit('cashier:look', this.currentLook);
   }
@@ -171,6 +209,7 @@ export class CashierView extends BaseView {
     if (this.tilted || this._busy || this.game.computer?.isOpen) return;
     if (this.game.coffee?.carry) return; // con el café en la mano, voltea solo
     this.coffeeMode = false;
+    this.microMode = false;
     const from = this.currentLook;
     const n = this.looks.length;
     this.lookIndex = (this.lookIndex + dir + n) % n;
@@ -187,6 +226,7 @@ export class CashierView extends BaseView {
     this.lookIndex = i;
     this.tilted = false;
     this.coffeeMode = false;
+    this.microMode = false;
     this.game.cameraRig.goTo(this.currentLook, { duration: TURN_DURATION, via: this._sidePoint(from, this.currentLook, 1) });
     this.game.events.emit('cashier:look', this.currentLook);
   }
@@ -206,6 +246,7 @@ export class CashierView extends BaseView {
       if (down) return this.focusCoffee();
       if (!this.coffeeMode) return;
       this.coffeeMode = false;
+    this.microMode = false;
       this.game.cameraRig.goTo(this.currentLook, { duration: TILT_DURATION });
       this.game.events.emit('cashier:look', this.currentLook);
       return;

@@ -120,8 +120,9 @@ export class RestockView extends BaseView {
   }
 
   /** Ir directo a la parada de un mueble (p. ej. desde la lista). */
-  goToFurniture(furnitureId) {
-    const i = this.stops.findIndex((s) => s.furnitureId === furnitureId);
+  goToFurniture(furnitureId, face = null) {
+    let i = this.stops.findIndex((s) => s.furnitureId === furnitureId && (!face || s.flip === (face === 'b')));
+    if (i < 0) i = this.stops.findIndex((s) => s.furnitureId === furnitureId);
     if (i < 0 || i === this.index || this._busy) return;
     const from = this.stop;
     this.index = i;

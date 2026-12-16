@@ -5,7 +5,7 @@ import { CheckoutQueue } from './CheckoutQueue.js';
 import { findPath, smoothPath } from './pathfinding.js';
 import { computeAccessPoints } from './shoppingTargets.js';
 import { PRODUCTS, PRODUCTS_BY_ID } from '../data/products.js';
-import { CUSTOMER_CONFIG, DAY_CONFIG, MYSTERY_CONFIG, PREP_CONFIG, REPUTATION_CONFIG } from '../data/gameConfig.js';
+import { CUSTOMER_CONFIG, DAY_CONFIG, MYSTERY_CONFIG, PREP_CONFIG, REPUTATION_CONFIG, TRASH_CONFIG } from '../data/gameConfig.js';
 import { CUSTOMER_TYPES, DISLIKE_CONFIG, pickCustomerType } from '../data/customerTypes.js';
 import { STORE } from '../building/storeConfig.js';
 
@@ -174,7 +174,10 @@ export class CustomerManager {
   }
 
   dropTrash(position) {
-    if (position.z < STORE.depth / 2 - 0.3) this.trash?.drop(position.x, position.z);
+    if (position.z >= STORE.depth / 2 - 0.3) return;
+    // Etapa 17: a veces es un líquido (refresco, leche o jugo) que hay que tallar con el trapo.
+    if (Math.random() < TRASH_CONFIG.spillShare) this.trash?.spill(position.x + (Math.random() - 0.5) * 0.4, position.z + (Math.random() - 0.5) * 0.4);
+    else this.trash?.drop(position.x, position.z);
   }
 
   /**

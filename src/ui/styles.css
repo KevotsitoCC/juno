@@ -1282,3 +1282,219 @@ body:has(.hud-summary.tk:not([hidden])) .hud-dock { opacity: 0; pointer-events: 
   .oa-name { font-size: 14px; }
   .oa-detail { gap: 4px; padding: 6px; }
 }
+/* Etapa 17: atajo de Espacio y cerrar el ticket */
+.co-key { font: 700 10px/1 system-ui, sans-serif; padding: 2px 5px; margin-left: 4px; border-radius: 4px; background: rgba(255,255,255,.25); border: 1px solid rgba(255,255,255,.5); vertical-align: middle; }
+.tk-x { position: absolute; right: -8px; top: -10px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fffdf6; background: #e0503c; color: #fff; font: 900 18px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+.tk-x:hover { background: #c8432f; }
+
+/* ── Cajones: notita del secreto (Etapa 17) ── */
+.egg-note {
+  position: absolute; left: 50%; top: 18%; z-index: 6; width: min(300px, calc(100vw - 40px)); transform: translateX(-50%) rotate(-1.5deg);
+  padding: 14px 16px 12px; background: #fff7b8; color: #2f3a45; cursor: pointer;
+  font-family: 'Gochi Hand', 'Comic Sans MS', cursive; box-shadow: 0 10px 22px rgba(0,0,0,.3);
+  background-image: repeating-linear-gradient(transparent 0 23px, rgba(80,110,170,.25) 23px 24px);
+}
+.egg-note::before { content: ''; position: absolute; left: 50%; top: -9px; width: 70px; height: 18px; transform: translateX(-50%) rotate(2deg); background: rgba(255,255,255,.65); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.egg-note[hidden] { display: none; }
+.egg-note b { display: block; font-size: 22px; color: #c8432f; }
+.egg-note p { margin: 4px 0 8px; font-size: 18px; line-height: 24px; }
+.egg-note small { font-size: 15px; color: #6b5fa8; }
+.egg-note.is-in { animation: egg-in .35s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes egg-in { from { transform: translateX(-50%) translateY(30px) rotate(6deg) scale(.6); opacity: 0; } }
+
+/* ── Libreta: los separadores salen por el lado derecho, lejos de la espiral (Etapa 17) ── */
+.hud-notebook { width: min(680px, calc(100vw - 110px)); transform: translateX(-22px); overflow: visible; }
+.hud-notebook .nb-page { z-index: 1; }
+.hud-notebook .nb-tabs { top: 92px; right: -64px; flex-direction: column; gap: 8px; z-index: 0; align-items: flex-end; }
+.hud-notebook .nb-tabs button {
+  border-radius: 0 10px 10px 0; padding: 10px 12px 10px 30px; min-width: 112px; text-align: right;
+  box-shadow: inset 8px 0 8px -4px rgba(0,0,0,.12), 2px 3px 0 rgba(0,0,0,.12); transform: translateX(-10px);
+}
+.hud-notebook .nb-tabs button:hover { transform: translateX(-4px); }
+.hud-notebook .nb-tabs button.is-active { transform: translateX(4px); box-shadow: 2px 3px 0 rgba(0,0,0,.12); }
+@media (max-width: 760px), (max-height: 520px) {
+  .hud-notebook .nb-tabs { top: 56px; gap: 4px; }
+  .hud-notebook .nb-tabs button { padding: 6px 10px 6px 26px; min-width: 100px; font-size: 16px; }
+}
+
+/* ── Trapo para tallar líquidos (Etapa 17) ── */
+canvas.is-scrubbing { cursor: none !important; }
+.rag-cursor { position: fixed; left: -44px; top: -44px; width: 88px; height: 88px; z-index: 8; pointer-events: none; filter: drop-shadow(0 6px 4px rgba(0,0,0,.35)); }
+.rag-cursor[hidden] { display: none; }
+.rag-cursor svg { width: 100%; height: 100%; display: block; }
+.scrub-hud {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5;
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 999px;
+  background: var(--paper); box-shadow: var(--shadow); font-weight: 800;
+}
+.scrub-hud[hidden] { display: none; }
+.scrub-hud i { width: 180px; height: 14px; border-radius: 999px; background: #e7dfcc; overflow: hidden; }
+.scrub-hud s { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6fd3e8, #3fa7a0); transition: width .1s; }
+.scrub-hud.is-done { animation: scrub-done .5s ease-out; }
+@keyframes scrub-done { 40% { transform: translateX(-50%) scale(1.12); box-shadow: 0 0 0 6px #fff7b8, var(--shadow); } }
+
+/* ── Buscaminas (Etapa 17) ── */
+.ms { display: flex; flex-direction: column; gap: 8px; align-items: center; user-select: none; }
+.ms-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 6px; border: 3px solid; border-color: #4b4f57 #fff #fff #4b4f57; background: #c9ccd3; }
+.ms-led { font: 700 22px/1 Consolas, monospace; color: #ff3b2f; background: #1a0d0b; padding: 2px 4px; letter-spacing: 2px; min-width: 50px; text-align: center; }
+.ms-face { width: 36px; height: 36px; font-size: 20px; border: 3px solid; border-color: #fff #4b4f57 #4b4f57 #fff; background: #c9ccd3; cursor: pointer; padding: 0; }
+.ms-face:active { border-color: #4b4f57 #fff #fff #4b4f57; }
+.ms-grid { display: grid; grid-template-columns: repeat(var(--w), 28px); border: 3px solid; border-color: #4b4f57 #fff #fff #4b4f57; touch-action: none; }
+.ms-cell { width: 28px; height: 28px; padding: 0; border: 3px solid; border-color: #fff #7b808a #7b808a #fff; background: #c9ccd3; font: 900 16px/1 Consolas, monospace; cursor: pointer; display: grid; place-items: center; }
+.ms-cell.is-open { border: 1px solid #9aa0aa; background: #dde0e5; cursor: default; }
+.ms-cell.is-flag { font-size: 14px; }
+.ms-cell.is-boom { background: #ff3b2f; }
+.ms-cell.is-wrong { background: #ffd0c8; }
+.ms-foot { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: space-between; font-size: 12px; }
+.ms-flag.is-on { box-shadow: inset 0 0 0 2px #e0503c; background: #fff; }
+@media (max-width: 760px), (max-height: 520px) { .ms-grid { grid-template-columns: repeat(var(--w), 22px); } .ms-cell { width: 22px; height: 22px; font-size: 13px; border-width: 2px; } }
+
+/* ── Reloj de tiendita (Etapa 17) ── */
+.ck-face { width: 64px; height: 64px; filter: drop-shadow(0 3px 2px rgba(0,0,0,.28)); }
+.ck-ticks line { stroke: #2f3a45; }
+.ck-nums text { font: 800 7.2px/1 system-ui, 'Segoe UI', sans-serif; fill: #1f2a33; text-anchor: middle; dominant-baseline: central; }
+.ck-h, .ck-m { fill: #1f2a33; stroke: none; }
+.ck-pin { fill: #d8432f; stroke: #1f2a33; stroke-width: .8; }
+.hud-clock.is-night .ck-dial { fill: url(#ckDial); filter: brightness(.86); }
+.ck-day { margin-top: 2px; padding: 1px 8px 1px 5px; border-radius: 999px; background: #f2ead9; box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); }
+.hud-clock.is-night .ck-day { background: #e4e1f5; }
+@media (max-width: 760px), (max-height: 520px) { .ck-face { width: 46px; height: 46px; } }
+.ck-dial { fill: url(#ckDial); } /* gana a la regla de la Etapa 16 */
+.hud-notebook { width: min(680px, calc(100vw - 170px)); transform: translateX(-48px); }
+.hud-notebook .nb-tabs { right: -106px; }
+.hud-notebook .nb-tabs button { min-width: 118px; padding: 9px 12px 9px 22px; text-align: left; font-size: 18px; }
+@media (max-width: 760px), (max-height: 520px) { .hud-notebook .nb-tabs { right: -100px; } .hud-notebook .nb-tabs button { min-width: 110px; font-size: 15px; padding: 5px 8px 5px 18px; } }
+.hud-notebook { inset: 92px 0 10px; }
+.hud-notebook .nb-tabs button { text-align: right; } /* la parte que asoma siempre muestra el nombre completo */
+
+/* ---------------------------------------------------------------- Etapa 18 */
+/* Globo de texto sobre los clientes que NO están en la caja */
+.hud-bubble.is-text {
+  max-width: 190px; font-size: 13px; line-height: 1.3; padding: 6px 10px; border: 2px solid var(--ink);
+  border-radius: 12px; box-shadow: 0 3px 0 rgba(47,58,69,.35); margin-top: -14px;
+  animation: bub-pop 0.22s cubic-bezier(.3,1.6,.6,1) both;
+}
+.hud-bubble.is-text::after { border-top-color: var(--ink); bottom: -8px; }
+.hud-bubble.is-text.is-fading { opacity: 0; }
+@keyframes bub-pop { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+/* Libreta (Etapa 18): sube desde abajo al abrir, baja al cerrar; las hojas vuelan hacia arriba o bajan */
+.hud-notebook { animation: nb-slide-in 0.42s cubic-bezier(.2,.9,.3,1.12) both; }
+.hud-notebook.is-closing { animation: nb-slide-out 0.32s cubic-bezier(.5,0,.9,.5) both; pointer-events: none; }
+@keyframes nb-slide-in { from { translate: 0 105vh; rotate: 3deg; } to { translate: 0 0; rotate: 0deg; } }
+@keyframes nb-slide-out { from { translate: 0 0; } to { translate: 0 105vh; rotate: -3deg; } }
+.nb-ghost { position: absolute !important; z-index: 3 !important; pointer-events: none; margin: 0; transform-origin: 50% 0; }
+.nb-ghost.is-up { animation: nb-page-up 0.45s cubic-bezier(.4,0,.7,.4) forwards; }
+@keyframes nb-page-up { to { transform: translateY(-112%) rotate(-4deg); opacity: 0.4; } }
+.nb-page.is-down { animation: nb-page-down 0.42s cubic-bezier(.2,.8,.3,1.08) both; z-index: 3; }
+@keyframes nb-page-down { from { transform: translateY(-112%) rotate(3deg); } to { transform: none; } }
+.hud-notebook .nb-foot { display: flex; justify-content: space-between; align-items: baseline; }
+.nb-version { font-size: 14px; color: #9aa0ad; transform: rotate(-2deg); }
+/* Etapa 18: sin logo, sin pestañas de vistas y sin la línea de pistas (el reloj se queda) */
+.hud-brand, .hud-nav, .hud-hint { display: none !important; }
+.hud-top { justify-content: flex-end; align-items: flex-start; }
+/* Durante transiciones y cinemáticas no se ve nada de la interfaz */
+#ui-root > * { transition: opacity 0.15s; }
+#ui-root.is-transit > * { opacity: 0 !important; pointer-events: none !important; }
+/* Salir (solo en la caja) */
+.hud-exit {
+  position: absolute; top: 14px; left: 14px; z-index: 5; display: flex; align-items: center; gap: 8px;
+  border: 3px solid var(--ink); background: var(--paper); color: var(--ink); font: inherit; font-weight: 900; font-size: 15px;
+  padding: 7px 16px 7px 12px; border-radius: 999px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; transition: transform .12s;
+}
+.hud-exit[hidden] { display: none; }
+.hud-exit span { font-size: 18px; line-height: 1; transition: transform .15s; }
+.hud-exit:hover { transform: translateY(-2px); }
+.hud-exit:hover span { transform: translateX(-3px); }
+.hud-exit:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+/* Pantalla completa */
+.hud-full {
+  width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 12px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer;
+}
+.hud-full[hidden] { display: none; }
+.hud-full.is-on { background: var(--gold); }
+@media (pointer: fine) and (min-width: 761px) { .hud-full { display: none; } } /* en compu ya existe F11 */
+/* Libreta: una libreta dibujada que se abre un poquito al pasar el mouse */
+.hud-notebook-btn, .hud-notebook-btn:hover, .hud-notebook-btn:active {
+  right: 16px; bottom: 14px; top: auto; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0;
+  width: 88px; height: 102px; display: block; transform: rotate(-6deg); filter: drop-shadow(0 5px 0 rgba(47,58,69,.35));
+  transition: transform .2s cubic-bezier(.3,1.6,.6,1);
+}
+.hud-notebook-btn[hidden] { display: none; }
+.hud-notebook-btn:hover { transform: rotate(-2deg) translateY(-6px) scale(1.06); }
+.hud-notebook-btn:active { transform: rotate(-4deg) scale(.96); }
+.nb-art { width: 100%; height: 100%; overflow: visible; display: block; }
+.nb-art-cover { transform-origin: 8px 55px; transition: transform .25s cubic-bezier(.3,1.5,.6,1); }
+.hud-notebook-btn:hover .nb-art-cover { transform: perspective(200px) rotateY(-24deg) skewY(-3deg); }
+.nb-art-pencil { transform-origin: 80px 96px; transition: transform .25s; }
+.hud-notebook-btn:hover .nb-art-pencil { transform: rotate(10deg) translateX(4px); }
+.hud-notebook-btn .hud-badge { position: absolute; top: -4px; right: -2px; }
+/* Tutorial arriba a la izquierda (en la caja, debajo de "Salir") */
+.hud-tutorial { top: 14px; left: 14px; right: auto; margin: 0; width: min(470px, calc(100vw - 150px)); }
+#ui-root[data-view="cashier"] .hud-tutorial { top: 70px; }
+/* "Caja del cambio" / "Mostrador": más discretos; en celular solo queda la flechita */
+.hud-tilt-zone span { opacity: 0.22; font-size: 13px; }
+.hud-tilt-zone:hover span { opacity: 0.7; }
+.hud-tilt-zone.is-down { background: linear-gradient(0deg, rgba(47,58,69,.1), transparent); }
+.hud-tilt-zone.is-up { background: linear-gradient(180deg, rgba(47,58,69,.1), transparent); }
+@media (max-width: 760px), (pointer: coarse) {
+  .hud-tilt-zone { background: none !important; }
+  .hud-tilt-zone span { font-size: 0; opacity: 0.35; display: block; }
+  .hud-tilt-zone span::first-letter { font-size: 18px; }
+  .hud-notebook-btn, .hud-notebook-btn:hover { width: 66px; height: 77px; top: auto; bottom: 10px; }
+  .hud-tutorial { top: 10px; width: min(420px, calc(100vw - 140px)); }
+  #ui-root[data-view="cashier"] .hud-tutorial { top: 62px; }
+}
+.egg-note.is-out { transition: opacity .25s, translate .25s; opacity: 0; translate: 0 20px; }
+.smap-face { font: 900 0.34px system-ui, sans-serif; fill: rgba(29,43,54,.55); text-anchor: middle; pointer-events: none; }
+/* Plano: todo lo de afuera de la tienda, oscuro (Etapa 18) */
+.manage-focus { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none !important; animation: mf-in .5s ease-out both; }
+.manage-focus path { fill: rgba(14, 20, 38, 0.58); }
+@keyframes mf-in { from { opacity: 0; } }
+#ui-root.is-pc .hud-exit, #ui-root.is-pc .hud-notebook-btn { display: none; }
+/* Ticket (Etapa 18): ya impreso; sale en 3 jalones rápidos */
+.tk-paper { transform: translateY(-100%); }
+.tk-paper.is-feeding { transition: transform .16s cubic-bezier(.3,1.4,.6,1); }
+.tk-paper > .is-new { animation: none; }
+.co-question.is-nudge { animation: co-nudge .45s ease-out; box-shadow: 0 0 0 3px #e85d4a; }
+@keyframes co-nudge { 20% { transform: translateX(-7px) rotate(-1deg); } 45% { transform: translateX(6px) rotate(1deg); } 70% { transform: translateX(-3px); } }
+/* Etapa 18: reloj e íconos "dibujados a mano" (mismo estilo que la libreta) */
+.hud-clock { border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); rotate: 1deg; }
+.ck-face { width: 66px; height: 66px; filter: drop-shadow(0 3px 0 rgba(47,58,69,.3)); rotate: -4deg; overflow: visible; }
+.hud-clock .ck-dial { fill: #fdfaf0 !important; filter: none !important; }
+.hud-clock.is-night .ck-dial { fill: #e6e3f7 !important; }
+.ck-nums text { font: 400 10px/1 'Gochi Hand', 'Comic Sans MS', cursive; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.ck-h, .ck-m { stroke: var(--ink); stroke-linecap: round; fill: none; }
+.ck-h { stroke-width: 3.6; } .ck-m { stroke-width: 2.4; }
+.hud-clock:hover .ck-face { animation: ck-ring .5s ease-in-out; }
+@keyframes ck-ring { 20% { rotate: -10deg; } 40% { rotate: 3deg; } 60% { rotate: -8deg; } 80% { rotate: 0deg; } }
+.ck-day { font-family: 'Gochi Hand', 'Comic Sans MS', cursive; font-size: 15px; border: 2px solid var(--ink); background: #fffaf0; box-shadow: none; }
+.ck-day b { font-weight: 400; }
+.hud-clock-status, .hud-clock-speed { border: 2px solid var(--ink) !important; }
+.doodle { rotate: var(--tilt, 0deg); width: 30px; height: 30px; display: block; overflow: visible; transition: rotate .2s cubic-bezier(.3,1.6,.6,1), scale .2s; }
+.hud-action:hover .doodle { rotate: calc(var(--tilt, 0deg) - 8deg); scale: 1.12; }
+.hud-action i:has(.doodle) { display: grid; place-items: center; }
+.hud-action.is-big .doodle { width: 34px; height: 34px; }
+.hud-action.is-primary .doodle, .hud-action.is-enter .doodle { filter: drop-shadow(0 0 0 #fff) drop-shadow(1px 1px 0 rgba(255,255,255,.5)); }
+@media (max-width: 760px) { .ck-face { width: 48px; height: 48px; } .doodle { width: 24px; height: 24px; } }
+
+/* ---------- Etapa 19: teclado del microondas (vista de servicio) ---------- */
+.mw-pad { position: absolute; right: 4%; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 30; }
+.mw-pad[hidden] { display: none; }
+.mw-box { width: 210px; padding: 14px; border-radius: 14px; background: #2b3139; border: 3px solid #1b1f24;
+  box-shadow: 0 10px 26px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.08); display: grid; gap: 10px; }
+.mw-tag { background: #fff7e2; color: #3a2a1a; border-radius: 6px; padding: 8px 10px; transform: rotate(-1.5deg);
+  font-family: 'Gochi Hand', cursive; box-shadow: 0 2px 0 rgba(0,0,0,.25); display: grid; line-height: 1.15; }
+.mw-tag small { font-size: 12px; opacity: .65; }
+.mw-tag b { font-size: 20px; }
+.mw-tag span { font-size: 17px; color: #b3321f; }
+.mw-screen { background: #141a1e; color: #7cf29a; font: 800 30px ui-monospace, monospace; text-align: right;
+  padding: 6px 12px; border-radius: 6px; letter-spacing: 2px; text-shadow: 0 0 8px rgba(124,242,154,.5); }
+.mw-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mw-keys button { height: 40px; border: 0; border-radius: 8px; background: #e9e4d6; color: #2b3139; font: 800 18px system-ui;
+  box-shadow: 0 3px 0 #9d978a; cursor: pointer; }
+.mw-keys button:active { transform: translateY(2px); box-shadow: 0 1px 0 #9d978a; }
+.mw-keys .is-soft { font-size: 13px; background: #c9c3b4; }
+.mw-keys .is-go { font-size: 13px; background: #5fbf6a; color: #fff; box-shadow: 0 3px 0 #3b8a44; }
+@media (max-width: 760px) { .mw-pad { right: 2%; } .mw-box { width: 170px; padding: 10px; } .mw-keys button { height: 34px; } }

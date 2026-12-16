@@ -2,10 +2,11 @@
  * Preferencias del jugador (no son parte de la partida): se guardan aparte en localStorage.
  *  - showChange: la pantalla de la caja dice cuánto cambio dar. Apagado = "modo reto" (lo calculas tú).
  *  - pixelArt: filtro de píxeles para el mundo 3D (las interfaces no se pixelan).
+ *  - music / sfx: música y ambiente / efectos de sonido (Etapa 19).
  * Eventos: 'settings:changed' { key, value }
  */
 const KEY = 'juno-settings-v1';
-const DEFAULTS = { showChange: true, pixelArt: true, tutorialDone: false };
+const DEFAULTS = { showChange: true, pixelArt: true, tutorialDone: false, music: true, sfx: true };
 
 export class Settings {
   constructor(events) {

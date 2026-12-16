@@ -3,6 +3,7 @@ import { Assets } from '../world/models/Assets.js';
 import { createPaperBag, createTray, createCashDrawer, layoutMoney, createCoffeeCup, createMoneyPiece } from './cashierProps.js';
 import { paymentFor, breakDown, CHANGE_RULES, DENOMINATION_BY_VALUE } from '../data/money.js';
 import { QUESTIONS, QUESTION_CHANCE } from '../data/questions.js';
+import { gradeSoup, gradeCooked } from './ServiceStation.js';
 import { MYSTERY_CONFIG, COFFEE_CONFIG } from '../data/gameConfig.js';
 import { gradeCoffee, describeCoffee } from './CoffeeStation.js';
 import { PrepStation } from './PrepStation.js';
@@ -81,6 +82,7 @@ export class Checkout {
     this.prep = this.backCounter ? new PrepStation(this.backCounter) : null;
     this.question = null; // { q, answered }
     this.coffee = null; // CoffeeStation (la asigna Game)
+    this.service = null; // ServiceStation: sopas y microondas a mano (la asigna Game, Etapa 19)
     this._look = 'counter';
 
     this.phase = 'idle';
@@ -228,6 +230,26 @@ export class Checkout {
     this._emit();
   }
 
+  /** ¿El cliente hizo una pregunta que todavía no contestas? (Etapa 18: primero se contesta, luego se cobra) */
+  get awaitingAnswer() {
+    return !!(this.customer && this.question && !this.question.answered);
+  }
+
+  /**
+   * Si falta contestar, avisa (sonido + el panel tiembla) y regresa true para que la acción no se haga.
+   * Se usa antes de escanear, preparar, tomar dinero del cajón y entregar el cambio.
+   */
+  needsAnswer() {
+    if (!this.awaitingAnswer) return false;
+    const now = performance.now();
+    if (now - (this._nudgeAt ?? 0) > 700) {
+      this._nudgeAt = now;
+      SFX.error();
+      this.events.emit('checkout:needAnswer', {});
+    }
+    return true;
+  }
+
   /** Respuesta del cajero a la pregunta del cliente. */
   answer(index) {
     const qs = this.question;
@@ -243,11 +265,12 @@ export class Checkout {
 
   /** Clic en un aparato: prepara el siguiente calentable que le toca. */
   prepare(device) {
-    if (this.phase !== 'bagging') return false;
+    if (this.phase !== 'bagging' || this.needsAnswer()) return false;
     if (device === 'coffee' && this.coffee) return false; // el café se sirve a mano (CoffeeStation)
     // Si ya está listo, el clic lo saca del aparato.
     const ready = this.orders.find((o) => o.state === 'ready' && o.product.prep.device === device);
     if (ready) return this._takeOrder(ready);
+    if (this.service) return false; // Etapa 19: sopas y microondas se preparan a mano (ServiceStation)
     if (this.orders.some((o) => o.state === 'cooking' && o.product.prep.device === device)) return false; // ocupado
     if (this.prep?.busy(device)) return false; // la puerta todavía se está cerrando
     const order = this.orders.find((o) => o.state === 'waiting' && o.product.prep.device === device);
@@ -268,6 +291,71 @@ export class Checkout {
     this.events.emit('prep:started', { device, seconds: product.prep.seconds });
     this._emit();
     return true;
+  }
+
+  /** Saca de la bodega lo que se va a preparar. Si ya no hay, el cliente se queda sin él. */
+  takePrepStock(order) {
+    const { product } = order;
+    if (product.noStock || this.inventory.takeBackstock(product.id)) return true;
+    this.orders.splice(this.orders.indexOf(order), 1);
+    this.total -= product.price;
+    this.customer?.say(`¿Ya no hay ${product.name.toLowerCase()}? Bueno…`, 'sad');
+    this._emit();
+    this._checkReady();
+    return false;
+  }
+
+  /** Lo que se sacó y no se usó regresa a la bodega. */
+  returnPrepStock(order) {
+    if (!order.product.noStock) this.inventory.addBackstock?.(order.product.id, 1);
+  }
+
+  /**
+   * Microondas a mano (Etapa 19): empieza a calentar con el tiempo que tecleó el jugador.
+   * @param {number} realSeconds  lo que tarda de verdad · @param {number} shown  lo que dice la pantalla
+   * @param {'raw'|'good'|'burned'|'charred'} quality
+   */
+  startCooking(order, realSeconds, shown, quality) {
+    order.state = 'cooking';
+    order.t = realSeconds;
+    order.quality = quality;
+    this.prep?.start('microwave', order.product, realSeconds, { shown, quality });
+    this.events.emit('prep:started', { device: 'microwave', seconds: realSeconds });
+    this._emit();
+  }
+
+  /** El cajero deja la sopa en el mostrador: el cliente la revisa (como el café). */
+  serveSoup(soup, local) {
+    const order = soup?.order;
+    if (!order || !this.orders.includes(order)) {
+      soup?.group.removeFromParent();
+      return false;
+    }
+    order.state = 'done';
+    const result = gradeSoup(soup);
+    const object = soup.group;
+    this.itemsGroup.attach(object);
+    object.position.copy(local ?? this.counterPoint(null));
+    object.quaternion.identity();
+    object.scale.setScalar(COUNTER_ITEM_SCALE);
+    this.customer?.say(result.text, result.mood);
+    this._prepResult(order, result, object);
+    if (!result.refused) this.items.push({ object, product: order.product, bagged: true, inHand: true, scanned: true });
+    this._emit();
+    this._checkReady();
+    return true;
+  }
+
+  /** Lo que pasa con el dinero y la reputación según cómo quedó lo preparado. */
+  _prepResult(order, result, object) {
+    if (result.refused) {
+      this.total -= order.product.price;
+      this.stats.waste = (this.stats.waste ?? 0) + order.product.cost;
+      this._tween(object, object.position.clone().add(new THREE.Vector3(0, -0.4, -0.5)), 0.6, 0.15);
+      setTimeout(() => object.removeFromParent(), 650);
+      this._emitStats();
+    }
+    this.events.emit('prep:served', { issues: result.issues, refused: result.refused, product: order.product });
   }
 
   /** Saca del aparato un calentable listo: vuela al mostrador. */
@@ -317,6 +405,14 @@ export class Checkout {
       this._tween(object, to, 0.5, 0.35);
     }
     this.items.push({ object, product: order.product, bagged: inHand, inHand, scanned: true });
+    // Etapa 19: lo del microondas se revisa según el tiempo que le pusiste.
+    if (order.quality) {
+      const result = gradeCooked(order.quality, order.product);
+      this.customer?.say(result.text, result.mood);
+      if (order.quality === 'burned' || order.quality === 'charred') tintBurned(object);
+      if (result.refused) this.items.pop();
+      this._prepResult(order, result, object);
+    }
     this._emit();
   }
 
@@ -501,7 +597,7 @@ export class Checkout {
   }
 
   takeFromDrawer(value) {
-    if (this.phase !== 'paying' || !this.drawerOpen) return;
+    if (this.phase !== 'paying' || !this.drawerOpen || this.needsAnswer()) return;
     this.hand.push(value);
     this._flyMoney(value);
     this._emit();
@@ -623,7 +719,7 @@ export class Checkout {
 
   /** Deja el cambio en la charola. Si no hay cambio que dar, solo despide al cliente. */
   deliver() {
-    if (this.phase !== 'paying') return false;
+    if (this.phase !== 'paying' || this.needsAnswer()) return false;
     if (this.paymentOnTray && this.changeDue > 0) return false; // primero toma el pago (abre el cajón)
     this._collectPayment();
     this.phase = 'settling';
@@ -632,6 +728,7 @@ export class Checkout {
     this.hand = [];
     this._timer = SETTLE_SECONDS;
     this._emit();
+    this.events.emit('checkout:delivered', { given: this.given });
     return true;
   }
 
@@ -727,6 +824,7 @@ export class Checkout {
     this.orders = [];
     this.prep?.reset();
     this.coffee?.reset();
+    this.service?.reset();
     this.question = null;
     this.paymentOnTray = false;
     this._tweens = [];
@@ -748,6 +846,7 @@ export class Checkout {
     this.prep?.update(dt);
     this.scanner?.userData.update(dt);
     this.coffee?.update(dt);
+    this.service?.update(dt);
     this._updateMoney(dt);
     // Cajón: se desliza hacia el cajero.
     if (this.drawerTray) {
@@ -809,7 +908,7 @@ export class Checkout {
       scannedTotal: this.scannedTotal,
       bagged: this.items.filter((it) => it.bagged).length,
       orders: this.orders.map((o) => ({ name: o.wants ? describeCoffee(o).replace(/^un /, '') : o.product.name, price: o.product.price, state: o.state, t: Math.max(0, o.t), device: PREP_DEVICES[o.product.prep.device].label, coffee: !!o.wants })),
-      coffeeHint: this.coffee?.hint(this._look) ?? null,
+      coffeeHint: (this.service ?? this.coffee)?.hint(this._look) ?? null,
       question: this.question && { text: this.question.q.text, answers: this.question.q.answers.map((a) => a.text), answered: this.question.answered },
       total: this.total,
       paid: this.paid,
@@ -831,4 +930,13 @@ export class Checkout {
   _emitStats() {
     this.events.emit('checkout:stats', { ...this.stats });
   }
+}
+
+/** Lo quemado se ve oscuro (copia los materiales para no pintar los demás productos). */
+function tintBurned(object) {
+  object.traverse((m) => {
+    if (!m.isMesh) return;
+    m.material = m.material.clone();
+    m.material.color?.multiplyScalar(0.35);
+  });
 }

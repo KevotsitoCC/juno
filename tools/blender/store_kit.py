@@ -645,10 +645,10 @@ def make_computer_desk():
     p.box(0.42, 0.03, 0.55, x=-0.22, y=0.45, tile=15)  # repisa izquierda
     p.box(0.03, 0.84, 0.55, y=0.06, tile=15)  # división al centro
     p.box(0.98, 0.05, 0.64, y=0.9, tile=8)  # cubierta
-    # Cajones a la derecha
-    for y in (0.62, 0.34):
-        p.box(0.4, 0.24, 0.02, x=0.235, y=y, z=0.3, tile=17)
-        p.box(0.12, 0.025, 0.03, x=0.235, y=y + 0.16, z=0.315, tile=1)
+    # Hueco de los cajones a la derecha (Etapa 17): los cajones son piezas aparte (desk_drawer) que el juego
+    # mete aquí y abre con clic. Aquí solo van las repisas donde se apoyan.
+    for y in (0.6, 0.32):
+        p.box(0.42, 0.02, 0.55, x=0.235, y=y, tile=15)
     # CPU (torre) abajo a la izquierda, con su rejilla y la ranura del disquete
     p.box(0.2, 0.36, 0.46, x=-0.23, y=0.06, z=0.02, tile=19, faces={'+z': 12})
     p.box(0.12, 0.012, 0.01, x=-0.23, y=0.35, z=0.255, tile=3)
@@ -668,6 +668,68 @@ def make_computer_desk():
     p.prism(0.04, 0.036, 0.1, seg=8, x=0.34, y=0.95, z=-0.13, tile=9, open_top=True)
     for (dx, dz, rz, t) in ((-0.012, 0.0, 0.12, 18), (0.012, 0.01, -0.1, 17), (0.0, -0.014, 0.04, 15)):
         p.box(0.012, 0.17, 0.012, x=0.34 + dx, y=0.96, z=-0.13 + dz, rot=(0, 0, rz), tile=t)
+    return p
+
+
+def make_desk_drawer():
+    """Cajón del escritorio (Etapa 17). Origen: abajo al centro de la caja; el frente queda en z = +0.25.
+    Es una caja de verdad (fondo, lados, espalda) para que al abrirlo se vea lo que tiene adentro."""
+    p = Piece('desk_drawer')
+    p.box(0.36, 0.015, 0.47, y=0.0, z=0.0, tile=15)  # fondo
+    for sx in (-0.18, 0.18):
+        p.box(0.015, 0.16, 0.47, x=sx, y=0.0, tile=15)  # lados
+    p.box(0.36, 0.16, 0.015, y=0.0, z=-0.235, tile=15)  # espalda
+    p.box(0.4, 0.24, 0.02, y=-0.02, z=0.25, tile=17)  # frente azul gastado
+    p.box(0.12, 0.025, 0.03, y=0.14, z=0.27, tile=1)  # jaladera de metal
+    return p
+
+
+def make_notebook_prop():
+    """Libreta de espiral sobre el mostrador. Origen: abajo al centro; lomo con espiral hacia -X.
+    Etapa 18 ("que sea una libreta tal cual"): se arma como una de verdad —
+      · pastas rojas y, entre ellas, el canto de las hojas en capas crema/blanco (se ven las hojitas);
+      · espiral de alambre: cada aro abraza la orilla (arriba, por fuera y por abajo) y entra en un hoyito;
+      · etiqueta con renglones, liga negra para cerrarla, separador verde que cuelga y lápiz con goma.
+    Al darle clic el juego abre la libreta de papel (Notebook.js)."""
+    p = Piece('notebook_prop')
+    W, D = 0.22, 0.29
+    p.box(W, 0.005, D, tile=9)  # pasta de atrás
+    y = 0.005
+    for i in range(6):  # hojas: capas un poquito más angostas que la pasta, alternando tono
+        p.box(W - 0.012, 0.0028, D - 0.01, x=0.004, y=y, tile=19 if i % 2 else 4)
+        y += 0.0028
+    top = y + 0.005
+    p.box(W, 0.005, D, y=y, tile=9)  # pasta de enfrente
+    # Etiqueta crema con renglones azules
+    p.box(0.12, 0.0015, 0.075, x=0.02, y=top, z=-0.06, tile=19)
+    for k in range(3):
+        p.box(0.095, 0.0008, 0.003, x=0.022, y=top + 0.0015, z=-0.08 + k * 0.02, tile=17)
+    # Liga negra a lo largo (y su vuelta por las orillas)
+    p.box(0.01, 0.0018, D + 0.004, x=0.08, y=top, tile=3)
+    for sz in (-1, 1):
+        p.box(0.01, top + 0.003, 0.0025, x=0.08, y=-0.0015, z=sz * (D / 2 + 0.0012), tile=3)
+    # Separador de listón verde que se asoma y cuelga por abajo
+    p.box(0.012, 0.0012, 0.05, x=-0.03, y=y - 0.001, z=D / 2 + 0.02, tile=18)
+    # Espiral: 12 aros de alambre que abrazan el lomo
+    edge = -W / 2
+    for i in range(12):
+        z = -D / 2 + 0.022 + i * (D - 0.044) / 11
+        p.box(0.006, 0.0012, 0.006, x=edge + 0.016, y=top, z=z, tile=3)  # hoyito en la pasta
+        p.box(0.02, 0.003, 0.004, x=edge + 0.006, y=top, z=z, tile=1)  # pasa por arriba
+        p.box(0.004, top + 0.006, 0.004, x=edge - 0.004, y=-0.003, z=z, tile=1)  # por fuera
+        p.box(0.016, 0.003, 0.004, x=edge + 0.004, y=-0.003, z=z, tile=1)  # por abajo
+    # Lápiz (cuerpo verde, casquillo de metal, goma roja, punta de madera y grafito), en diagonal encima
+    R = rot_matrix(0, 0.55, 0)
+    origin = np.array([0.035, top, 0.04])
+
+    def pen(pt):
+        return R @ pt + origin
+
+    p.box(0.012, 0.011, 0.15, z=0.0, tile=18, xform=pen)
+    p.box(0.0125, 0.0115, 0.016, z=-0.083, tile=1, xform=pen)
+    p.box(0.011, 0.01, 0.018, z=-0.1, tile=9, xform=pen)
+    p.box(0.009, 0.008, 0.016, y=0.0015, z=0.083, tile=15, xform=pen)
+    p.box(0.004, 0.004, 0.008, y=0.0035, z=0.095, tile=3, xform=pen)
     return p
 
 
@@ -817,16 +879,115 @@ def make_planter():
 
 
 def make_back_counter():
-    """Mueble de preparación (3×1): gabinete, cubierta (y = 0.96) y azulejo. Los aparatos van en código."""
+    """Mueble de preparación (3×1): gabinete, cubierta (y = 0.96) y pared de azulejo.
+    Etapa 19 (documento "Vista de servicio"): la pared sube más y lleva arriba a la izquierda la REPISA DE SOPAS
+    (las sopas son de código para poder agarrarlas). Los aparatos son piezas aparte (prep_*), que el juego
+    coloca encima; sus partes que se mueven (puerta, botones, switch, chorros) también son de código."""
     p = Piece('back_counter')
     W = 2.9
+    T = 0.96
     p.box(W, 0.08, 0.6, z=-0.05, tile=3)
     p.box(W, 0.82, 0.65, y=0.08, z=-0.03, tile=3)
     for x in (-0.97, 0, 0.97):
         p.box(0.92, 0.72, 0.02, x=x, y=0.12, z=0.305, tile=17)
         p.box(0.2, 0.04, 0.04, x=x, y=0.72, z=0.33, tile=1)
     p.box(W + 0.05, 0.06, 0.75, y=0.9, tile=8)
-    p.box(W, 0.8, 0.04, y=0.96, z=-0.35, tile=16)
+    p.box(W, 1.18, 0.04, y=T, z=-0.35, tile=16)  # azulejo hasta arriba de la repisa
+    p.box(W + 0.04, 0.04, 0.06, y=T + 1.18, z=-0.34, tile=15)  # remate de madera
+    # Repisa de sopas: tabla de madera con su ceja, sobre dos ménsulas de metal
+    sx = -0.62
+    p.box(1.6, 0.03, 0.22, x=sx, y=T + 0.66, z=-0.22, tile=15)
+    p.box(1.6, 0.035, 0.015, x=sx, y=T + 0.66, z=-0.105, tile=15)  # ceja para que no se caigan
+    for bx in (-1.3, 0.06):
+        p.box(0.025, 0.16, 0.02, x=bx, y=T + 0.5, z=-0.32, tile=1)
+        p.box(0.025, 0.02, 0.18, x=bx, y=T + 0.64, z=-0.24, tile=1)
+    # Contactos en la pared (donde se conectan los aparatos), con su placa sucia
+    for cx in (-0.2, 0.42, 1.0):
+        p.box(0.07, 0.11, 0.012, x=cx, y=T + 0.36, z=-0.33, tile=19)
+        p.box(0.012, 0.022, 0.004, x=cx - 0.012, y=T + 0.4, z=-0.322, tile=3)
+        p.box(0.012, 0.022, 0.004, x=cx + 0.012, y=T + 0.4, z=-0.322, tile=3)
+    return p
+
+
+def make_prep_microwave():
+    """Microondas (origen: su centro sobre la cubierta). El interior que brilla, la puerta, el plato,
+    los botones y la pantalla son de código (cashier/PrepStation.js y ServiceStation.js)."""
+    p = Piece('prep_microwave')
+    p.box(0.66, 0.03, 0.44, z=-0.05, tile=19)  # piso
+    p.box(0.66, 0.05, 0.44, y=0.35, z=-0.05, tile=19)  # techo
+    p.box(0.03, 0.32, 0.44, x=-0.315, y=0.03, z=-0.05, tile=19)  # lado izquierdo
+    p.box(0.66, 0.4, 0.02, y=0.0, z=-0.28, tile=19)  # espalda
+    p.box(0.17, 0.32, 0.44, x=0.245, y=0.03, z=-0.05, tile=19)  # bloque de controles
+    p.box(0.15, 0.3, 0.01, x=0.245, y=0.04, z=0.171, tile=3)  # panel oscuro (los botones van encima)
+    # Rejillas de ventilación (lado derecho y arriba) y patitas de hule
+    p.box(0.005, 0.12, 0.26, x=0.332, y=0.14, z=-0.06, tile=12)
+    p.box(0.3, 0.004, 0.12, x=-0.12, y=0.4, z=-0.16, tile=12)
+    for fx in (-0.29, 0.29):
+        for fz in (-0.24, 0.13):
+            p.box(0.05, 0.012, 0.05, x=fx, y=-0.012, z=fz, tile=3)
+    # Cable a la pared (sale por atrás y sube al contacto)
+    p.box(0.014, 0.014, 0.07, x=0.2, y=0.08, z=-0.32, tile=3)
+    p.box(0.014, 0.3, 0.014, x=0.2, y=0.08, z=-0.355, tile=3)
+    # Placa de la marca y una calcomanía vieja
+    p.box(0.09, 0.02, 0.004, x=-0.07, y=0.372, z=0.172, tile=1)
+    return p
+
+
+def make_prep_coffee():
+    """Cafetera de dos boquillas (NEGRO y LECHE). Origen: su centro sobre la cubierta."""
+    p = Piece('prep_coffee')
+    p.box(0.36, 0.04, 0.34, z=-0.05, tile=3)  # base
+    p.box(0.36, 0.5, 0.16, z=-0.14, tile=3)  # columna
+    p.box(0.36, 0.12, 0.34, y=0.38, z=-0.05, tile=3)  # cabezal
+    p.box(0.37, 0.012, 0.35, y=0.5, z=-0.05, tile=1)  # tapa de metal (calienta-tazas)
+    p.box(0.3, 0.004, 0.28, y=0.512, z=-0.05, tile=12)
+    p.box(0.24, 0.012, 0.15, y=0.04, z=0.045, tile=1)  # charola de goteo
+    p.box(0.22, 0.004, 0.13, y=0.052, z=0.045, tile=12)  # rejilla
+    for nx in (-0.022, 0.022):  # dos boquillas (NEGRO y LECHE), juntas sobre el vaso
+        p.box(0.024, 0.035, 0.03, x=nx, y=0.345, z=0.05, tile=1)
+        p.box(0.012, 0.012, 0.014, x=nx, y=0.333, z=0.05, tile=3)
+    p.box(0.3, 0.012, 0.02, y=0.37, z=0.122, tile=1)  # moldura del panel
+    # Tanque de agua atrás (azul gastado) y rejillas a los lados
+    p.box(0.26, 0.36, 0.09, y=0.06, z=-0.265, tile=17)
+    for side in (-1, 1):
+        p.box(0.004, 0.18, 0.1, x=side * 0.182, y=0.14, z=-0.12, tile=12)
+    p.box(0.014, 0.014, 0.08, x=0.12, y=0.08, z=-0.345, tile=3)  # cable
+    p.box(0.014, 0.3, 0.014, x=0.12, y=0.08, z=-0.38, tile=3)
+    return p
+
+
+def make_prep_stand():
+    """Objetos para el café: base con charolitas (tapas, palitos, protectores) y un tubo para los vasos.
+    Origen: centro de la base sobre la cubierta."""
+    p = Piece('prep_stand')
+    p.box(0.3, 0.02, 0.24, z=0.02, tile=1)  # base
+    p.box(0.3, 0.012, 0.015, y=0.02, z=0.135, tile=1)  # ceja de enfrente
+    p.box(0.035, 0.5, 0.035, x=0.0, y=0.02, z=-0.1, tile=1)  # poste
+    p.box(0.035, 0.03, 0.1, x=0.0, y=0.46, z=-0.06, tile=1)  # brazo
+    # Tubo de vasos (cuatro paredes delgadas de plástico crema, abierto abajo)
+    for dx, dz, w, d in ((-0.05, 0, 0.008, 0.1), (0.05, 0, 0.008, 0.1), (0, -0.05, 0.1, 0.008), (0, 0.05, 0.1, 0.008)):
+        p.box(w, 0.2, d, x=dx, y=0.3, z=-0.02 + dz, tile=19)
+    p.box(0.11, 0.02, 0.11, y=0.49, z=-0.02, tile=19)  # tapa del tubo
+    # Divisiones de las charolitas
+    for dx in (-0.05, 0.05):
+        p.box(0.006, 0.025, 0.12, x=dx, y=0.02, z=0.07, tile=1)
+    return p
+
+
+def make_prep_water():
+    """Dispensador de agua caliente para las sopas (garrafón de código). Origen: centro sobre la cubierta."""
+    p = Piece('prep_water')
+    p.box(0.3, 0.46, 0.3, z=-0.08, tile=19)  # cuerpo
+    p.box(0.22, 0.24, 0.012, y=0.03, z=0.075, tile=3)  # nicho oscuro donde va la sopa
+    p.box(0.24, 0.02, 0.13, y=0.0, z=0.12, tile=1)  # charola
+    p.box(0.22, 0.004, 0.11, y=0.02, z=0.12, tile=12)  # rejilla de la charola
+    p.box(0.1, 0.05, 0.08, y=0.27, z=0.1, tile=19)  # llave
+    p.box(0.02, 0.025, 0.02, y=0.255, z=0.12, tile=1)  # boquilla
+    p.box(0.18, 0.04, 0.18, y=0.46, z=-0.08, tile=19)  # collar del garrafón
+    p.box(0.004, 0.12, 0.16, x=0.152, y=0.06, z=-0.1, tile=12)  # rejilla lateral
+    p.box(0.08, 0.05, 0.006, x=0.0, y=0.36, z=0.071, tile=9)  # letrero rojo "CALIENTE"
+    p.box(0.014, 0.014, 0.06, x=-0.1, y=0.06, z=-0.26, tile=3)  # cable
+    p.box(0.014, 0.32, 0.014, x=-0.1, y=0.06, z=-0.3, tile=3)
     return p
 
 
@@ -997,6 +1158,10 @@ def main():
         make().build(mats)  # cada uno en su origen; el juego los toma por nombre
     for side in (-1, 1):
         make_fridge_door(side).build(mats)  # puertas del refri (se abren al reponer)
+    make_desk_drawer().build(mats)  # cajones del escritorio (se abren con clic)
+    make_notebook_prop().build(mats)  # libreta 3D del mostrador
+    for make in (make_prep_microwave, make_prep_coffee, make_prep_stand, make_prep_water):
+        make().build(mats)  # aparatos de la vista de servicio (Etapa 19)
     path = os.path.join(out_dir, 'store_kit.glb')
     bpy.ops.export_scene.gltf(
         filepath=path,

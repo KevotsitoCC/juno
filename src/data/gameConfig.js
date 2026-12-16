@@ -50,7 +50,7 @@ export const REPUTATION_CONFIG = {
 };
 
 /** Basura: probabilidad de que un cliente tire algo y cuántas caben como máximo. */
-export const TRASH_CONFIG = { dropChance: 0.12, max: 30, dirtyAt: 4 };
+export const TRASH_CONFIG = { dropChance: 0.12, max: 30, dirtyAt: 4, spillShare: 0.3 }; // spillShare: parte de lo que tiran que es líquido
 
 /** Mystery Shopper: probabilidad por cliente (máximo uno al día) y cuánto mueve la reputación. */
 export const MYSTERY_CONFIG = { chance: 0.07, maxDelta: 10 };

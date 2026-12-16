@@ -51,9 +51,10 @@ export class PrepStation {
   }
 
   /** Empieza a preparar un calentable. */
-  start(device, product, seconds) {
+  start(device, product, seconds, { shown = seconds, quality = null } = {}) {
     const item = createItem(product, device);
-    const st = { phase: 'loading', t: 0, total: seconds, item };
+    const st = { phase: 'loading', t: 0, total: seconds, shown, quality, item };
+    this._hoverOpen = false;
     this.devices[device] = st;
     if (device === 'microwave') {
       this.parts.microwave.plate.add(item);
@@ -66,6 +67,16 @@ export class PrepStation {
     }
   }
 
+  /** Etapa 18: la puerta del microondas se abre sola cuando le acercas algo (si está libre). */
+  hoverDoor(open) {
+    this._hoverOpen = open;
+  }
+
+  /** Lo que se teclea aparece en la pantallita del microondas. */
+  showDisplay(text) {
+    if (!this.devices.microwave) this._drawDisplay(text, true);
+  }
+
   /** El tiempo terminó: queda listo para sacarlo. */
   ready(device) {
     const st = this.devices[device];
@@ -74,7 +85,7 @@ export class PrepStation {
     st.t = 0;
     if (device === 'microwave') {
       this.parts.microwave.inner.emissiveIntensity = 0;
-      this._pop('¡Ding!', this.parts.microwave.mouth);
+      this._pop(st.quality === 'charred' || st.quality === 'burned' ? '¡Ding! (huele a quemado)' : '¡Ding!', this.parts.microwave.mouth);
     } else {
       this.parts[device].stream.visible = false;
       this._setLight(device, LIGHT_READY, 0.9);
@@ -136,6 +147,11 @@ export class PrepStation {
 
   update(dt) {
     this._time += dt;
+    if (!this.devices.microwave) {
+      const door = this.parts.microwave.door;
+      const target = this._hoverOpen ? DOOR_OPEN * 0.8 : 0;
+      door.rotation.y += (target - door.rotation.y) * Math.min(1, dt * 12);
+    }
     for (const [device, st] of Object.entries(this.devices)) {
       st.t += dt;
       if (device === 'microwave') this._updateMicrowave(st, dt);
@@ -165,8 +181,10 @@ export class PrepStation {
     if (st.phase === 'cooking') {
       mw.plate.rotation.y += dt * 1.6;
       mw.inner.emissiveIntensity = 0.55 + Math.sin(this._time * 18) * 0.05;
-      const left = Math.max(0, Math.ceil(st.total - st.t));
-      this._drawDisplay(`0:${String(left).padStart(2, '0')}`, true);
+      // La pantalla cuenta lo que tecleó el jugador (más rápido que el tiempo real).
+      const left = Math.max(0, Math.ceil(st.shown * (1 - st.t / st.total)));
+      this._drawDisplay(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, true);
+      if (st.quality === 'charred' && st.t > st.total * 0.6) this._emitSteam(this.parts.microwave.mouth, 1.2, dt); // humo
       return;
     }
     if (st.phase === 'ready') {

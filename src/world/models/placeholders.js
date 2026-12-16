@@ -88,11 +88,21 @@ export function createBackCounter() {
     g.add(box({ w: W, h: 0.8, d: 0.04, color: PALETTE.tileGreen, y: 0.96, z: -0.35 }));
   }
   const top = 0.96;
-  g.userData.prep = {
-    microwave: createMicrowave(g, top),
-    coffee: createCoffeeMaker(g, top),
-    water: createWaterDispenser(g, top),
+  // Etapa 19: cuerpos de los aparatos hechos en Blender (texturas, rejillas, cables). Si no hay kit, cajas simples.
+  const body = (name, x) => {
+    const m = kit(name);
+    if (m) {
+      m.position.set(x, top, 0);
+      g.add(m);
+    }
+    return !!m;
   };
+  g.userData.prep = {
+    microwave: createMicrowave(g, top, body('prep_microwave', -0.6)),
+    coffee: createCoffeeMaker(g, top, body('prep_coffee', 0.55)),
+    water: createWaterDispenser(g, top, body('prep_water', 1.18)),
+  };
+  g.userData.prep.stand = body('prep_stand', 0.88);
   return g;
 }
 
@@ -113,19 +123,23 @@ function stream(color, opacity = 1) {
  * Microondas con hueco, puerta con bisagra (izquierda), plato giratorio y pantalla.
  * Las piezas animadas quedan en el objeto devuelto (las usa cashier/PrepStation.js).
  */
-function createMicrowave(g, top) {
+function createMicrowave(g, top, hasBody = false) {
   const x = -0.6;
   const cream = PALETTE.cream;
   // Interior con material propio: brilla cuando está encendido.
   const inner = new THREE.MeshStandardMaterial({ color: 0xe9e4d6, emissive: 0xffe2a0, emissiveIntensity: 0, flatShading: true });
-  g.add(pbox({ w: 0.66, h: 0.03, d: 0.44, color: cream, x, y: top, z: -0.05 }));
-  g.add(pbox({ w: 0.66, h: 0.05, d: 0.44, color: cream, x, y: top + 0.35, z: -0.05 }));
-  g.add(pbox({ w: 0.03, h: 0.32, d: 0.44, color: cream, x: x - 0.315, y: top + 0.03, z: -0.05 }));
+  if (!hasBody) {
+    g.add(pbox({ w: 0.66, h: 0.03, d: 0.44, color: cream, x, y: top, z: -0.05 }));
+    g.add(pbox({ w: 0.66, h: 0.05, d: 0.44, color: cream, x, y: top + 0.35, z: -0.05 }));
+    g.add(pbox({ w: 0.03, h: 0.32, d: 0.44, color: cream, x: x - 0.315, y: top + 0.03, z: -0.05 }));
+  }
   g.add(pbox({ w: 0.46, h: 0.32, d: 0.03, material: inner, x: x - 0.07, y: top + 0.03, z: -0.255 }));
   g.add(pbox({ w: 0.46, h: 0.005, d: 0.4, material: inner, x: x - 0.07, y: top + 0.03, z: -0.04, cast: false }));
   // Bloque de controles (derecha)
-  g.add(pbox({ w: 0.17, h: 0.32, d: 0.44, color: cream, x: x + 0.245, y: top + 0.03, z: -0.05 }));
-  g.add(pbox({ w: 0.15, h: 0.3, d: 0.01, color: PALETTE.metal, x: x + 0.245, y: top + 0.04, z: 0.172, cast: false }));
+  if (!hasBody) {
+    g.add(pbox({ w: 0.17, h: 0.32, d: 0.44, color: cream, x: x + 0.245, y: top + 0.03, z: -0.05 }));
+    g.add(pbox({ w: 0.15, h: 0.3, d: 0.01, color: PALETTE.metal, x: x + 0.245, y: top + 0.04, z: 0.172, cast: false }));
+  }
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       g.add(pbox({ w: 0.03, h: 0.02, d: 0.01, color: 0x6b7480, x: x + 0.205 + c * 0.04, y: top + 0.07 + r * 0.04, z: 0.18, cast: false }));
@@ -158,14 +172,16 @@ function createMicrowave(g, top) {
 const glassDark = new THREE.MeshStandardMaterial({ color: 0x24303a, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.45, depthWrite: false });
 
 /** Cafetera: columna, cabezal con boquilla, rejilla y luz. */
-function createCoffeeMaker(g, top) {
+function createCoffeeMaker(g, top, hasBody = false) {
   const x = 0.55;
   const dark = PALETTE.register;
-  g.add(pbox({ w: 0.36, h: 0.04, d: 0.34, color: dark, x, y: top, z: -0.05 }));
-  g.add(pbox({ w: 0.36, h: 0.5, d: 0.16, color: dark, x, y: top, z: -0.14 }));
-  g.add(pbox({ w: 0.36, h: 0.12, d: 0.34, color: dark, x, y: top + 0.38, z: -0.05 }));
-  g.add(pbox({ w: 0.22, h: 0.01, d: 0.14, color: PALETTE.metal, x, y: top + 0.04, z: 0.04, cast: false }));
-  g.add(cylinder({ rTop: 0.02, rBottom: 0.014, h: 0.035, seg: 8, color: PALETTE.metal, x, y: top + 0.345, z: 0.05 }));
+  if (!hasBody) {
+    g.add(pbox({ w: 0.36, h: 0.04, d: 0.34, color: dark, x, y: top, z: -0.05 }));
+    g.add(pbox({ w: 0.36, h: 0.5, d: 0.16, color: dark, x, y: top, z: -0.14 }));
+    g.add(pbox({ w: 0.36, h: 0.12, d: 0.34, color: dark, x, y: top + 0.38, z: -0.05 }));
+    g.add(pbox({ w: 0.22, h: 0.01, d: 0.14, color: PALETTE.metal, x, y: top + 0.04, z: 0.04, cast: false }));
+    g.add(cylinder({ rTop: 0.02, rBottom: 0.014, h: 0.035, seg: 8, color: PALETTE.metal, x, y: top + 0.345, z: 0.05 }));
+  }
   const light = indicator(PALETTE.red);
   g.add(pbox({ w: 0.05, h: 0.03, d: 0.01, material: light, x: x + 0.11, y: top + 0.43, z: 0.125, cast: false }));
   const s = stream(0x5a3520);
@@ -175,19 +191,29 @@ function createCoffeeMaker(g, top) {
 }
 
 /** Despachador de agua caliente con garrafón arriba y llave al frente. */
-function createWaterDispenser(g, top) {
+function createWaterDispenser(g, top, hasBody = false) {
   const x = 1.18;
-  g.add(pbox({ w: 0.3, h: 0.46, d: 0.3, color: PALETTE.cream, x, y: top, z: -0.08 }));
-  g.add(pbox({ w: 0.2, h: 0.02, d: 0.1, color: PALETTE.metal, x, y: top, z: 0.12, cast: false }));
-  g.add(pbox({ w: 0.04, h: 0.05, d: 0.07, color: PALETTE.red, x, y: top + 0.28, z: 0.1 }));
+  if (!hasBody) {
+    g.add(pbox({ w: 0.3, h: 0.46, d: 0.3, color: PALETTE.cream, x, y: top, z: -0.08 }));
+    g.add(pbox({ w: 0.2, h: 0.02, d: 0.1, color: PALETTE.metal, x, y: top, z: 0.12, cast: false }));
+    g.add(pbox({ w: 0.04, h: 0.05, d: 0.07, color: PALETTE.red, x, y: top + 0.28, z: 0.1 }));
+  }
+  // Etapa 19: switch rojo (se prende = sale agua; clic otra vez = se corta). Lo mueve ServiceStation.
+  const switchMat = indicator(0xd23c2c);
+  const sw = new THREE.Group();
+  sw.position.set(x + 0.1, top + 0.3, 0.075);
+  sw.add(pbox({ w: 0.05, h: 0.06, d: 0.012, color: 0x2f3a45, cast: false }));
+  const rocker = pbox({ w: 0.036, h: 0.044, d: 0.02, material: switchMat, y: 0.008, z: 0.012, cast: false });
+  sw.add(rocker);
+  g.add(sw);
   g.add(cylinder({ rTop: 0.12, rBottom: 0.14, h: 0.34, seg: 10, material: new THREE.MeshStandardMaterial({ color: 0x6fb6e8, transparent: true, opacity: 0.75, roughness: 0.2 }), x, y: top + 0.46, z: -0.08 }));
   g.add(cylinder({ rTop: 0.04, rBottom: 0.06, h: 0.06, seg: 8, color: 0x4a8fc4, x, y: top + 0.8, z: -0.08 }));
   const light = indicator(PALETTE.red);
-  g.add(pbox({ w: 0.04, h: 0.025, d: 0.01, material: light, x: x + 0.09, y: top + 0.38, z: 0.075, cast: false }));
+  g.add(pbox({ w: 0.04, h: 0.025, d: 0.01, material: light, x: x - 0.09, y: top + 0.38, z: 0.075, cast: false }));
   const s = stream(0xbfe6ff, 0.75);
-  s.position.set(x, top + 0.28, 0.12);
+  s.position.set(x, top + 0.255, 0.12);
   g.add(s);
-  return { light, stream: s, slot: new THREE.Vector3(x, top + 0.02, 0.13), streamTo: top + 0.12 };
+  return { light, stream: s, slot: new THREE.Vector3(x, top + 0.02, 0.13), streamTo: top + 0.12, switch: { group: sw, rocker, material: switchMat } };
 }
 
 /** Góndola doble de productos normales (4×1 celdas). */

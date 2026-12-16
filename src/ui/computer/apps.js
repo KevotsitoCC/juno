@@ -105,7 +105,7 @@ export class ShelvesApp {
   }
 }
 
-/** Ajustes: filtro pixel art, tutorial y partida nueva. */
+/** Ajustes: filtro pixel art, música, sonidos, tutorial y partida nueva. */
 export class SettingsApp {
   constructor(game, { onTutorial }) {
     this.game = game;
@@ -115,6 +115,8 @@ export class SettingsApp {
       const a = e.target.closest('[data-a]')?.dataset.a;
       const { settings } = this.game;
       if (a === 'pixel') settings.set('pixelArt', !settings.get('pixelArt'));
+      if (a === 'music') settings.set('music', settings.get('music') === false);
+      if (a === 'sfx') settings.set('sfx', settings.get('sfx') === false);
       if (a === 'tutorial') onTutorial();
       if (a === 'reset' && confirm('¿Empezar una partida nueva? Se borra la partida guardada (dinero, inventario, muebles y letrero).')) this.game.save.reset();
       this.refresh();
@@ -123,8 +125,12 @@ export class SettingsApp {
 
   refresh() {
     const on = this.game.settings.get('pixelArt');
+    const music = this.game.settings.get('music') !== false;
+    const sfx = this.game.settings.get('sfx') !== false;
     this.el.innerHTML = `
       <button type="button" class="st-row" data-a="pixel"><span>🎨 Filtro pixel art</span><b class="st-toggle ${on ? 'is-on' : ''}">${on ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="music"><span>🎵 Música</span><b class="st-toggle ${music ? 'is-on' : ''}">${music ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="sfx"><span>🔔 Sonidos</span><b class="st-toggle ${sfx ? 'is-on' : ''}">${sfx ? 'SÍ' : 'NO'}</b></button>
       <button type="button" class="st-row" data-a="tutorial"><span>❓ Ver el tutorial</span><b>▸</b></button>
       <button type="button" class="st-row is-danger" data-a="reset"><span>🗑 Partida nueva</span><b>▸</b></button>
       <p class="st-note">La partida se guarda sola.</p>`;

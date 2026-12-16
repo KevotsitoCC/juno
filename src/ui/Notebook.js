@@ -1,5 +1,11 @@
 import { CONCEPTS } from '../edu/concepts.js';
 import { formatMoney } from '../data/money.js';
+import { version } from '../../package.json';
+
+const TABS = ['goals', 'numbers', 'concepts'];
+const SLIDE_MS = 320; // lo que tarda en bajar al cerrarse (styles.css: nb-slide-out)
+/** Vistas donde se puede usar (Etapa 18: solo adentro, en la caja). */
+const INSIDE = ['cashier'];
 
 /**
  * "Libreta del emprendedor": la parte educativa a la vista del jugador.
@@ -26,7 +32,7 @@ export class Notebook {
       <div class="nb-page">
         <header class="nb-title"><h2>Libreta del emprendedor</h2><button type="button" class="md-close" aria-label="Cerrar">×</button></header>
         <div class="md-scroll nb-body"></div>
-        <footer class="nb-foot"><button type="button" class="nb-tutorial">↺ ver el tutorial otra vez</button></footer>
+        <footer class="nb-foot"><button type="button" class="nb-tutorial">↺ ver el tutorial otra vez</button><span class="nb-version">JUNO v${version}</span></footer>
       </div>
     `;
     root.appendChild(this.el);
@@ -39,30 +45,76 @@ export class Notebook {
     });
     window.addEventListener('keydown', (e) => {
       if (e.target.closest?.('input, textarea')) return;
-      if (e.key === 'l' || e.key === 'L') this.toggle();
+      if ((e.key === 'l' || e.key === 'L') && !e.repeat && this.usable) this.toggle();
       if (e.key === 'Escape' && !this.el.hidden) this.close();
     });
+    game.events.on('view:changed', ({ view }) => !INSIDE.includes(view?.id) && this.close());
     for (const ev of ['checkout:stats', 'wallet:changed', 'edu:concept', 'inventory:missed', 'day:start']) game.events.on(ev, () => !this.el.hidden && this.render());
   }
 
+  /** ¿Se puede abrir aquí? (adentro de la tienda y sin la compu encima) */
+  get usable() {
+    return INSIDE.includes(this.game.views.current?.id) && !this.game.computer?.isOpen;
+  }
+
+  get isOpen() {
+    return !this.el.hidden && !this.el.classList.contains('is-closing');
+  }
+
+  /** Sube desde abajo (styles.css: nb-slide-in). */
   open(tab = this.tab) {
+    clearTimeout(this._closeT);
+    this.el.classList.remove('is-closing');
     this.el.hidden = false;
-    this.show(tab);
+    this.tab = tab;
+    this.show(tab, false);
     this.game.events.emit('notebook:open', { tab });
   }
 
+  /** Baja y se esconde. */
   close() {
-    this.el.hidden = true;
+    if (!this.isOpen) return;
+    this.el.classList.add('is-closing');
+    clearTimeout(this._closeT);
+    this._closeT = setTimeout(() => {
+      this.el.hidden = true;
+      this.el.classList.remove('is-closing');
+    }, SLIDE_MS);
   }
 
   toggle() {
-    this.el.hidden ? this.open() : this.close();
+    this.isOpen ? this.close() : this.open();
   }
 
-  show(tab) {
+  /**
+   * Cambia de separador. Hacia adelante, la hoja de arriba se va volando hacia arriba (como en una
+   * libreta de espiral); hacia atrás, la hoja regresa bajando desde arriba.
+   */
+  show(tab, animate = true) {
+    const dir = Math.sign(TABS.indexOf(tab) - TABS.indexOf(this.tab));
+    if (animate && dir && this.isOpen) this._flip(dir);
     this.tab = tab;
     this.el.querySelectorAll('.nb-tabs button').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     this.render();
+  }
+
+  _flip(dir) {
+    const page = this.el.querySelector('.nb-page');
+    this.el.querySelectorAll('.nb-ghost').forEach((g) => g.remove());
+    if (dir > 0) {
+      // Copia de la hoja vieja encima; se va hacia arriba y deja ver la nueva.
+      const ghost = page.cloneNode(true);
+      ghost.classList.add('nb-ghost', 'is-up');
+      Object.assign(ghost.style, { top: page.offsetTop + 'px', left: page.offsetLeft + 'px', width: page.offsetWidth + 'px', height: page.offsetHeight + 'px' });
+      ghost.querySelector('.nb-body').scrollTop = this.body.scrollTop;
+      page.after(ghost);
+      ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+    } else {
+      // La hoja nueva baja desde arriba y tapa a la vieja.
+      page.classList.remove('is-down');
+      void page.offsetWidth;
+      page.classList.add('is-down');
+    }
   }
 
   render() {

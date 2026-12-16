@@ -17,6 +17,7 @@ import { Checkout } from '../cashier/Checkout.js';
 import { DAY_CONFIG } from '../data/gameConfig.js';
 import { CashierInput } from '../cashier/CashierInput.js';
 import { CoffeeStation } from '../cashier/CoffeeStation.js';
+import { ServiceStation } from '../cashier/ServiceStation.js';
 import { Sky } from '../world/Sky.js';
 import { Landmarks } from '../world/Landmarks.js';
 import { Burrocebra } from '../npcs/Burrocebra.js';
@@ -39,6 +40,10 @@ import { RegisterScreen } from '../cashier/RegisterScreen.js';
 import { STORE } from '../building/storeConfig.js';
 import { Computer } from '../computer/Computer.js';
 import { Cinematics } from '../camera/Cinematics.js';
+import { NotebookProp } from '../ui/NotebookProp.js';
+import { SpillScrub } from '../cleaning/SpillScrub.js';
+import { Music } from '../audio/Music.js';
+import { setSfxEnabled } from '../audio/sfx.js';
 
 /**
  * Orquestador principal. Crea los sistemas, los conecta y ejecuta el bucle.
@@ -53,6 +58,7 @@ export class Game {
     this.pixelArt = new PixelArt(this.renderer, { enabled: this.settings.get('pixelArt') });
     this.events.on('settings:changed', ({ key, value }) => {
       if (key === 'pixelArt') this.pixelArt.enabled = !!value;
+      if (key === 'sfx') setSfxEnabled(value !== false);
     });
 
     // Mundo 3D único compartido por las tres vistas.
@@ -128,12 +134,18 @@ export class Game {
     this.cashierInput = new CashierInput({ canvas, game: this, checkout: this.checkout });
     this.coffee = new CoffeeStation({ game: this, checkout: this.checkout }); // café a mano (documento JUNO 2D)
     this.checkout.coffee = this.coffee;
+    this.service = new ServiceStation({ game: this, checkout: this.checkout, coffee: this.coffee }); // sopas y microondas (Etapa 19)
+    this.checkout.service = this.service;
     this.stockInput = new StockInput({ canvas, game: this });
     this.buildMode = new BuildMode({ canvas, game: this }); // después de StockInput: sus clics van primero
     this.restockMode = new RestockMode({ canvas, game: this }); // vista Reponer: cajas flotantes
     this.openSign = new OpenSign({ store: this.store, canvas, game: this }); // "Abierto/Cerrado" de la puerta
     this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
+    this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
+    this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
+    setSfxEnabled(this.settings.get('sfx') !== false);
+    this.music = new Music({ events: this.events, settings: this.settings, views: this.views }); // Etapa 19: música y ambiente (al final: escucha los eventos de la compu)
 
     // Partida guardada: se carga al final, con todo creado.
     this.save = new SaveGame(this);
@@ -168,6 +180,7 @@ export class Game {
     this.restockMode.update(dt);
     this.computer.update(dt);
     this.cinematics.update(dt);
+    this.notebookProp.update(dt);
     this.supplier.update(dt);
     this.openSign.update(dt);
     this.world.update(dt);

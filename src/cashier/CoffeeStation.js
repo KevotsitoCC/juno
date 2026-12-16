@@ -25,10 +25,12 @@ const TOP = 0.96; // cubierta del mueble de atrás
 const MX = 0.55; // centro de la cafetera
 const SLOT = new THREE.Vector3(MX, TOP + 0.05, 0.05); // rejilla donde va el vaso
 const NOZZLE_Y = TOP + 0.345;
-const STACK = new THREE.Vector3(MX - 0.08, TOP + 0.5, -0.05); // pila de vasos sobre la cafetera
-const EXTRAS = { lid: [0.8, 0.15], stirrer: [0.9, 0.15], sleeve: [1.0, 0.15] }; // x, z (a la derecha)
+// Etapa 19: vasos y accesorios en el porta-objetos del café (pieza prep_stand, centro en x = 0.88).
+const STACK = new THREE.Vector3(0.88, TOP + 0.3, -0.02); // tubo de vasos
+const EXTRAS = { lid: [0.79, 0.08], stirrer: [0.88, 0.08], sleeve: [0.97, 0.08] }; // charolitas de la base
 const EXTRA_LABELS = { lid: 'TAPA', stirrer: 'PALITO', sleeve: 'PROTECTOR' };
-const AREA = { x0: -0.1, x1: 1.12, z0: -0.12, z1: 0.32 }; // donde se puede mover algo arrastrado
+const AREA = { x0: -1.4, x1: 1.38, z0: -0.2, z1: 0.32 }; // donde se puede mover algo arrastrado
+const NOZZLE_X = { negro: -0.022, leche: 0.022 }; // dos boquillas (prep_coffee)
 const SNAP = 0.09; // distancia para que el vaso encaje en la rejilla
 const EXTRA_SNAP = 0.085; // distancia para que un accesorio caiga en el vaso
 const EDGE = 0.06; // fracción de pantalla en los bordes que lleva el vaso al mostrador
@@ -73,11 +75,11 @@ export class CoffeeStation {
 
     // Pila de vasos (boca abajo, encimados) sobre la cafetera.
     const cream = mat(0xf3ede0);
-    for (let i = 0; i < 4; i++) {
-      const c = cylinder({ rTop: 0.032, rBottom: 0.042, h: 0.11, seg: 10, material: cream, x: STACK.x, y: STACK.y + i * 0.022, z: STACK.z });
+    for (let i = 0; i < 6; i++) {
+      const c = cylinder({ rTop: 0.032, rBottom: 0.042, h: 0.11, seg: 10, material: cream, x: STACK.x, y: STACK.y - 0.07 + i * 0.022, z: STACK.z });
       g.add(c);
     }
-    hit('cups', 0.12, 0.2, 0.12, STACK.x, STACK.y + 0.1, STACK.z);
+    hit('cups', 0.13, 0.3, 0.13, STACK.x, STACK.y + 0.05, STACK.z);
 
     // Panel de botones al frente del cabezal: NEGRO (botón oscuro) y LECHE (botón crema).
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), crisp(new THREE.MeshBasicMaterial({ map: panelTexture(), toneMapped: false })));
@@ -165,7 +167,10 @@ export class CoffeeStation {
     this.carry = null;
     this.pour = { type: null, holding: false, flow: 0, f0: 0, t: 0 };
     if (this.parts) this.parts.stream.visible = false;
-    if (this.puddle) this.puddle.visible = false;
+    if (this.puddle) {
+      this.puddle.visible = false;
+      this.puddle.scale.setScalar(1);
+    }
     for (const b of Object.values(this.buttons ?? {})) b.position.z = 0.124;
   }
 
@@ -390,15 +395,23 @@ export class CoffeeStation {
       cup.fill += add;
       cup[p.type] += add;
       if (cup.fill > 1) {
+        // Etapa 19: se ve cómo se derrama: escurre por el vaso y el charco crece.
         cup.spilled = true;
         cup.fill = Math.min(cup.fill, 1.04);
         this.puddle.visible = true;
+        this.puddle.scale.setScalar(Math.min(2.6, this.puddle.scale.x + dt * 1.1));
+        if (!cup.drip) {
+          cup.drip = box({ w: 0.014, h: 0.1, d: 0.006, material: new THREE.MeshStandardMaterial({ color: COLORS[p.type], roughness: 0.1 }), x: 0.04, y: 0.005, cast: false });
+          cup.drip.rotation.z = 0.15;
+          cup.group.add(cup.drip);
+        }
       }
       this._drawLiquid();
     }
     // Chorro: de la boquilla a la superficie del café (o a la rejilla si no hay vaso).
     const surface = catching ? SLOT.y + 0.012 + Math.min(1, cup.fill) * 0.094 : SLOT.y;
     s.visible = true;
+    s.position.x = MX + NOZZLE_X[p.type];
     s.scale.y = NOZZLE_Y - surface;
     s.scale.x = s.scale.z = 0.4 + p.flow * 0.8;
     s.material.color.copy(COLORS[p.type]);

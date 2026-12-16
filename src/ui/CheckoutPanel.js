@@ -38,6 +38,14 @@ export class CheckoutPanel {
     `;
     mount.appendChild(this.el);
     const $ = (s) => this.el.querySelector(s);
+    // Etapa 18: si intentas cobrar sin contestar, la pregunta tiembla y te lo recuerda.
+    game.events.on('checkout:needAnswer', () => {
+      const q = this.$.question;
+      q.classList.remove('is-nudge');
+      void q.offsetWidth;
+      q.classList.add('is-nudge');
+      game.hud?.notices?.toast('Primero contesta lo que te preguntó el cliente.');
+    });
     this.$ = { question: $('.co-question'), questionText: $('.co-question p'), answers: $('.co-answers'), orders: $('.co-orders'), type: $('.co-type'), items: $('.co-items'), total: $('.co-total strong'), paid: $('.co-paid'), paidValue: $('.co-paid strong'), hint: $('.co-hint'), hand: $('.co-hand'), handTotal: $('.co-hand-total'), chips: $('.co-chips'), drawer: $('.co-drawer'), clear: $('.co-clear'), deliver: $('.co-deliver'), change: $('.co-change'), changeValue: $('.co-change strong'), mode: $('.co-mode-input') };
     this.$.mode.checked = !game.settings.get('showChange');
     this.$.mode.addEventListener('change', () => {
@@ -55,6 +63,14 @@ export class CheckoutPanel {
     this.$.drawer.addEventListener('click', () => view()?.tilt?.(game.checkout.drawerOpen ? -1 : 1));
     this.$.clear.addEventListener('click', () => game.checkout.clearHand());
     this.$.deliver.addEventListener('click', () => game.checkout.deliver());
+    // Espacio = entregar / cobrar (Etapa 17: no hay que atinarle al botón).
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || e.repeat || this.el.hidden || game.computer?.isOpen) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const b = this.$.deliver;
+      e.preventDefault();
+      if (!b.hidden && !b.disabled) b.click();
+    });
     this.$.answers.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-answer]');
       if (btn) game.checkout.answer(Number(btn.dataset.answer));
@@ -131,6 +147,6 @@ export class CheckoutPanel {
     $.clear.hidden = $.hand.hidden || !s.hand.length;
     $.deliver.hidden = s.phase !== 'paying';
     $.deliver.disabled = s.paymentOnTray && due > 0;
-    $.deliver.textContent = due === 0 ? 'Despedir' : `Entregar ${formatMoney(s.handTotal)}`;
+    $.deliver.innerHTML = `${due === 0 ? 'Despedir' : `Entregar ${formatMoney(s.handTotal)}`} <kbd class="co-key">Espacio</kbd>`;
   }
 }

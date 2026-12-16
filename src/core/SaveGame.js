@@ -58,6 +58,7 @@ export class SaveGame {
       boughtToday: g.supplier.boughtToday,
       furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot]])),
       trash: g.trash.serialize(),
+      spills: g.trash.serializeSpills(),
       sign: g.store.sign.serialize(),
       // Resumen del día en curso (para que el resumen del cierre no se pierda al recargar).
       stats: { ...g.checkout.stats },
@@ -110,6 +111,7 @@ export class SaveGame {
     g.supplier.load({ crates: data.crates ?? [], pendingOrders: data.pendingOrders ?? [] });
     g.supplier.boughtToday = data.boughtToday ?? 0;
     (data.trash ?? []).forEach(([x, z]) => g.trash.drop(x, z));
+    (data.spills ?? []).forEach(([x, z, kind, seed]) => g.trash.spill(x, z, kind, seed));
     if (data.sign) g.store.sign.load(data.sign);
 
     if (data.stats) g.checkout.stats = { ...g.checkout.stats, ...data.stats };

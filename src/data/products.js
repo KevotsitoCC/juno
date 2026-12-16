@@ -48,6 +48,8 @@ const p = (id, name, category, unit, marketPrice, storage) => ({
   model: id,
 });
 
+// Etapa 17: las marcas son parodias inventadas (Tokis, Chesitos, Cola Loca…), no marcas reales.
+// Los id (takis, chetos, maruchan…) no cambian para no romper partidas guardadas ni los modelos 3D.
 export const PRODUCTS = [
   // Carne
   p('pollo', 'Pollo', 'meat', '1 kg', 85, 'refrigerated'),
@@ -81,17 +83,17 @@ export const PRODUCTS = [
   p('chocolates', 'Chocolates', 'candy', 'pieza', 18, 'snack_rack'),
   p('chicles', 'Chicles', 'candy', 'paquete', 15, 'snack_rack'),
   // Papitas
-  p('takis', 'Takis', 'chips', 'bolsa mediana', 22, 'snack_rack'),
-  p('chetos', 'Chetos', 'chips', 'bolsa mediana', 20, 'snack_rack'),
-  p('chips', 'Chips', 'chips', 'bolsa mediana', 22, 'snack_rack'),
+  p('takis', 'Tokis Fuego', 'chips', 'bolsa mediana', 22, 'snack_rack'),
+  p('chetos', 'Chesitos', 'chips', 'bolsa mediana', 20, 'snack_rack'),
+  p('chips', 'Chipotas', 'chips', 'bolsa mediana', 22, 'snack_rack'),
   // Refrescos
-  p('cola', 'Refresco de cola', 'drinks', '600 ml', 20, 'refrigerated'),
-  p('cola_azul', 'Refresco de cola azul', 'drinks', '600 ml', 20, 'refrigerated'),
+  p('cola', 'Cola Loca', 'drinks', '600 ml', 20, 'refrigerated'),
+  p('cola_azul', 'Cola Azulita', 'drinks', '600 ml', 20, 'refrigerated'),
   p('agua', 'Agua', 'drinks', 'botella 1 L', 15, 'refrigerated'),
   // Calentables: se piden en la caja y se preparan atrás (microondas, garrafón de agua caliente, cafetera).
-  { ...p('pizza', 'Pizza', 'hot', 'individual', 45, 'prep'), prep: { device: 'microwave', seconds: 4 } },
-  { ...p('maruchan', 'Maruchan', 'hot', 'vaso', 22, 'prep'), prep: { device: 'water', seconds: 3 } },
-  { ...p('hotdog', 'Hot Dog', 'hot', 'pieza', 25, 'prep'), prep: { device: 'microwave', seconds: 3 } },
+  { ...p('pizza', 'Pizza', 'hot', 'individual', 45, 'prep'), prep: { device: 'microwave', seconds: 4, cook: 45 } }, // cook: segundos del empaque (Etapa 19)
+  { ...p('maruchan', 'Sopa Marucha', 'hot', 'vaso', 22, 'prep'), prep: { device: 'water', seconds: 3 } },
+  { ...p('hotdog', 'Hot Dog', 'hot', 'pieza', 25, 'prep'), prep: { device: 'microwave', seconds: 3, cook: 30 } },
   // Café (documento JUNO 2D): negro o con leche; se sirve a mano en la cafetera (cashier/CoffeeStation.js).
   { ...p('cafe', 'Café negro', 'hot', 'vaso', 18, 'prep'), cost: 5, model: null, noStock: true, coffee: 'negro', prep: { device: 'coffee', seconds: 3 } },
   { ...p('cafe_leche', 'Café con leche', 'hot', 'vaso', 22, 'prep'), cost: 7, model: null, noStock: true, coffee: 'leche', prep: { device: 'coffee', seconds: 3 } },

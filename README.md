@@ -102,4 +102,39 @@ Etapa 16 (la computadora y una interfaz más limpia):
 - "Empezar día": la cámara mira al cielo y amanece. "Abrir tienda" (la primera vez del día): acercamiento al letrero que pasa a ABIERTO.
 - Mercado tiene "Entrar a la tienda". El cierre del día sale impreso como ticket, renglón por renglón (clic = sale todo).
 
+Etapa 17 (comentarios del equipo):
+- Cobrar: `Espacio` entrega el cambio / despide al cliente. El ticket del cierre se cierra con la ✕ o `Esc` (para acomodar en la noche).
+- Manage: mientras arrastras un mueble, `Ctrl` o la rueda lo giran. La rueda acerca hacia donde apunta el mouse; de cerca la cámara baja un poco.
+- Libreta 3D sobre el mostrador (clic = abrir); los separadores salen por la derecha. Ya no está en la compu.
+- Cajones del escritorio que se abren, con 6 secretos (notitas). Buscaminas en la compu.
+- Basura más grande, con sombra y un globito que rebota en Manage. Líquidos tirados: clic → zoom y trapo para tallar.
+- Arco de Tijuana más grande y dorado. Marcas parodia (Tokis Fuego, Chesitos, Chipotas, Cola Loca, Cola Azulita, Sopa Marucha).
+- Reloj de pared de tiendita (aro de metal y números).
+
+Etapa 18 (versión 0.18.0):
+- Sin logo, sin pestañas de vistas y sin la línea de pistas; el reloj se queda. En la caja, "Salir" arriba a la izquierda.
+- Toda la interfaz se esconde durante las transiciones y cinemáticas. El tutorial va arriba a la izquierda.
+- Botón de pantalla completa en celular (Android; iPhone no lo permite en páginas web).
+- Libreta: solo adentro (caja). El botón es una libreta dibujada; la libreta sube desde abajo, baja al cerrar,
+  y las hojas vuelan hacia arriba (siguiente) o bajan (anterior). Lleva la versión del juego. Libreta 3D rehecha.
+- Las notitas de los secretos se van solas (o al cerrar el cajón).
+- Minimapa de Reponer: los estantes de dos caras salen partidos (lado A / lado B).
+- Plano: lo de afuera de la tienda se oscurece. Clic izquierdo arrastra la vista, clic derecho gira.
+- Clientes: los que no están en la caja hablan en un globo sobre su cabeza; el de la caja, abajo.
+- Ticket del cierre: sale ya impreso, en 3 jalones ("chu, chu, chu").
+- Si el cliente pregunta algo, primero se contesta: antes no se puede escanear, preparar, tomar dinero ni entregar.
+- Al entregar el cambio, la cámara sube sola del cajón al mostrador.
+- Reloj despertador e íconos de los botones dibujados a mano (`ui/doodles.js`), con el estilo de la libreta.
+
+Etapa 19 (vista de servicio y muebles, versión 0.19.0):
+- Muebles: nada puede ir en la entrada; los estantes de dos caras necesitan libres el frente y la parte de atrás
+  (no van pegados a la pared). Al arrastrar, flechas en el piso: verde = cara libre, roja = tapada.
+- Vista de servicio como en el documento: repisa de sopas arriba; abajo microondas, cafetera de dos boquillas,
+  objetos para el café y garrafón. Modelos nuevos en Blender con rejillas, cables, contactos y desgaste.
+- Sopa: arrástrala de la repisa al dispensador, clic en el switch rojo (sale agua), clic otra vez (se corta).
+  Poca agua = dura; de más = se derrama. Clic para taparla y llévala al borde de la pantalla para entregarla.
+- Microondas: arrastra el pedido del platito (la puerta se abre al pasar), suéltalo adentro, teclea el tiempo
+  del empaque e INICIAR. Muy poco = crudo; de más = quemado (o carbonizado: no te lo pagan).
+- Café: los vasos y accesorios están en su porta-objetos; si se llena de más, escurre y el charco crece.
+
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

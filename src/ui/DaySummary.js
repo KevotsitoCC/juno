@@ -1,11 +1,13 @@
 import { formatMoney } from '../data/money.js';
 import { SFX } from '../audio/sfx.js';
 
-const LINE_MS = 85; // ms por renglón: "chu, chu, chu"
+/** Etapa 18: el ticket ya viene escrito y sale en 3 jalones ("chu, chu, chu"), como una impresora de verdad. */
+const STEPS = [0.66, 0.33, 0]; // cuánto del papel queda todavía adentro tras cada jalón
+const STEP_MS = 430; // pausa entre jalones
 
 /**
  * Cierre del día (capa educativa) como TICKET que sale de la impresora de la caja (Etapa 16).
- *  - El estado de resultados sencillo, las metas y UN consejo, renglón por renglón con sonidito.
+ *  - El estado de resultados sencillo, las metas y UN consejo. Sale ya impreso, en 3 jalones con sonidito.
  *  - Clic en el ticket mientras imprime = sale todo de golpe.
  *  - Al terminar aparecen "Abrir libreta" y "Empezar día N".
  * Aparece una vez por día, cuando el reloj llega a la hora de cierre.
@@ -26,6 +28,8 @@ export class DaySummary {
       this.open(game.ledger.closeDay());
     });
     game.events.on('day:start', () => this.close());
+    // Esc cierra el ticket: en la noche se puede acomodar la tienda y empezar el día con el botón de Mercado.
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && !this.el.hidden && this.close());
   }
 
   _lines(r, goals) {
@@ -66,7 +70,7 @@ export class DaySummary {
     const goals = this.game.ledger.goalStatus(r);
     const lines = this._lines(r, goals);
     this.el.innerHTML = `
-      <div class="tk-printer" aria-hidden="true"><i></i></div>
+      <div class="tk-printer"><i aria-hidden="true"></i><button type="button" class="tk-x" aria-label="Cerrar el ticket" title="Cerrar (Esc). Puedes acomodar la tienda en la noche y empezar el día después.">×</button></div>
       <div class="tk-slot">
         <article class="tk-paper" aria-label="Ticket del cierre del día ${r.day}">${lines.join('')}<p class="tk-tear" aria-hidden="true"></p></article>
       </div>
@@ -76,10 +80,10 @@ export class DaySummary {
       </footer>`;
     this.paper = this.el.querySelector('.tk-paper');
     this.foot = this.el.querySelector('.tk-foot');
-    this.rows = [...this.paper.children];
-    this.rows.forEach((el) => (el.hidden = true));
-    this.shown = 0;
+    this.step = 0;
+    this.paper.style.transform = 'translateY(-100%)';
     this.paper.addEventListener('click', () => this._finish());
+    this.el.querySelector('.tk-x').addEventListener('click', () => this.close());
     this.el.querySelector('.sm-notebook').addEventListener('click', () => {
       this.close();
       this.game.hud.notebook.open('numbers');
@@ -92,22 +96,22 @@ export class DaySummary {
     this._timer = setTimeout(() => this._print(), 350);
   }
 
-  /** Saca un renglón; el papel baja como si lo empujara la impresora. */
+  /** Un jalón: el papel (ya escrito) sale otro pedazo de la impresora. */
   _print() {
-    if (this.el.hidden || this.shown >= this.rows.length) return this._done();
-    const el = this.rows[this.shown++];
-    el.hidden = false;
-    el.classList.add('is-new');
-    if (!el.classList.contains('tk-tear')) SFX.print();
-    this.paper.scrollTop = this.paper.scrollHeight;
-    this._timer = setTimeout(() => this._print(), el.classList.contains('tk-cut') ? LINE_MS * 0.6 : LINE_MS);
+    if (this.el.hidden) return;
+    if (this.step >= STEPS.length) return this._done();
+    this.paper.classList.add('is-feeding');
+    this.paper.style.transform = `translateY(${-STEPS[this.step++] * 100}%)`;
+    SFX.print();
+    setTimeout(() => SFX.print(), 70);
+    this._timer = setTimeout(() => this._print(), STEP_MS);
   }
 
   _finish() {
-    if (this.shown >= this.rows.length) return;
+    if (this.step >= STEPS.length) return;
     clearTimeout(this._timer);
-    this.rows.forEach((el) => (el.hidden = false));
-    this.shown = this.rows.length;
+    this.step = STEPS.length;
+    this.paper.style.transform = 'none';
     this._done();
   }
 

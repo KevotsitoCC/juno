@@ -1,18 +1,35 @@
 /**
  * Efectos de sonido sintetizados con Web Audio (sin archivos ni recursos externos).
+ * Etapa 19: la música y el ambiente viven en Music.js y comparten este AudioContext.
  * El AudioContext se crea con el primer sonido: los navegadores solo lo permiten
  * después de un clic del jugador, y todos los sonidos salen de un clic o arrastre.
  */
 let ctx = null;
+let sfxOut = null; // volumen general de los efectos (se apaga desde Ajustes)
+let sfxOn = true;
 
-function audio() {
+/** AudioContext compartido (también lo usa la música). */
+export function audio() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    sfxOut = ctx.createGain();
+    sfxOut.gain.value = sfxOn ? 1 : 0;
+    sfxOut.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
+}
+
+/** Salida de los efectos (Music.js la usa para los efectos que vienen de archivo). */
+export function sfxOutput() {
+  return audio() ? sfxOut : null;
+}
+
+export function setSfxEnabled(on) {
+  sfxOn = !!on;
+  if (sfxOut) sfxOut.gain.setTargetAtTime(sfxOn ? 1 : 0, ctx.currentTime, 0.05);
 }
 
 /** Tono corto con envolvente (frecuencia en Hz, duración en s). */
@@ -27,7 +44,7 @@ function tone(freq, duration, { type = 'square', gain = 0.06, delay = 0 } = {}) 
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(gain, t0 + 0.005);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  osc.connect(g).connect(a.destination);
+  osc.connect(g).connect(sfxOut);
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
@@ -54,7 +71,7 @@ function noise(duration, { gain = 0.05, delay = 0, from = 1800, to = 4200, q = 1
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(gain, t0 + duration * 0.25);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  src.connect(bp).connect(g).connect(a.destination);
+  src.connect(bp).connect(g).connect(sfxOut);
   src.start(t0, Math.random() * 0.3);
   src.stop(t0 + duration + 0.02);
 }
@@ -83,6 +100,13 @@ export const SFX = {
   print: () => {
     noise(0.05, { gain: 0.035, from: 1400, to: 2600, q: 2 });
     tone(190, 0.04, { type: 'square', gain: 0.018 });
+  },
+  // Trapo tallando (Etapa 17) y brillito de "¡limpio!".
+  scrub: () => noise(0.09, { gain: 0.04, from: 900 + Math.random() * 500, to: 1800, q: 1.5 }),
+  sparkle: () => {
+    tone(1568, 0.08, { type: 'triangle', gain: 0.05 });
+    tone(2093, 0.1, { type: 'triangle', gain: 0.045, delay: 0.07 });
+    tone(2637, 0.14, { type: 'triangle', gain: 0.04, delay: 0.14 });
   },
   tear: () => noise(0.16, { gain: 0.05, from: 2600, to: 900, q: 0.8 }),
   /** Error: producto sin escanear. */

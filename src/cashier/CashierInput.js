@@ -60,7 +60,9 @@ export class CashierInput {
     const look = this.look;
     if (!look) return;
     this._setPointer(e);
-    const coffee = this.game.coffee;
+    // Etapa 19: la vista de servicio ('coffee') reparte el mouse entre cafetera, sopas y microondas.
+    const coffee = this.game.service ?? this.game.coffee;
+    if (look === 'microwave') return; // con el teclado del microondas abierto, solo cuenta el teclado
     if (look === 'coffee' && coffee?.down(this.raycaster, e)) {
       this.coffeeDrag = e.pointerId;
       this.canvas.setPointerCapture(e.pointerId);
@@ -70,9 +72,10 @@ export class CashierInput {
     const obj = this._pick(this._targets(look));
     if (!obj) return;
     const c = this.checkout;
+    if (c.needsAnswer()) return; // Etapa 18: primero contesta la pregunta del cliente
     if (obj.userData.denomination) return c.takeFromDrawer(obj.userData.denomination);
     if (obj.userData.isTray) return c.deliver();
-    if (obj.userData.prepDevice === 'coffee' && coffee) return this.game.views.current.focusCoffee?.();
+    if ((obj.userData.prepDevice === 'coffee' || this.game.service) && coffee) return this.game.views.current.focusCoffee?.();
     if (obj.userData.prepDevice) return c.prepare(obj.userData.prepDevice);
     const item = c.itemFromObject(obj);
     if (item) {
@@ -87,13 +90,13 @@ export class CashierInput {
     if (this.drag) return this._dragTo(e);
     if (this.coffeeDrag !== null) {
       this._setPointer(e);
-      return this.game.coffee.move(this.raycaster, e);
+      return (this.game.service ?? this.game.coffee).move(this.raycaster, e);
     }
     const look = this.look;
     if (!look) return;
     this._setPointer(e);
     if (look === 'coffee') {
-      const k = this.game.coffee?.cursor(this.raycaster);
+      const k = (this.game.service ?? this.game.coffee)?.cursor(this.raycaster);
       this.canvas.style.cursor = k ? CURSORS[k] : '';
       return;
     }
@@ -115,7 +118,7 @@ export class CashierInput {
   _up(e) {
     if (this.coffeeDrag !== null && e.pointerId === this.coffeeDrag) {
       this._setPointer(e);
-      this.game.coffee.up(this.raycaster, e);
+      (this.game.service ?? this.game.coffee).up(this.raycaster, e);
       if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
       this.coffeeDrag = null;
       this.canvas.style.cursor = '';

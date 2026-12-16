@@ -1,10 +1,39 @@
 import * as THREE from 'three';
 import { FurnitureLayer } from '../building/FurnitureLayer.js';
-import { computeAccessPoints } from '../npcs/shoppingTargets.js';
+import { computeAccessPoints, DOUBLE_SIDED } from '../npcs/shoppingTargets.js';
 
 /** Celdas que deben quedar conectadas con la puerta (fila de la caja). Ver CustomerManager.LAYOUT. */
 const DOOR_CELL = [10, 10];
 const MUST_REACH = [[11, 6], [11, 7], [11, 8], [11, 9], [10, 9]];
+/** Etapa 18: celdas de la entrada (la puerta y el paso de enfrente). Ahí no se pone NADA. */
+const DOOR_ZONE = [[9, 10], [10, 10], [11, 10], [9, 9], [10, 9], [11, 9]];
+/** Hacia dónde mira cada cara según el giro (igual que restock/restockStops.js). */
+const NORMALS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+const ARROW_OK = 0x5fe08a;
+const ARROW_BAD = 0xff5a4a;
+
+/** Flecha plana en el piso (apunta hacia +Z local). */
+function makeArrow() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.09, -0.22);
+  shape.lineTo(0.09, -0.22);
+  shape.lineTo(0.09, 0.02);
+  shape.lineTo(0.22, 0.02);
+  shape.lineTo(0, 0.26);
+  shape.lineTo(-0.22, 0.02);
+  shape.lineTo(-0.09, 0.02);
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(Math.PI / 2); // acostada en el piso, punta hacia +Z
+  geo.scale(1.8, 1, 1.8); // grande: se ve desde la cámara del plano
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: ARROW_OK, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+  m.renderOrder = 20;
+  m.raycast = () => {};
+  return m;
+}
+
+/** Caras desde donde se toman productos: las góndolas dobles tienen dos. */
+const sidesOf = (f) => (DOUBLE_SIDED.has(f.type) ? [f.rot, (f.rot + 2) % 4] : [f.rot]);
 
 /**
  * Modo construcción (vista Manage): mover y girar muebles sobre el Grid.
@@ -52,7 +81,22 @@ export class BuildMode {
       if (!this.active) return;
       if (e.key === 'Escape') this.cancel();
       if (e.key === 'r' || e.key === 'R') this._rotatePreview();
+      if (e.key === 'Control' && !e.repeat) this._rotatePreview(); // Etapa 17: Ctrl gira mientras lo arrastras
     });
+    // Rueda mientras lo arrastras: gira hacia donde mueves la rueda (y no hace zoom).
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.active) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const now = performance.now();
+        if (now - (this._wheelAt ?? 0) < 160) return; // un giro por "clic" de rueda (los touchpads mandan muchos)
+        this._wheelAt = now;
+        this._rotatePreview(e.deltaY > 0 ? 1 : -1);
+      },
+      { passive: false, capture: true },
+    );
     game.events.on('view:changed', () => this.cancel());
     game.events.on('market:status', ({ isOpen }) => isOpen && this.cancel());
   }
@@ -129,9 +173,10 @@ export class BuildMode {
     return false;
   }
 
-  _rotatePreview() {
+  _rotatePreview(dir = 1) {
     const a = this.active;
-    a.rot = (a.rot + 1) % 4;
+    if (!a) return;
+    a.rot = (a.rot + dir + 4) % 4;
     this._preview();
   }
 
@@ -158,10 +203,12 @@ export class BuildMode {
     const check = this.validate(a.id, a.col, a.row, a.rot);
     a.valid = check.valid;
     a.reason = check.reason;
+    a.faces = check.faces;
     if (this.game.grid.inBounds(a.col, a.row, ...Object.values(this.game.grid.footprint(it.footprint, a.rot)))) {
       furniture.syncObject(it, a.col, a.row, a.rot);
     }
     this._emit();
+    this._arrows(a.faces);
   }
 
   /**
@@ -174,9 +221,12 @@ export class BuildMode {
     const { w, d } = grid.footprint(it.footprint, rot);
     if (!grid.inBounds(col, row, w, d)) return { valid: false, reason: 'Fuera de la tienda.' };
     if (!grid.isFree(col, row, w, d, id)) return { valid: false, reason: 'Choca con otro mueble.' };
+    if (DOOR_ZONE.some(([c, r]) => c >= col && c < col + w && r >= row && r < row + d)) return { valid: false, reason: 'No tapes la entrada.', faces: [] };
 
     const before = { col: it.col, row: it.row, rot: it.rot };
     const fb = grid.footprint(it.footprint, before.rot);
+    // Caras que YA estaban tapadas antes de mover (p. ej. una partida vieja): no se le echan la culpa a este mueble.
+    const blockedBefore = this._blockedSides(customers.nav);
     grid.release(id);
     grid.occupy(id, col, row, w, d);
     Object.assign(it, { col, row, rot });
@@ -184,15 +234,18 @@ export class BuildMode {
     let reason = null;
     const reach = this._reachable(customers.nav);
     if (MUST_REACH.some(([c, r]) => !reach.has(c * 1000 + r))) reason = 'Bloquea el camino a la caja.';
+    // Etapa 19: un mueble de dos caras necesita las DOS libres (no va pegado a la pared ni a otro mueble).
+    const { sideOk } = this._sides(customers.nav, reach);
+    const faces = sidesOf(it).map((side) => ({ side, ok: sideOk(it, side) }));
     if (!reason) {
-      const points = computeAccessPoints(furniture, grid, customers.nav);
       for (const f of furniture.items.values()) {
         if (!inventory.sectionsOf(f.id).length) continue;
-        const ok = (points.get(f.id) ?? []).some((p) => reach.has(p.cell[0] * 1000 + p.cell[1]));
-        if (!ok) {
-          reason = f.id === id ? 'Los clientes no podrían tomar productos de este mueble.' : 'Tapa el frente de otro mueble.';
-          break;
-        }
+        const bad = sidesOf(f).find((side) => !sideOk(f, side) && (f.id === id || !blockedBefore.has(`${f.id}:${side}`)));
+        if (bad === undefined) continue;
+        if (f.id !== id) reason = 'Tapa el frente de otro mueble.';
+        else if (DOUBLE_SIDED.has(f.type)) reason = 'Este mueble tiene dos caras: deja libre el frente y la parte de atrás.';
+        else reason = 'Los clientes no podrían tomar productos de este mueble.';
+        break;
       }
     }
     // Regresa el Grid como estaba.
@@ -200,7 +253,52 @@ export class BuildMode {
     grid.occupy(id, before.col, before.row, fb.w, fb.d);
     Object.assign(it, before);
     customers.nav.rebuild();
-    return { valid: !reason, reason };
+    return { valid: !reason, reason, faces };
+  }
+
+  /** Para cada mueble, ¿desde qué caras lo alcanzan los clientes? */
+  _sides(nav, reach) {
+    const points = computeAccessPoints(this.game.furniture, this.game.grid, nav);
+    const sideOk = (f, side) => (points.get(f.id) ?? []).some((p) => p.side === side && reach.has(p.cell[0] * 1000 + p.cell[1]));
+    return { sideOk };
+  }
+
+  /** Caras tapadas en el acomodo actual ("id:lado"). */
+  _blockedSides(nav) {
+    const { sideOk } = this._sides(nav, this._reachable(nav));
+    const out = new Set();
+    for (const f of this.game.furniture.items.values()) {
+      if (!f.footprint || !this.game.inventory.sectionsOf(f.id).length) continue;
+      for (const side of sidesOf(f)) if (!sideOk(f, side)) out.add(`${f.id}:${side}`);
+    }
+    return out;
+  }
+
+  /** Flechas en el piso: una por cada cara del mueble que mueves (verde = libre, roja = tapada). */
+  _arrows(faces) {
+    const a = this.active;
+    const root = this.game.trash?.group?.parent;
+    if (!root) return;
+    this._arrowGroup ??= new THREE.Group();
+    if (!this._arrowGroup.parent) root.add(this._arrowGroup);
+    const g = this._arrowGroup;
+    g.visible = !!a;
+    if (!a) return;
+    const { grid, furniture } = this.game;
+    const it = furniture.items.get(a.id);
+    const { w, d } = grid.footprint(it.footprint, a.rot);
+    const list = faces?.length ? faces : [{ side: a.rot, ok: false }];
+    while (g.children.length < list.length) g.add(makeArrow());
+    g.children.forEach((m, i) => {
+      const f = list[i];
+      m.visible = !!f;
+      if (!f) return;
+      const [nx, nz] = NORMALS[f.side];
+      const half = (nz ? d : w) * grid.cellSize * 0.5;
+      m.position.set(it.object.position.x + nx * (half + 0.62), grid.y + 0.04, it.object.position.z + nz * (half + 0.62));
+      m.rotation.set(0, Math.atan2(nx, nz), 0);
+      m.material.color.setHex(f.ok ? ARROW_OK : ARROW_BAD);
+    });
   }
 
   /** Celdas caminables conectadas con la puerta (búsqueda en anchura). */
@@ -251,6 +349,7 @@ export class BuildMode {
   }
 
   _emit(id = this.active?.id) {
+    if (!this.active && this._arrowGroup) this._arrowGroup.visible = false;
     this.game.events.emit('build:changed', { active: !!this.active, valid: this.active?.valid ?? true, reason: this.active?.reason ?? null, id });
     if (this.active) this.game.stockInput.updateHighlight(this.active.id, this.active.valid);
   }

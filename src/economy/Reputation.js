@@ -28,6 +28,10 @@ export class Reputation {
     events.on('coffee:served', ({ issues, refused }) =>
       this.add(refused ? D.coffee_refused : issues.length ? D.coffee_issue * issues.length : D.coffee_good, 'coffee'),
     );
+    // Etapa 19: sopas y microondas a mano cuentan igual que el café.
+    events.on('prep:served', ({ issues, refused }) =>
+      this.add(refused ? D.coffee_refused : issues.length ? D.coffee_issue * issues.length : D.coffee_good, 'prep'),
+    );
     events.on('day:start', () => {
       this.today = 0;
       this._emit(0, 'day');

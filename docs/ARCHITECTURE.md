@@ -363,5 +363,70 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Cierre del día como ticket** (`DaySummary`): impresora arriba, renglones con `SFX.print`; clic = imprime todo.
 - Mercado: botón "Entrar a la tienda" (va a la caja).
 
+## Etapa 17 — Comentarios del equipo (2026-12-15)
+- **Cobrar con Espacio** (`CheckoutPanel`): hace clic en "Entregar / Despedir" si está disponible.
+- **Ticket que se cierra** (`DaySummary`): botón ✕ y `Esc`; el día siguiente se empieza con el botón de Mercado.
+- **Manage** (`ManageView`): zoom hacia el punto del piso bajo el mouse (el centro de la vista se mueve dentro de
+  `BOUNDS`; al alejarse regresa al centro) e inclinación según el zoom (`PITCH_NEAR` → `PITCH_FAR`).
+  `BuildMode`: `Ctrl` y la rueda giran el mueble que arrastras (la rueda no hace zoom en ese momento).
+- **Libreta 3D** (`ui/NotebookProp.js`, pieza `notebook_prop`): en el mostrador, clic = `hud.notebook.open()`.
+- **Cajones** (`computer/DeskDrawers.js`, pieza `desk_drawer`): el escritorio ya no trae frentes sueltos; dos cajones
+  con resorte y 6 "easter eggs" (`EGGS`) que muestran una notita; los encontrados se guardan en `settings.eggs`.
+- **Buscaminas** (`ui/computer/MinesApp.js`): 9×9, 10 minas, primer clic seguro, banderita con clic derecho,
+  modo 🚩 o dejar presionado. Récord en `settings.minesBest`.
+- **Basura y líquidos** (`cleaning/Trash.js`): piezas más grandes con sombra y globitos (sprites) que solo se ven en Manage.
+  `spill()` crea un charco con textura de canvas; `scrub()` la borra y lleva la cuenta en una rejilla de 12×12.
+  `cleaning/SpillScrub.js`: clic en un charco (Manage) → cámara al charco, cursor de trapo, tallar hasta < 6 %.
+  Los charcos cuentan como suciedad y se guardan (`spills` en la partida). `TRASH_CONFIG.spillShare` = 30 %.
+- **Arco** (`Landmarks`): 21 m y material dorado (el metal puro sin mapa de entorno se veía negro).
+- **Marcas parodia** (`products.js`): solo cambian los nombres; los `id` y modelos siguen igual.
+- **Reloj** (`ClockWidget`): aro metálico con degradado, 60 marcas, números 1–12 y manecillas afiladas.
+
+## Etapa 18 — Interfaz limpia, libreta animada y Plano (2026-12-15)
+- **HUD**: `.hud-brand`, `.hud-nav` y `.hud-hint` ocultos (las teclas 1/2 siguen). `#ui-root[data-view]` dice la vista actual.
+  `.hud-exit` ("Salir", solo en la caja). `.hud-full`: pantalla completa (`requestFullscreen` + intento de
+  `screen.orientation.lock('landscape')`), solo si `document.fullscreenEnabled` y en pantallas táctiles/angostas.
+  `#ui-root.is-transit` (mientras `screenTransition.active` o `game.cinematic`) esconde toda la interfaz;
+  `#ui-root.is-pc` esconde "Salir" y la libreta con la compu abierta.
+- **Libreta** (`Notebook`): `usable` = solo en Cajero. Abre con `nb-slide-in`, cierra con `nb-slide-out` (`is-closing`).
+  Cambiar de separador: hacia adelante se clona la hoja (`.nb-ghost.is-up`) y se va volando; hacia atrás la hoja nueva
+  baja (`.nb-page.is-down`). Versión desde `package.json` (0.18.0). Botón = SVG de libreta (`NOTEBOOK_ART` en HUD).
+  Pieza `notebook_prop` rehecha: capas de hojas, 12 aros que abrazan el lomo, liga, separador y lápiz con goma.
+- **Secretos** (`DeskDrawers`): la notita se va a los 5 s (+ largo del texto) o al cerrar el cajón (`hideNote`).
+- **Minimapa** (`StoreMap`): cada cara (`visual.def.flip`) es una mitad con su color; `data-face` = 'a'/'b'.
+  `setCurrent(id, face)` y `RestockView.goToFurniture(id, face)`.
+- **Plano** (`ManageView`): capa SVG `.manage-focus` con un hueco = envolvente convexa de las 8 esquinas de la tienda
+  proyectadas. Entrada nueva: clic izquierdo en piso = mover (el punto agarrado sigue al mouse), derecho/rueda = girar,
+  dos dedos = zoom + giro. `setPointerCapture` y `lostpointercapture`: el arrastre ya no se queda pegado.
+- **Diálogos**: `DialogBox.say` manda a `SpeechBubbles.say` (globo de texto sobre la cabeza) todo lo que diga un
+  cliente que no está en `atCounter`. Máximo 4 globos.
+- **Ticket** (`DaySummary`): ya no se escribe renglón por renglón; el papel completo sale de la impresora en 3 jalones
+  (`STEPS` = 66 % → 33 % → 0 % adentro, `translateY`), con sonidito en cada uno. Clic = sale de golpe.
+- **Preguntas** (`Checkout.awaitingAnswer` / `needsAnswer()`): con una pregunta sin contestar se bloquean escanear/arrastrar
+  (`CashierInput._down`), `prepare`, `takeFromDrawer` y `deliver`; emite `checkout:needAnswer` (la pregunta tiembla + aviso).
+- **Cámara**: `deliver()` emite `checkout:delivered`; `CashierView` sube del cajón al mostrador (`tilt(-1)`).
+- **Estilo dibujado**: `ui/doodles.js` (puerta, sol, play, alto, lápiz, compu, caja) en los botones; `ClockWidget` es un
+  despertador con círculos chuecos (`wobble`), campanitas, números 12/3/6/9 en Gochi Hand; se sacude al pasar el mouse.
+  Los íconos de la compu (JUNO OS) siguen en pixel art a propósito.
+
+## Etapa 19 — Reglas de muebles y vista de servicio (2026-12-15)
+- **Colocación** (`BuildMode.validate`): `DOOR_ZONE` (6 celdas frente a la puerta) siempre rechaza. Cada cara de un
+  mueble con productos (`sidesOf`: dos si es `DOUBLE_SIDED`) debe tener una celda de acceso alcanzable
+  (`computeAccessPoints` ahora da `side`). Solo se culpa al mueble que mueves de caras que *antes* estaban libres
+  (`_blockedSides`), así una partida vieja con un estante pegado a la pared no bloquea todo. Devuelve `faces` →
+  `_arrows`: flechas planas (`depthTest: false`) verdes/rojas por cara.
+- **Kit**: `back_counter` con azulejo alto, repisa de sopas y contactos; piezas nuevas `prep_microwave`, `prep_coffee`,
+  `prep_stand` y `prep_water`. `createBackCounter` las coloca y solo construye en código lo que se mueve
+  (puerta, plato, pantalla, botones, chorros, switch rojo `prep.water.switch`, garrafón). Sin kit: cajas como antes.
+- **`ServiceStation`** (`game.service`, `checkout.service`): reparte el mouse de la vista de servicio (look 'coffee')
+  entre `CoffeeStation` y sus dos estaciones. Sopa: `soup = { fill, lidOpen, inSlot, spilled, order }`,
+  `SOUP_FILL_SECONDS` = 2.4, se lleva al mostrador como el café → `checkout.serveSoup` → `gradeSoup`.
+  Microondas: el pedido aparece en un platito; `prep.hoverDoor()` abre la puerta al pasar; al soltar,
+  `CashierView.focusMicrowave()` (look 'microwave') + teclado HTML `.mw-pad` (también teclado físico).
+  `product.prep.cook` = segundos del empaque; tecleado/cook < 0.7 crudo, > 1.35 quemado, > 2 carbonizado.
+  `checkout.startCooking` corre a `MW_SPEED` = 10× y `_serveOrder` reacciona con `gradeCooked`
+  (lo quemado se oscurece). Ambos emiten `prep:served` (reputación como el café).
+- `checkout.prepare()` ya no cocina con un clic si hay `service`; solo saca lo que está listo.
+
 ## Estilo visual
 - Render HD con filtro **pixel art** opcional (activo por defecto, pedido del equipo el 2026-12-14). Los estilos PS1 y CRT se quitaron antes.

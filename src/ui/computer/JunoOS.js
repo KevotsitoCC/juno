@@ -1,6 +1,7 @@
 import { osIcon } from './osIcons.js';
 import { OrderApp } from './OrderApp.js';
 import { BankApp, ShelvesApp, SettingsApp } from './apps.js';
+import { MinesApp } from './MinesApp.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
 
@@ -17,7 +18,7 @@ const APPS = [
   { id: 'bank', icon: 'bank', label: 'Banco', w: 460, h: 500 },
   { id: 'shelves', icon: 'shelves', label: 'Estantes', w: 860, h: 560 },
   { id: 'plan', icon: 'plan', label: 'Plano', launch: true },
-  { id: 'notebook', icon: 'notebook', label: 'Libreta', launch: true },
+  { id: 'mines', icon: 'mines', label: 'Buscaminas', w: 320, h: 450 },
   { id: 'settings', icon: 'settings', label: 'Ajustes', w: 320, h: 250 },
 ];
 
@@ -64,6 +65,7 @@ export class JunoOS {
       order: new OrderApp(game),
       bank: new BankApp(game),
       shelves: new ShelvesApp(game, { onRestock: (id) => computer.launch('restock', { furnitureId: id }) }),
+      mines: new MinesApp(game),
       settings: new SettingsApp(game, { onTutorial: () => { computer.close(); game.hud.tutorial.start(); } }),
     };
     this.apps.order.onBought = () => {
