@@ -93,12 +93,17 @@ export class OrderApp {
       this.refresh();
     });
     this.el.querySelector('.oa-buy').addEventListener('click', () => this._buy());
-    for (const ev of ['wallet:changed', 'inventory:changed', 'prices:changed', 'supplier:changed']) game.events.on(ev, () => this.el.isConnected && this.refresh());
+    for (const ev of ['wallet:changed', 'inventory:changed', 'prices:changed', 'supplier:changed', 'progress:changed']) game.events.on(ev, () => this.el.isConnected && this.refresh());
   }
 
   _visible(id) {
     const p = PRODUCTS.find((x) => x.id === id);
-    return !!p && (this.category === 'all' || p.category === this.category);
+    return !!p && this._unlocked(p) && (this.category === 'all' || p.category === this.category);
+  }
+
+  /** Etapa 20: sopas, pizza y hot dog salen hasta que compras su aparato. */
+  _unlocked(p) {
+    return this.game.progress?.canPrepare(p) ?? true;
   }
 
   _lines() {
@@ -122,7 +127,7 @@ export class OrderApp {
     for (const row of this.listEl.children) {
       const id = row.dataset.id;
       const p = PRODUCTS.find((x) => x.id === id);
-      row.hidden = this.category !== 'all' && row.dataset.cat !== this.category;
+      row.hidden = !this._unlocked(p) || (this.category !== 'all' && row.dataset.cat !== this.category);
       const profit = p.price - supplierUnitCost(p, sup);
       const pr = row.querySelector('.oa-rprofit');
       pr.textContent = `${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}`;
@@ -137,7 +142,8 @@ export class OrderApp {
       row.setAttribute('aria-selected', String(id === this.selected));
     }
 
-    // Ficha del producto elegido.
+    // Ficha del producto elegido (si quedó escondido, el primero que se ve).
+    if (!this._visible(this.selected)) this.selected = [...this.listEl.children].find((r) => !r.hidden)?.dataset.id;
     const p = PRODUCTS.find((x) => x.id === this.selected);
     this.detail.hidden = !p;
     if (p) {

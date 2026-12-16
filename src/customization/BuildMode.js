@@ -32,6 +32,16 @@ function makeArrow() {
   return m;
 }
 
+/** Celdas pegadas a un lado del rectángulo (rot: 0 = +Z · 1 = +X · 2 = -Z · 3 = -X). */
+function backCells(col, row, w, d, side) {
+  const cells = [];
+  if (side === 0) for (let c = col; c < col + w; c++) cells.push([c, row + d]);
+  if (side === 1) for (let r = row; r < row + d; r++) cells.push([col + w, r]);
+  if (side === 2) for (let c = col; c < col + w; c++) cells.push([c, row - 1]);
+  if (side === 3) for (let r = row; r < row + d; r++) cells.push([col - 1, r]);
+  return cells;
+}
+
 /** Caras desde donde se toman productos: las góndolas dobles tienen dos. */
 const sidesOf = (f) => (DOUBLE_SIDED.has(f.type) ? [f.rot, (f.rot + 2) % 4] : [f.rot]);
 
@@ -254,6 +264,40 @@ export class BuildMode {
     Object.assign(it, before);
     customers.nav.rebuild();
     return { valid: !reason, reason, faces };
+  }
+
+  /**
+   * Etapa 20: primer lugar (y giro) donde un mueble recién comprado cumple todas las reglas.
+   * Busca cerca del centro de la tienda primero. Devuelve { col, row, rot } o null si no cabe en ningún lado.
+   */
+  findValidSpot(id) {
+    const { grid, furniture, customers } = this.game;
+    const it = furniture.items.get(id);
+    if (!it) return null;
+    const double = DOUBLE_SIDED.has(it.type);
+    // Celdas donde los clientes se paran a tomar productos de otros muebles: mejor no taparlas.
+    const front = new Set([...(customers.accessPoints?.entries() ?? [])].filter(([fid]) => fid !== id).flatMap(([, pts]) => pts.map((p) => p.cell[0] * 1000 + p.cell[1])));
+    const cc = grid.cols / 2;
+    const cr = grid.rows / 2;
+    const candidates = [];
+    for (let row = 0; row < grid.rows; row++) {
+      for (let col = 0; col < grid.cols; col++) {
+        for (const rot of double ? [0, 1] : [0, 1, 2, 3]) {
+          const { w, d } = grid.footprint(it.footprint, rot);
+          if (!grid.inBounds(col, row, w, d) || !grid.isFree(col, row, w, d, id)) continue;
+          // De una cara: con la espalda contra la pared. Doble: lejos de las paredes (cerca del centro).
+          const back = backCells(col, row, w, d, (rot + 2) % 4);
+          const againstWall = back.every(([c, r]) => !grid.inBounds(c, r, 1, 1));
+          let score = Math.hypot(col + w / 2 - cc, row + d / 2 - cr);
+          if (!double && !againstWall) score += 20;
+          for (let c = col; c < col + w; c++) for (let r = row; r < row + d; r++) if (front.has(c * 1000 + r)) score += 30;
+          candidates.push({ col, row, rot, score });
+        }
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    for (const c of candidates) if (this.validate(id, c.col, c.row, c.rot).valid) return c;
+    return null;
   }
 
   /** Para cada mueble, ¿desde qué caras lo alcanzan los clientes? */

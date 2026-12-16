@@ -12,7 +12,9 @@ import { ViewManager } from '../views/ViewManager.js';
 import { HUD } from '../ui/HUD.js';
 import { DayCycle } from '../world/DayCycle.js';
 import { CustomerManager } from '../npcs/CustomerManager.js';
-import { INITIAL_LAYOUT } from '../data/storeLayout.js';
+import { BASE_LAYOUT } from '../data/storeLayout.js';
+import { Progress } from '../progression/Progress.js';
+import { StreetVendor } from '../progression/StreetVendor.js';
 import { Checkout } from '../cashier/Checkout.js';
 import { DAY_CONFIG } from '../data/gameConfig.js';
 import { CashierInput } from '../cashier/CashierInput.js';
@@ -43,6 +45,7 @@ import { Cinematics } from '../camera/Cinematics.js';
 import { NotebookProp } from '../ui/NotebookProp.js';
 import { SpillScrub } from '../cleaning/SpillScrub.js';
 import { Music } from '../audio/Music.js';
+import { WorldSounds } from '../audio/WorldSounds.js';
 import { setSfxEnabled } from '../audio/sfx.js';
 
 /**
@@ -70,12 +73,14 @@ export class Game {
     this.world.add(this.grid.createHelper());
 
     this.furniture = new FurnitureLayer(this.grid);
-    this.furniture.load(INITIAL_LAYOUT);
+    // Etapa 20: la tienda empieza vacía (caja, mueble de atrás y compu) + los muebles que ya compraste.
+    this.furniture.load(SaveGame.layout(BASE_LAYOUT));
     this.world.add(this.furniture.group);
 
     // Etapa 4: existencias, dinero y proveedor.
     this.inventory = new Inventory({ events: this.events, furniture: this.furniture });
     this.wallet = new Wallet({ events: this.events });
+    this.progress = new Progress(this); // Etapa 20: lo que has comprado (aparatos, decoración) y ritmo de clientes
     this.pricing = new Pricing({ events: this.events });
     this.priceTags = new PriceTags({ events: this.events, inventory: this.inventory, furniture: this.furniture });
 
@@ -109,6 +114,7 @@ export class Game {
       reputation: this.reputation,
     });
     this.world.add(this.customers.group);
+    this.customers.progress = this.progress; // Etapa 20: pocos clientes al principio
 
     // Caja: atender (productos a la bolsa) y dar el cambio.
     this.checkout = new Checkout({ events: this.events, furniture: this.furniture, customers: this.customers, inventory: this.inventory, trash: this.trash });
@@ -140,21 +146,48 @@ export class Game {
     this.buildMode = new BuildMode({ canvas, game: this }); // después de StockInput: sus clics van primero
     this.restockMode = new RestockMode({ canvas, game: this }); // vista Reponer: cajas flotantes
     this.openSign = new OpenSign({ store: this.store, canvas, game: this }); // "Abierto/Cerrado" de la puerta
+    this.vendor = new StreetVendor(this, canvas); // Etapa 20: Don Chuy y su carrito, algunos días
     this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
     setSfxEnabled(this.settings.get('sfx') !== false);
-    this.music = new Music({ events: this.events, settings: this.settings, views: this.views }); // Etapa 19: música y ambiente (al final: escucha los eventos de la compu)
+    this.music = new Music({ events: this.events, settings: this.settings, views: this.views, dayCycle: this.dayCycle }); // Etapa 19: música y ambiente (al final: escucha los eventos de la compu)
+    this.sounds = new WorldSounds(this); // Etapa 19: caja, microondas, agua, arrastre, bolsa y cascos (sutiles)
 
     // Partida guardada: se carga al final, con todo creado.
     this.save = new SaveGame(this);
     this.loadedSave = this.save.load();
+    if (!this.loadedSave) this.wallet.money = Progress.starterBudget(); // partida nueva: dinero exacto para abrir
+    this.progress._changed(); // esconde los aparatos que aún no compras
 
     this.timer = new THREE.Timer();
     this.timer.connect(document); // ignora el tiempo con la pestaña oculta
     this._onResize = this._onResize.bind(this);
     this._tick = this._tick.bind(this);
+  }
+
+  /**
+   * Etapa 20: pone un mueble nuevo en la tienda (comprado en MueblesYa) y avisa a todos los sistemas
+   * que leen la lista de muebles (inventario, etiquetas de precio, clientes, mapa, reponer).
+   */
+  addFurniture(def) {
+    if (!this.furniture.place(def)) return false;
+    this.inventory.addFurniture(def.id);
+    this.priceTags._build(def.id);
+    this.customers.refreshLayout();
+    this.stockInput?.invalidate();
+    this.events.emit('furniture:added', { id: def.id });
+    return true;
+  }
+
+  removeFurniture(id) {
+    this.inventory.removeFurniture(id);
+    this.furniture.remove(id);
+    this.priceTags.byFurniture.delete(id);
+    this.customers.refreshLayout();
+    this.stockInput?.invalidate();
+    this.events.emit('furniture:removed', { id });
   }
 
   start() {
@@ -180,9 +213,12 @@ export class Game {
     this.restockMode.update(dt);
     this.computer.update(dt);
     this.cinematics.update(dt);
+    this.music.update(dt);
+    this.sounds.update(dt);
     this.notebookProp.update(dt);
     this.supplier.update(dt);
     this.openSign.update(dt);
+    this.vendor.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);
     this.screenTransition.render(this.renderer);

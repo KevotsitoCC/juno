@@ -19,17 +19,36 @@ export class Inventory {
     this.backstock = new Map(); // productId → unidades
     this.stats = this._emptyStats();
 
-    for (const item of furniture.items.values()) {
-      const fill = item.object.getObjectByName('ProductFill');
-      (fill?.userData.sections ?? []).forEach((visual, index) => {
-        const key = `${item.id}:${index}`;
-        // El día 1 empieza con los muebles llenos.
-        this.sections.set(key, { key, furnitureId: item.id, index, visual, qty: visual.capacity });
-      });
-    }
+    // El día 1 empieza con los muebles llenos (en la progresión, la tienda empieza sin muebles de venta).
+    for (const item of furniture.items.values()) this.addFurniture(item.id, { full: true });
     events.on('day:start', () => {
       this.stats = this._emptyStats();
     });
+  }
+
+  /**
+   * Registra las secciones de un mueble (al cargar o al comprarlo en MueblesYa, Etapa 20).
+   * full: llega lleno (arranque clásico) · si no, vacío y hay que surtirlo.
+   */
+  addFurniture(furnitureId, { full = false } = {}) {
+    const item = this.furniture.items.get(furnitureId);
+    const fill = item?.object.getObjectByName('ProductFill');
+    (fill?.userData.sections ?? []).forEach((visual, index) => {
+      const key = `${furnitureId}:${index}`;
+      const qty = full ? visual.capacity : 0;
+      if (!full) setSectionQty(visual, 0);
+      this.sections.set(key, { key, furnitureId, index, visual, qty });
+    });
+    if (!full) this._changed(furnitureId);
+  }
+
+  /** Quita las secciones de un mueble; lo que tenía regresa a la bodega. */
+  removeFurniture(furnitureId) {
+    for (const s of this.sectionsOf(furnitureId)) {
+      if (s.qty > 0) this.addBackstock(s.visual.productId, s.qty);
+      this.sections.delete(s.key);
+    }
+    this._changed(furnitureId);
   }
 
   // --------------------------------------------------------------- Consultas

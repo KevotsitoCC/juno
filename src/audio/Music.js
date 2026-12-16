@@ -22,18 +22,22 @@ const AMBIENCE = [
   { file: 'ambience/birds_wind.ogg', gain: 1 },
   { file: 'ambience/birds.ogg', gain: 0.7 },
 ];
+// De noche (DayCycle.night) los pájaros se apagan y entran los grillos (loop en buffer: sin hueco al repetir).
+const NIGHT_AMBIENCE = { file: 'ambience/crickets.mp3', gain: 0.8 };
 const SAMPLES = { doorbell: 'sfx/doorbell.flac' };
 
 /** Mezcla de cada lugar: volumen de cada capa y qué tan abierto está el filtro de la tienda (Hz). */
 const MIXES = {
-  outside: { store: 0.22, cutoff: 420, ambience: 0.55, computer: 0 },
-  inside: { store: 0.42, cutoff: 20000, ambience: 0.05, computer: 0 },
-  computer: { store: 0.1, cutoff: 1400, ambience: 0.02, computer: 0.38 },
+  outside: { store: 0.09, cutoff: 380, ambience: 0.42, computer: 0 }, // la tienda apenas se asoma
+  inside: { store: 0.42, cutoff: 20000, ambience: 0.015, computer: 0 },
+  computer: { store: 0, cutoff: 1400, ambience: 0.005, computer: 0.38 }, // la tienda se calla: solo la compu
 };
 const FADE = 0.45; // constante de tiempo de los fundidos (s): ~1.5 s para llegar
 
 export class Music {
-  constructor({ events, settings, views }) {
+  constructor({ events, settings, views, dayCycle }) {
+    this.dayCycle = dayCycle;
+    this._night = -1;
     this.views = views;
     this.events = events;
     this.settings = settings;
@@ -95,14 +99,20 @@ export class Music {
     this.storeGain = ctx.createGain();
     ctx.createMediaElementSource(this.storeEl).connect(this.filter).connect(this.storeGain).connect(this.master);
 
-    // Capa calle: varios loops sumados.
+    // Capa calle: loops de día (pájaros) y de noche (grillos), mezclados según la hora.
     this.ambienceGain = ctx.createGain();
     this.ambienceGain.connect(this.master);
+    this.dayGain = ctx.createGain();
+    this.nightGain = ctx.createGain();
+    this.nightGain.gain.value = 0;
+    this.dayGain.connect(this.ambienceGain);
+    this.nightGain.connect(this.ambienceGain);
+    this._loadLoop(NIGHT_AMBIENCE.file, NIGHT_AMBIENCE.gain, this.nightGain);
     this.ambienceEls = AMBIENCE.map(({ file, gain }) => {
       const el = this._element(file, true);
       const g = ctx.createGain();
       g.gain.value = gain;
-      ctx.createMediaElementSource(el).connect(g).connect(this.ambienceGain);
+      ctx.createMediaElementSource(el).connect(g).connect(this.dayGain);
       return el;
     });
 
@@ -169,6 +179,35 @@ export class Music {
     if (!this.ready) return;
     const on = this.settings.get('music') !== false;
     this.master.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.3);
+  }
+
+  /** Loop sin hueco (AudioBuffer): para ambientes cortos que se repiten mucho. */
+  async _loadLoop(file, gain, out) {
+    try {
+      const res = await fetch(BASE + file);
+      if (!res.ok) return;
+      const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      const src = this.ctx.createBufferSource();
+      const g = this.ctx.createGain();
+      g.gain.value = gain;
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(g).connect(out);
+      src.start();
+    } catch {
+      /* sin archivo: esa capa queda en silencio */
+    }
+  }
+
+  /** Cada frame: pájaros de día, grillos de noche (sigue el anochecer de DayCycle). */
+  update() {
+    if (!this.ready || !this.dayCycle) return;
+    const night = Math.round((this.dayCycle.night ?? 0) * 50) / 50; // solo reacciona a cambios visibles
+    if (night === this._night) return;
+    this._night = night;
+    const t = this.ctx.currentTime;
+    this.dayGain.gain.setTargetAtTime(1 - night, t, 0.8);
+    this.nightGain.gain.setTargetAtTime(night, t, 0.8);
   }
 
   async _loadSample(name, file) {

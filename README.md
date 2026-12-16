@@ -137,4 +137,13 @@ Etapa 19 (vista de servicio y muebles, versión 0.19.0):
   del empaque e INICIAR. Muy poco = crudo; de más = quemado (o carbonizado: no te lo pagan).
 - Café: los vasos y accesorios están en su porta-objetos; si se llena de más, escurre y el charco crece.
 
+Etapa 20 (progresión, versión 0.20.0):
+- La tienda empieza vacía: solo la caja, el mueble de atrás y la compu. Las partidas de antes ya no se cargan.
+- El dinero inicial alcanza exacto para un estante, un refri y 2 paquetes de cada uno de sus productos.
+- App nueva en la compu, **MueblesYa**: muebles (llegan al momento, con la tienda cerrada), aparatos
+  (microondas, garrafón, cafetera: hasta comprarlos no se ven ni los piden) y decoración para la banqueta.
+- Los primeros días llegan pocos clientes (día 1: máximo 2 adentro); desde el día 6 es lo normal.
+- Vendedor ambulante: Don Chuy llega el día 2 y luego cada 3 días hasta las 3 pm, con ofertas de un solo día.
+- Tutorial nuevo para la tienda vacía (sale otra vez aunque ya hayas hecho el anterior).
+
 Modelos 3D del equipo: `node tools/import-models.mjs "<carpeta JUNO>"` los optimiza y copia a `public/models/`.

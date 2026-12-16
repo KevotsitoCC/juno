@@ -6,12 +6,42 @@ import { ICONS } from './illustrations.js';
  * los de acción esperan a que el jugador haga la cosa (abrir, cobrar, pedir…).
  * Se puede saltar; al terminarlo se guarda en Settings (tutorialDone) y no vuelve a salir.
  */
+/** Etapa 20: el tutorial cambió (la tienda empieza vacía); quien terminó el anterior lo vuelve a ver. */
+const TUTORIAL_VERSION = 2;
+
 const STEPS = [
   {
     art: 'market',
     title: '¡Bienvenido a JUNO!',
-    text: 'Eres dueño de una tiendita de barrio. Tu meta: que gane dinero. Cada producto tiene un <b>costo</b> (lo que pagas al proveedor) y un <b>precio</b> (lo que cobras). La diferencia es tu <b>ganancia</b>.',
+    text: 'Eres dueño de una tiendita de barrio que <b>está vacía</b>. Tienes el dinero justo para un estante, un refri y los primeros productos. Cada producto tiene un <b>costo</b> (lo que pagas al proveedor) y un <b>precio</b> (lo que cobras). La diferencia es tu <b>ganancia</b>.',
     next: 'Siguiente',
+  },
+  {
+    art: 'restock',
+    title: 'Compra tus primeros muebles',
+    text: 'Entra a la tienda y, en la caja, voltea a la derecha: la <b>computadora</b>. Abre <b>MueblesYa</b> y compra un <b>Estante doble</b> y un <b>Refrigerador</b>. Llegan al momento; luego los puedes acomodar en el <b>Plano</b>.',
+    wait: 'progress:bought',
+    when: (_, game) => game.progress.count('shelf') > 0 && game.progress.count('fridge') > 0,
+  },
+  {
+    art: 'restock',
+    title: 'Pide mercancía',
+    text: 'En la compu abre <b>Mayorista</b> y pide <b>2 paquetes</b> de cada producto de tus muebles con <b>El Rápido</b> (llega hoy). Ojo: ese dinero ya no es tuyo hasta que lo vendas.',
+    wait: 'supplier:changed', // El Rápido entrega al momento; el Mayorista mañana
+    when: (_, game) => game.supplier.crates.length > 0 || game.supplier.pendingOrders.length > 0,
+  },
+  {
+    art: 'market',
+    title: 'Mete las cajas',
+    text: 'Las cajas llegan <b>afuera de la tienda</b>. Haz clic en cada una para meterla a tu bodega.',
+    wait: 'supplier:received',
+  },
+  {
+    art: 'restock',
+    title: 'Surte tus muebles',
+    text: 'En la compu abre <b>Estantes</b>, elige un mueble y dale <b>Reponer</b>: lo de la bodega pasa a los estantes, donde los clientes lo ven.',
+    wait: 'inventory:changed',
+    when: (_, game) => [...game.inventory.sections.values()].some((s) => s.qty > 0),
   },
   {
     art: 'market',
@@ -43,7 +73,7 @@ const STEPS = [
   {
     art: 'restock',
     title: 'Mantén la tienda surtida',
-    text: 'En la caja, voltea a la derecha: ahí está la <b>computadora</b>. Con ella pides mercancía, ves tu dinero, revisas los estantes y acomodas la tienda. Las cajas del pedido llegan afuera: haz clic en ellas. Si tu <b>reputación</b> sube, el mayorista te fía más.',
+    text: 'Con lo que ganes, compra más en <b>MueblesYa</b>: más estantes, y aparatos (microondas, garrafón, cafetera) para que los clientes te pidan comida. Los primeros días llegan pocos clientes; con <b>reputación</b> llegan más y el mayorista te fía más. Algunos días pasa <b>Don Chuy</b> con su carrito y ofertas.',
     next: '¡A vender!',
   },
 ];
@@ -65,7 +95,7 @@ export class Tutorial {
 
   /** Empieza solo si el jugador no lo ha terminado antes. */
   maybeStart() {
-    if (!this.game.settings.get('tutorialDone')) this.start();
+    if (this.game.settings.get('tutorialDone') !== TUTORIAL_VERSION) this.start();
   }
 
   start() {
@@ -78,7 +108,7 @@ export class Tutorial {
     this.index = -1;
     this.el.hidden = true;
     this.game.dayCycle.pause('tutorial', false);
-    this.game.settings.set('tutorialDone', true);
+    this.game.settings.set('tutorialDone', TUTORIAL_VERSION);
   }
 
   _go(i) {
@@ -108,7 +138,7 @@ export class Tutorial {
     this.el.querySelector('.tu-next')?.addEventListener('click', () => this._go(i + 1));
     if (step.wait) {
       this._off = this.game.events.on(step.wait, (payload) => {
-        if (!step.when || step.when(payload ?? {})) queueMicrotask(() => this.index === i && this._go(i + 1));
+        if (!step.when || step.when(payload ?? {}, this.game)) queueMicrotask(() => this.index === i && this._go(i + 1));
       });
     }
   }

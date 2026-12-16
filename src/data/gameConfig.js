@@ -55,6 +55,36 @@ export const TRASH_CONFIG = { dropChance: 0.12, max: 30, dirtyAt: 4, spillShare:
 /** Mystery Shopper: probabilidad por cliente (máximo uno al día) y cuánto mueve la reputación. */
 export const MYSTERY_CONFIG = { chance: 0.07, maxDelta: 10 };
 
+/**
+ * Progresión (Etapa 20). ramp: por día [multiplicador del tiempo entre clientes, máximo dentro de la tienda].
+ * El día 1 llegan muy pocos (mientras aprendes); desde el día 6 ya es lo normal.
+ */
+export const PROGRESS_CONFIG = {
+  ramp: [
+    [3.2, 2],
+    [2.3, 3],
+    [1.7, 4],
+    [1.35, 5],
+    [1.15, 6],
+    [1, 8],
+  ],
+};
+
+/**
+ * Vendedor ambulante (Etapa 20): llega el día firstDay y luego cada everyDays días; se va a leaveHour.
+ * Trae units unidades de 2 productos con productDiscount de descuento (vs. El Rápido) y una decoración
+ * con decorDiscount. position: en la banqueta, a la derecha de la puerta (metros del mundo).
+ */
+export const VENDOR_CONFIG = {
+  firstDay: 2,
+  everyDays: 3,
+  leaveHour: 15,
+  units: 12,
+  productDiscount: 0.4,
+  decorDiscount: 0.35,
+  position: [6.4, 0.12, 7.5],
+};
+
 /** Calentables: probabilidad de que un cliente pida uno en la caja. */
 export const PREP_CONFIG = { orderChance: 0.22 };
 
@@ -62,7 +92,9 @@ export const PREP_CONFIG = { orderChance: 0.22 };
 export const COFFEE_CONFIG = { wants: { lid: 0.85, stirrer: 0.5, sleeve: 0.5 } };
 
 export const ECONOMY_CONFIG = {
-  startMoney: 1500, // dinero con el que empieza el jugador (los muebles empiezan llenos)
+  // Etapa 20: la tienda empieza vacía. El dinero inicial es EXACTO para un estante, un refri y surtirlos
+  // (Progress.starterBudget); este número solo se usa si no se puede calcular.
+  startMoney: 1500,
   packSize: 6, // el proveedor vende por paquete de 6 unidades
   maxPacksPerLine: 10,
   // Crédito con el mayorista: unidades que te vende al día = base + reputación × perRep.

@@ -113,6 +113,24 @@ OOOKKKKKKKKKKOOO
 .OOOOOWWWWOOOOO.
 ................
 ................`,
+  // Sillón: tienda de muebles MueblesYa (Etapa 20)
+  shop: `
+................
+................
+...OOOOOOOOOO...
+..ORRRRRRRRRRO..
+..ORrrrrrrrrRO..
+..ORrrrrrrrrRO..
+.OOORRRRRRRROOO.
+.ORRORRRRRRORRO.
+.ORROrrrrrrORRO.
+.ORROOOOOOOORRO.
+.ORRRRRRRRRRRRO.
+.OOOOOOOOOOOOOO.
+..Oy........yO..
+..OO........OO..
+................
+................`,
   // Libreta con espiral
   notebook: `
 ................

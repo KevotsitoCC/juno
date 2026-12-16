@@ -1498,3 +1498,46 @@ canvas.is-scrubbing { cursor: none !important; }
 .mw-keys .is-soft { font-size: 13px; background: #c9c3b4; }
 .mw-keys .is-go { font-size: 13px; background: #5fbf6a; color: #fff; box-shadow: 0 3px 0 #3b8a44; }
 @media (max-width: 760px) { .mw-pad { right: 2%; } .mw-box { width: 170px; padding: 10px; } .mw-keys button { height: 34px; } }
+
+/* ---------- Etapa 20: MueblesYa (catálogo de muebles en la compu) ---------- */
+.shop { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.shop-tabs { display: flex; gap: 4px; }
+.shop-tabs button { border: 2px solid; border-color: #fff #4b4f57 #4b4f57 #fff; background: #c9ccd3; font: inherit; font-size: 13px; padding: 3px 12px; cursor: pointer; }
+.shop-tabs button.is-on { border-color: #4b4f57 #fff #fff #4b4f57; background: #fff; font-weight: 700; }
+.shop-grid { list-style: none; margin: 0; flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 8px; background: #fff; border: 2px solid; border-color: #4b4f57 #fff #fff #4b4f57; align-content: start; }
+.shop-card { border: 1.5px solid #9aa4b1; background: #f7f8fa; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.shop-card.is-owned { background: #e6f7f5; border-color: #3fa7a0; }
+.shop-icon { font-style: normal; font-size: 34px; line-height: 1; }
+.shop-card b { font-size: 15px; }
+.shop-card p { margin: 0; font-size: 12px; color: #4b5563; }
+.shop-card .shop-unlocks { color: #0b3a8c; font-weight: 700; }
+.shop-have { font-size: 11px; color: #2e8f5a; font-weight: 700; }
+.shop-buy { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.shop-price { font-weight: 900; font-size: 16px; color: #0b3a2a; }
+.shop-buy .os-btn { padding: 4px 10px; font-size: 12px; }
+.shop-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.shop-money { font-weight: 900; color: #0b3a2a; }
+.shop-msg { color: #b2281b; font-weight: 700; }
+
+/* ---------- Etapa 20: tarjeta del vendedor ambulante (estilo dibujado, como la libreta) ---------- */
+.vendor { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 40; }
+.vendor[hidden] { display: none; }
+.vendor-card { pointer-events: auto; position: relative; width: min(420px, 92vw); padding: 18px 20px 14px; background: #fff7e2;
+  border: 3px solid #3a2a1a; border-radius: 14px 10px 16px 8px; transform: rotate(-1deg); box-shadow: 6px 8px 0 rgba(58,42,26,.25);
+  font-family: 'Gochi Hand', cursive; color: #3a2a1a; animation: vendor-in .28s ease-out; }
+@keyframes vendor-in { from { transform: rotate(-4deg) translateY(30px); opacity: 0; } }
+.vendor-card h3 { margin: 0; font-size: 30px; color: #c0392b; }
+.vendor-say { margin: 2px 0 10px; font-size: 18px; }
+.vendor-x { position: absolute; top: 6px; right: 10px; border: 0; background: none; font-size: 28px; cursor: pointer; color: #3a2a1a; }
+.vendor-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vendor-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 2px dashed #b89a6a; border-radius: 8px; background: #fffdf5; }
+.vendor-list li.is-done { opacity: .55; }
+.vendor-list b { font-size: 19px; display: block; line-height: 1.05; }
+.vendor-list small { font-size: 14px; opacity: .7; }
+.vendor-price { text-align: right; line-height: 1; }
+.vendor-price s { display: block; font-size: 14px; opacity: .6; }
+.vendor-price strong { font-size: 22px; color: #2e8f5a; }
+.vendor-list button { font: inherit; font-size: 17px; padding: 4px 10px; border: 2px solid #3a2a1a; border-radius: 8px; background: #f6c344; cursor: pointer; box-shadow: 2px 2px 0 #3a2a1a; }
+.vendor-list button:disabled { background: #ddd; cursor: default; box-shadow: none; }
+.vendor-msg { margin: 8px 0 0; min-height: 1.2em; font-size: 18px; color: #2e8f5a; }

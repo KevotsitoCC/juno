@@ -89,20 +89,29 @@ export function createBackCounter() {
   }
   const top = 0.96;
   // Etapa 19: cuerpos de los aparatos hechos en Blender (texturas, rejillas, cables). Si no hay kit, cajas simples.
-  const body = (name, x) => {
+  // Etapa 20: cada aparato va en su propio grupo para esconderlo hasta que lo compres (Progress).
+  const device = (name) => {
+    const d = new THREE.Group();
+    d.name = `Device_${name}`;
+    g.add(d);
+    return d;
+  };
+  const groups = { microwave: device('microwave'), coffee: device('coffee'), water: device('water') };
+  const body = (name, x, into) => {
     const m = kit(name);
     if (m) {
       m.position.set(x, top, 0);
-      g.add(m);
+      into.add(m);
     }
     return !!m;
   };
   g.userData.prep = {
-    microwave: createMicrowave(g, top, body('prep_microwave', -0.6)),
-    coffee: createCoffeeMaker(g, top, body('prep_coffee', 0.55)),
-    water: createWaterDispenser(g, top, body('prep_water', 1.18)),
+    microwave: createMicrowave(groups.microwave, top, body('prep_microwave', -0.6, groups.microwave)),
+    coffee: createCoffeeMaker(groups.coffee, top, body('prep_coffee', 0.55, groups.coffee)),
+    water: createWaterDispenser(groups.water, top, body('prep_water', 1.18, groups.water)),
   };
-  g.userData.prep.stand = body('prep_stand', 0.88);
+  g.userData.prep.stand = body('prep_stand', 0.88, groups.coffee);
+  g.userData.prep.groups = groups;
   return g;
 }
 

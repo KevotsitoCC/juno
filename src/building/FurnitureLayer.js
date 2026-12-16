@@ -65,6 +65,15 @@ export class FurnitureLayer {
     it.object.rotation.y = (rot * Math.PI) / 2;
   }
 
+  /** Quita un mueble (o decoración) del mundo y del Grid. */
+  remove(id) {
+    const it = this.items.get(id);
+    if (!it) return;
+    it.object.removeFromParent();
+    if (!it.exterior) this.grid.release(id);
+    this.items.delete(id);
+  }
+
   placeExterior({ id, type, x, z, rotY = 0 }) {
     const object = ModelLibrary.create(type);
     object.position.set(x, 0.12, z);

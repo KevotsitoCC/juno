@@ -30,3 +30,13 @@ Archivos en `public/audio/`. Se descargaron de OpenGameArt; licencia revisada en
 | Archivo | Sonido | Autor | Licencia | Fuente |
 |---|---|---|---|---|
 | `sfx/doorbell.flac` | Doorbell (campanita al entrar) | frosty ham | CC0 | https://opengameart.org/content/doorbell |
+
+## Ambiente de noche
+| Archivo | Pista | Autor | Licencia | Fuente |
+|---|---|---|---|---|
+| `ambience/crickets.mp3` | Crickets Ambient Noise - loopable | Wolfgang_ | CC0 | https://opengameart.org/content/crickets-ambient-noise-loopable |
+
+## Efectos sintetizados (sin archivo)
+Cajón de la caja registradora, "swosh" al girar la mirada, microondas (zumbido y "¡ding!"), agua del
+garrafón y café, arrastre de objetos y muebles, bolsa de papel y cascos de la burrocebra: se generan
+con código en `src/audio/WorldSounds.js`. Son trabajo original del proyecto.

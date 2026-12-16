@@ -240,8 +240,10 @@ export class CustomerManager {
   _updateSpawning(gameMinutes) {
     this._spawnTimer -= gameMinutes;
     if (this._spawnTimer > 0) return;
-    this._spawnTimer = this._spawnInterval() * rand(0.6, 1.4) * (this.reputation?.spawnFactor ?? 1);
-    if (this.customers.length < CUSTOMER_CONFIG.maxInStore) this._spawn();
+    // Etapa 20: los primeros días llegan menos clientes y caben menos a la vez (Progress.ramp).
+    const progress = this.progress;
+    this._spawnTimer = this._spawnInterval() * rand(0.6, 1.4) * (this.reputation?.spawnFactor ?? 1) * (progress?.spawnFactor ?? 1);
+    if (this.customers.length < Math.min(CUSTOMER_CONFIG.maxInStore, progress?.maxInStore ?? Infinity)) this._spawn();
   }
 
   /** Minutos entre llegadas según la hora (interpolado). */
@@ -295,7 +297,9 @@ export class CustomerManager {
    */
   _pickOrders() {
     if (Math.random() >= PREP_CONFIG.orderChance) return [];
-    return [pick(PRODUCTS.filter((p) => p.prep))];
+    // Etapa 20: solo piden lo que se puede preparar con los aparatos que ya compraste.
+    const options = PRODUCTS.filter((p) => p.prep && (this.progress?.canPrepare(p) ?? true));
+    return options.length ? [pick(options)] : [];
   }
 
   _removeGone() {

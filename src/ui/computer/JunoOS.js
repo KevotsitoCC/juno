@@ -2,6 +2,7 @@ import { osIcon } from './osIcons.js';
 import { OrderApp } from './OrderApp.js';
 import { BankApp, ShelvesApp, SettingsApp } from './apps.js';
 import { MinesApp } from './MinesApp.js';
+import { ShopApp } from './ShopApp.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
 
@@ -15,6 +16,7 @@ import { SFX } from '../../audio/sfx.js';
  */
 const APPS = [
   { id: 'order', icon: 'order', label: 'Mayorista', w: 980, h: 640 },
+  { id: 'shop', icon: 'shop', label: 'MueblesYa', w: 760, h: 560 }, // Etapa 20: muebles, aparatos y decoración
   { id: 'bank', icon: 'bank', label: 'Banco', w: 460, h: 500 },
   { id: 'shelves', icon: 'shelves', label: 'Estantes', w: 860, h: 560 },
   { id: 'plan', icon: 'plan', label: 'Plano', launch: true },
@@ -66,6 +68,7 @@ export class JunoOS {
       bank: new BankApp(game),
       shelves: new ShelvesApp(game, { onRestock: (id) => computer.launch('restock', { furnitureId: id }) }),
       mines: new MinesApp(game),
+      shop: new ShopApp(game, { onPlace: () => this.toast('🛋️ ¡Llegó! Ábrelo en el Plano para acomodarlo donde quieras.') }),
       settings: new SettingsApp(game, { onTutorial: () => { computer.close(); game.hud.tutorial.start(); } }),
     };
     this.apps.order.onBought = () => {

@@ -1,8 +1,9 @@
 import { DAY_CONFIG } from '../data/gameConfig.js';
 import { COST_RATIO } from '../data/products.js';
 
-const KEY = 'juno-save-v1';
-const VERSION = 1;
+// Etapa 20 (progresión): partidas nuevas en otra llave; las de antes ya no se cargan (empiezan de cero).
+const KEY = 'juno-save-v2';
+const VERSION = 2;
 
 /**
  * Partida guardada en el navegador (localStorage; no sale de la computadora).
@@ -19,10 +20,33 @@ export class SaveGame {
     this.enabled = true;
     this._timer = null;
     const ev = game.events;
-    for (const name of ['market:status', 'day:start', 'day:skipped', 'supplier:changed', 'supplier:scheduled', 'build:moved', 'sign:changed', 'prices:changed', 'inventory:changed', 'trash:changed']) {
+    for (const name of ['progress:bought', 'furniture:added', 'vendor:bought', 'market:status', 'day:start', 'day:skipped', 'supplier:changed', 'supplier:scheduled', 'build:moved', 'sign:changed', 'prices:changed', 'inventory:changed', 'trash:changed']) {
       ev.on(name, () => this.saveSoon());
     }
     window.addEventListener('beforeunload', () => this.save());
+  }
+
+  /**
+   * Muebles de la partida guardada (para crearlos antes que todo lo demás): la base + lo comprado,
+   * cada uno en su lugar. Sin partida: solo la base.
+   */
+  static layout(base) {
+    let data = null;
+    try {
+      data = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    } catch {
+      data = null;
+    }
+    if (!data || data.v !== VERSION) return base;
+    const baseIds = new Set(base.interior.map((it) => it.id));
+    const interior = base.interior.map((it) => {
+      const s = data.furniture?.[it.id];
+      return s ? { ...it, col: s[0], row: s[1], rot: s[2] } : it;
+    });
+    for (const [id, [col, row, rot, type, products]] of Object.entries(data.furniture ?? {})) {
+      if (!baseIds.has(id) && type) interior.push({ id, type, col, row, rot, products: products ?? [] });
+    }
+    return { interior, exterior: base.exterior };
   }
 
   static exists() {
@@ -56,7 +80,9 @@ export class SaveGame {
       crates: g.supplier.crates.map((c) => [c.productId, c.units]),
       pendingOrders: g.supplier.pendingOrders.map((l) => [l.productId, l.units]),
       boughtToday: g.supplier.boughtToday,
-      furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot]])),
+      furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot, it.type, it.products ?? []]])),
+      progress: g.progress.serialize(),
+      vendor: g.vendor?.serialize(),
       trash: g.trash.serialize(),
       spills: g.trash.serializeSpills(),
       sign: g.store.sign.serialize(),
@@ -104,6 +130,7 @@ export class SaveGame {
     g.customers.refreshLayout();
     g.stockInput.invalidate();
 
+    g.progress.load(data.progress);
     g.pricing.load(data.prices);
     g.ledger.load(data.history);
     for (const [key, [productId, qty]] of Object.entries(data.sections ?? {})) g.inventory.loadSection(key, productId, qty);
@@ -128,6 +155,7 @@ export class SaveGame {
     dc.minutes = data.dayOver ? DAY_CONFIG.closeHour * 60 : Math.max(DAY_CONFIG.openHour * 60, data.minutes ?? 0);
     dc.isOpen = false;
     dc.refresh();
+    g.vendor?.load(data.vendor); // después del día: las ofertas dependen de qué día es
     g.events.emit('wallet:changed', { money: g.wallet.money, today: { ...g.wallet.today } });
     g.events.emit('reputation:changed', { value: g.reputation.value, delta: 0, reason: 'load', today: g.reputation.today });
     g.events.emit('checkout:stats', { ...g.checkout.stats });

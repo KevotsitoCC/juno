@@ -430,3 +430,25 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 
 ## Estilo visual
 - Render HD con filtro **pixel art** opcional (activo por defecto, pedido del equipo el 2026-12-14). Los estilos PS1 y CRT se quitaron antes.
+
+## Etapa 20 — Progresión (2026-12-15)
+- **Partida**: `SaveGame` v2 (`juno-save-v2`; la v1 se ignora). `furniture` guarda `[col, row, rot, type, products]`;
+  `SaveGame.layout(BASE_LAYOUT)` arma los muebles ANTES de crear los sistemas (base + comprados). También guarda
+  `progress` y `vendor`.
+- **`data/catalog.js`**: `CATALOG` (furniture / equipment / decor, con precio), `EXTERIOR_SLOTS`, `STARTER_KIT` y
+  `STARTER_PACKS`. `storeLayout.BASE_LAYOUT` = caja, mueble de atrás y escritorio.
+- **`progression/Progress`** (`game.progress`): `equipment` comprado, `decor`, `buy(id)`, `canPrepare(product)`,
+  `spawnFactor` / `maxInStore` según `PROGRESS_CONFIG.ramp`, `starterBudget()` (dinero inicial exacto) y
+  `applyEquipment()` (esconde los grupos `Device_*` del mueble de atrás y lo de la cafetera).
+- **Muebles en vivo**: `Game.addFurniture(def)` / `removeFurniture(id)` avisan a inventario
+  (`Inventory.addFurniture`, secciones vacías), etiquetas de precio, clientes (`refreshLayout`), StockInput y
+  `furniture:added`. `BuildMode.findValidSpot(id)` busca un lugar válido: de una cara contra la pared, dobles al
+  centro, sin tapar el frente de otros. Solo con la tienda cerrada y sin clientes (`blockedReason`).
+- **Clientes**: `CustomerManager` multiplica el intervalo por `progress.spawnFactor`, limita a `progress.maxInStore` y
+  solo pide calentables de aparatos comprados. `OrderApp` esconde sopas, pizza y hot dog hasta tener su aparato.
+  `Ledger.electricityBill` cobra la cafetera solo si la compraste.
+- **`ui/computer/ShopApp`** ("MueblesYa", ícono `shop`): pestañas Muebles / Aparatos / Decoración.
+- **`progression/StreetVendor`** (`game.vendor`): carrito `vendor_cart` (pieza nueva del kit) + vendedor;
+  `VENDOR_CONFIG` (primer día, cada cuántos días, hora en que se va, descuentos). Ofertas con semilla del día
+  (`seeded`), clic en el carrito en Mercado → `.vendor` (tarjeta dibujada). Lo comprado: bodega o `progress.placeDecor`.
+- **Tutorial** v2 (`settings.tutorialDone === 2`): compra muebles → pide → mete cajas → surte → abre → cobra.

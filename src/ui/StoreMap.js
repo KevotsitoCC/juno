@@ -54,7 +54,7 @@ export class StoreMap {
       this._dirty = true;
       if (this.el.isConnected) this.render();
     };
-    for (const ev of ['inventory:changed', 'build:moved', 'supplier:received', 'day:start']) game.events.on(ev, mark);
+    for (const ev of ['inventory:changed', 'furniture:added', 'furniture:removed', 'build:moved', 'supplier:received', 'day:start']) game.events.on(ev, mark);
   }
 
   /** Resalta un mueble (y, si se da, solo una de sus caras: 'a' o 'b'). */

@@ -1,0 +1,276 @@
+import * as THREE from 'three';
+import { Assets } from '../world/models/Assets.js';
+import { ModelLibrary } from '../world/models/ModelLibrary.js';
+import { PRODUCTS, PRODUCTS_BY_ID } from '../data/products.js';
+import { CATALOG, CATALOG_BY_ID, EXTERIOR_SLOTS } from '../data/catalog.js';
+import { SUPPLIERS, supplierUnitCost } from '../data/suppliers.js';
+import { VENDOR_CONFIG } from '../data/gameConfig.js';
+import { formatMoney } from '../data/money.js';
+import { SFX } from '../audio/sfx.js';
+import { crisp } from '../core/crisp.js';
+
+/**
+ * Vendedor ambulante (Etapa 20): algunos días Don Chuy se para con su carrito en la banqueta
+ * y te ofrece cosas baratas SOLO ese día (mercancía que va directo a tu bodega o una decoración).
+ * Clic en el carrito (vista Mercado) → tarjeta con sus 3 ofertas. Se va a las VENDOR_CONFIG.leaveHour.
+ *
+ * Las ofertas salen de una semilla del día: si recargas la página son las mismas.
+ * Lo que ya le compraste ese día se guarda en la partida (serialize / load).
+ */
+export class StreetVendor {
+  constructor(game, canvas) {
+    this.game = game;
+    this.canvas = canvas;
+    this.offers = [];
+    this.bought = new Set(); // índices comprados hoy
+    this.boughtDay = 0;
+    this.here = false;
+    this.group = new THREE.Group();
+    this.group.name = 'StreetVendor';
+    this.group.position.set(...VENDOR_CONFIG.position);
+    this.group.visible = false;
+    game.world.add(this.group);
+    this._buildModel();
+    this._buildPanel();
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+
+    const ev = game.events;
+    ev.on('day:start', () => this._newDay());
+    ev.on('view:changed', () => this.close());
+    canvas.addEventListener('pointermove', (e) => this._hover(e));
+    canvas.addEventListener('click', (e) => this._click(e));
+  }
+
+  /** ¿Viene hoy? A partir del día 2, cada VENDOR_CONFIG.everyDays días. */
+  visitsOn(day) {
+    return day >= VENDOR_CONFIG.firstDay && (day - VENDOR_CONFIG.firstDay) % VENDOR_CONFIG.everyDays === 0;
+  }
+
+  // ------------------------------------------------------------------ Modelo
+
+  _buildModel() {
+    const cart = Assets.kitPiece?.('vendor_cart') ?? fallbackCart();
+    this.group.add(cart);
+    this.cart = cart;
+    // Letrero de ofertas (canvas) al frente de la hielera.
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff7e2';
+    ctx.fillRect(0, 0, 256, 96);
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 250, 90);
+    ctx.fillStyle = '#c0392b';
+    ctx.font = '900 40px "Gochi Hand", cursive';
+    ctx.textAlign = 'center';
+    ctx.fillText('¡OFERTAS!', 128, 46);
+    ctx.fillStyle = '#3a2a1a';
+    ctx.font = '700 24px "Gochi Hand", cursive';
+    ctx.fillText('Don Chuy · solo hoy', 128, 80);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.29), crisp(new THREE.MeshBasicMaterial({ map: tex })));
+    sign.position.set(-0.1, 0.62, 0.32);
+    this.group.add(sign);
+    // El vendedor, atrás del carrito, mirando a la calle.
+    const man = ModelLibrary.create('customer', { shirt: 0xf2f2ee, pants: 0x3b4a6b });
+    man.position.set(-0.25, 0, -0.95);
+    this.group.add(man);
+    this.man = man;
+    // Zona de clic (invisible) un poco más grande que el carrito.
+    this.hit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.3, 1.8), new THREE.MeshBasicMaterial({ visible: false }));
+    this.hit.position.set(0, 1.1, -0.3);
+    this.group.add(this.hit);
+  }
+
+  // ------------------------------------------------------------------ Día
+
+  _newDay() {
+    const day = this.game.dayCycle.day;
+    if (this.boughtDay !== day) {
+      this.bought = new Set();
+      this.boughtDay = day;
+    }
+    this.offers = this.visitsOn(day) ? this._makeOffers(day) : [];
+    this._setHere(this.offers.length > 0 && this.game.dayCycle.hour < VENDOR_CONFIG.leaveHour);
+    if (this.here) this.game.hud?.notices?.toast('🛒 Llegó Don Chuy con su carrito: tiene ofertas hasta las 3 pm. Haz clic en él.');
+  }
+
+  _setHere(here) {
+    this.here = here;
+    this.group.visible = here;
+    if (!here) this.close();
+  }
+
+  /** 2 de mercancía (de lo que vendes, si ya vendes algo) + 1 de decoración si hay lugar. */
+  _makeOffers(day) {
+    const rand = seeded(day * 9301 + 49297);
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const carried = this.game.inventory.carriedProducts();
+    const pool = (carried.length ? carried.map((id) => PRODUCTS_BY_ID[id]) : PRODUCTS).filter((p) => !p.noStock && p.storage !== 'prep');
+    const rapido = SUPPLIERS.find((s) => s.delivery === 'now') ?? SUPPLIERS[0];
+    const offers = [];
+    const used = new Set();
+    for (let i = 0; i < 2 && pool.length; i++) {
+      let p = pick(pool);
+      for (let k = 0; k < 6 && used.has(p.id); k++) p = pick(pool);
+      used.add(p.id);
+      const units = VENDOR_CONFIG.units;
+      const normal = units * supplierUnitCost(p, rapido);
+      offers.push({ kind: 'product', productId: p.id, units, normal, price: Math.round(normal * (1 - VENDOR_CONFIG.productDiscount)) });
+    }
+    const decor = CATALOG.filter((c) => c.kind === 'decor');
+    if (this.game.progress.decor.length < EXTERIOR_SLOTS.length && decor.length) {
+      const d = pick(decor);
+      offers.push({ kind: 'decor', itemId: d.id, normal: d.price, price: Math.round(d.price * (1 - VENDOR_CONFIG.decorDiscount)) });
+    }
+    return offers;
+  }
+
+  update() {
+    if (this.here && this.game.dayCycle.hour >= VENDOR_CONFIG.leaveHour) {
+      this._setHere(false);
+      this.game.hud?.notices?.toast('🛒 Don Chuy ya se fue. Vuelve en unos días.');
+    }
+    if (this.here && this.man) this.man.rotation.y = Math.sin(performance.now() * 0.0012) * 0.25; // voltea a ver a la gente
+  }
+
+  // ------------------------------------------------------------------ Mouse
+
+  _ray(e) {
+    const r = this.canvas.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.game.cameraRig.camera);
+    return this.raycaster.intersectObject(this.hit, false).length > 0;
+  }
+
+  _usable() {
+    const g = this.game;
+    return this.here && g.views.current?.id === 'market' && !g.cameraRig.isMoving && !g.screenTransition.active;
+  }
+
+  _hover(e) {
+    if (!this._usable()) return;
+    const over = this._ray(e);
+    if (over !== this._over) {
+      this._over = over;
+      this.canvas.style.cursor = over ? 'pointer' : '';
+    }
+  }
+
+  _click(e) {
+    if (!this._usable() || !this._ray(e)) return;
+    this.open();
+  }
+
+  // ------------------------------------------------------------------ Tarjeta
+
+  _buildPanel() {
+    const el = document.createElement('section');
+    el.className = 'vendor';
+    el.hidden = true;
+    el.innerHTML = `
+      <div class="vendor-card">
+        <button type="button" class="vendor-x" aria-label="Cerrar">×</button>
+        <h3>Don Chuy</h3>
+        <p class="vendor-say">“¡Pásele, pásele! Hoy se lo dejo baratito.”</p>
+        <ul class="vendor-list"></ul>
+        <p class="vendor-msg" role="status"></p>
+      </div>`;
+    (this.game.hud?.root ?? document.body).appendChild(el);
+    this.panel = el;
+    el.querySelector('.vendor-x').addEventListener('click', () => this.close());
+    el.querySelector('.vendor-list').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-offer]');
+      if (b) this._buy(Number(b.dataset.offer));
+    });
+    this.game.events.on('wallet:changed', () => !el.hidden && this._render());
+  }
+
+  open() {
+    SFX.click();
+    this.panel.hidden = false;
+    this.panel.querySelector('.vendor-msg').textContent = '';
+    this._render();
+  }
+
+  close() {
+    if (this.panel) this.panel.hidden = true;
+  }
+
+  _render() {
+    const { wallet } = this.game;
+    this.panel.querySelector('.vendor-list').innerHTML = this.offers
+      .map((o, i) => {
+        const done = this.bought.has(i);
+        const name = o.kind === 'product' ? `${o.units} × ${PRODUCTS_BY_ID[o.productId].name}` : CATALOG_BY_ID[o.itemId].name;
+        const where = o.kind === 'product' ? 'Va directo a tu bodega' : 'Para tu banqueta';
+        const afford = wallet.canAfford(o.price);
+        return `<li class="${done ? 'is-done' : ''}">
+          <div><b>${name}</b><small>${where}</small></div>
+          <div class="vendor-price"><s>$${formatMoney(o.normal)}</s><strong>$${formatMoney(o.price)}</strong></div>
+          <button type="button" data-offer="${i}" ${done || !afford ? 'disabled' : ''}>${done ? 'Comprado' : afford ? 'Lo quiero' : 'No alcanza'}</button>
+        </li>`;
+      })
+      .join('');
+  }
+
+  _buy(i) {
+    const o = this.offers[i];
+    const { wallet, inventory, progress } = this.game;
+    if (!o || this.bought.has(i) || !wallet.canAfford(o.price)) return;
+    if (o.kind === 'decor' && progress.decor.length >= EXTERIOR_SLOTS.length) return;
+    wallet.spend(o.price);
+    if (o.kind === 'product') inventory.addBackstock(o.productId, o.units);
+    else progress.placeDecor(CATALOG_BY_ID[o.itemId]);
+    this.bought.add(i);
+    SFX.sparkle();
+    this.panel.querySelector('.vendor-msg').textContent = o.kind === 'product' ? '“¡Ahí se lo dejo en su bodega!”' : '“¡Se le va a ver bien bonito!”';
+    this.game.events.emit('vendor:bought', { offer: o });
+    this._render();
+  }
+
+  // ------------------------------------------------------------------ Partida
+
+  serialize() {
+    return { day: this.boughtDay, bought: [...this.bought] };
+  }
+
+  /** Al cargar: mismas ofertas del día (semilla) y lo que ya compraste. */
+  load(data) {
+    const day = this.game.dayCycle.day;
+    this.boughtDay = day;
+    this.bought = new Set(data?.day === day ? data.bought : []);
+    const dc = this.game.dayCycle;
+    this.offers = this.visitsOn(day) ? this._makeOffers(day) : [];
+    this._setHere(this.offers.length > 0 && !dc.dayOver && dc.hour < VENDOR_CONFIG.leaveHour);
+  }
+}
+
+/** Número al azar con semilla (mulberry32): mismas ofertas el mismo día. */
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Carrito de cajas simples si no cargó el kit de Blender. */
+function fallbackCart() {
+  const g = new THREE.Group();
+  const m = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.62, 0.62), m(0xf4f2ec));
+  body.position.y = 0.67;
+  g.add(body);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.32, 8), m(0xd8432f));
+  top.position.set(0.48, 2.26, -0.22);
+  g.add(top);
+  return g;
+}

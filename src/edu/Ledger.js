@@ -152,7 +152,7 @@ export class Ledger {
     const E = ECONOMY_CONFIG.electricity;
     const items = [...this.game.furniture.items.values()];
     const fridges = items.filter((f) => f.type === 'fridge').length;
-    const coffee = items.some((f) => f.type === 'back_counter') ? 1 : 0;
+    const coffee = this.game.progress?.has('coffee') ?? items.some((f) => f.type === 'back_counter') ? 1 : 0; // Etapa 20: solo si ya compraste la cafetera
     return { total: E.base + fridges * E.perFridge + coffee * E.perCoffee, fridges };
   }
 

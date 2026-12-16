@@ -8,6 +8,13 @@
  * Nota: la pared trasera se "baja" en las vistas Mercado y Manage,
  * por eso ahí solo van góndolas dobles (se ven bien por ambos lados).
  */
+/**
+ * Etapa 20 (progresión): una partida nueva empieza solo con la caja, el mueble de atrás y la compu.
+ * Lo demás se compra en la app "MueblesYa" (data/catalog.js). INITIAL_LAYOUT se queda como referencia
+ * de una tienda completa (y para pruebas).
+ */
+export const BASE_IDS = ['counter', 'back-counter', 'desk'];
+
 export const INITIAL_LAYOUT = {
   interior: [
     // Refrigeradores contra la pared izquierda, mirando al interior
@@ -39,4 +46,10 @@ export const INITIAL_LAYOUT = {
     { id: 'planter-1', type: 'planter', x: 1.2, z: 6.6 },
     { id: 'planter-2', type: 'planter', x: -7.2, z: 6.6 },
   ],
+};
+
+/** Lo que trae una partida nueva (sin muebles de venta ni decoración). */
+export const BASE_LAYOUT = {
+  interior: INITIAL_LAYOUT.interior.filter((it) => BASE_IDS.includes(it.id)),
+  exterior: [],
 };

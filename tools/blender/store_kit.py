@@ -865,6 +865,43 @@ def make_bench():
     return p
 
 
+def make_vendor_cart():
+    """Carrito del vendedor ambulante (Etapa 20). Frente hacia +Z (la calle); el vendedor se para atrás.
+    Piezas: caja-hielera de lámina blanca con franja roja, tapa de metal, dos ruedas (octágono de dos
+    cajas giradas), pata delantera, manubrio, sombrilla roja con fleco crema y cajitas de mercancía.
+    El letrero de precios es de código (se dibuja en un canvas)."""
+    p = Piece('vendor_cart')
+    # Caja-hielera
+    p.box(1.2, 0.62, 0.62, y=0.36, tile=4)
+    p.box(1.21, 0.12, 0.63, y=0.62, tile=9)  # franja roja
+    p.box(1.24, 0.05, 0.66, y=0.98, tile=1)  # tapa de metal
+    p.box(0.5, 0.03, 0.3, x=-0.25, y=1.03, z=0.08, tile=1)  # tapa abatible (un poco chueca)
+    p.box(0.08, 0.03, 0.04, x=-0.25, y=1.03, z=0.25, tile=5)  # jaladera
+    p.box(1.24, 0.04, 0.66, y=0.34, tile=5)  # marco de abajo (tallado y despintado)
+    # Ruedas a los lados: dos cajas giradas = octágono; eje de metal
+    for x in (-0.64, 0.64):
+        for a in (0.0, math.pi / 4):
+            p.box(0.36, 0.36, 0.05, x=x, y=0.0, z=-0.08, tile=3, rot=(0, 0, a))
+        p.box(0.1, 0.1, 0.07, x=x, y=0.13, z=-0.08, tile=1)  # tapón del eje
+    p.box(1.3, 0.035, 0.035, y=0.165, z=-0.08, tile=1)  # eje
+    # Pata delantera con su hule
+    p.box(0.05, 0.36, 0.05, z=0.24, tile=1)
+    p.box(0.09, 0.03, 0.09, z=0.24, tile=3)
+    # Manubrio atrás (para empujarlo)
+    for x in (-0.45, 0.45):
+        p.box(0.04, 0.04, 0.32, x=x, y=0.86, z=-0.45, tile=1)
+    p.box(0.94, 0.045, 0.045, y=0.86, z=-0.62, tile=5)
+    # Sombrilla: poste, cono rojo y fleco crema
+    p.box(0.04, 1.3, 0.04, x=0.48, y=0.98, z=-0.22, tile=1)
+    p.prism(0.04, 0.95, 0.32, seg=8, x=0.48, y=2.1, z=-0.22, tile=9)
+    p.prism(0.95, 0.97, 0.07, seg=8, x=0.48, y=2.06, z=-0.22, tile=19, open_top=True)
+    # Mercancía encima: cajitas de cartón y un garrafón de agua fresca (crema)
+    p.box(0.26, 0.16, 0.2, x=0.25, y=1.03, z=-0.12, tile=6)
+    p.box(0.22, 0.12, 0.18, x=0.27, y=1.19, z=-0.1, tile=7)
+    p.prism(0.1, 0.11, 0.26, seg=8, x=-0.4, y=1.03, z=-0.18, tile=19)
+    return p
+
+
 def make_planter():
     """Maceta (1×1) de tablas de madera; el arbusto se agrega en el juego."""
     p = Piece('planter')
@@ -1160,6 +1197,7 @@ def main():
         make_fridge_door(side).build(mats)  # puertas del refri (se abren al reponer)
     make_desk_drawer().build(mats)  # cajones del escritorio (se abren con clic)
     make_notebook_prop().build(mats)  # libreta 3D del mostrador
+    make_vendor_cart().build(mats)  # carrito del vendedor ambulante (Etapa 20)
     for make in (make_prep_microwave, make_prep_coffee, make_prep_stand, make_prep_water):
         make().build(mats)  # aparatos de la vista de servicio (Etapa 19)
     path = os.path.join(out_dir, 'store_kit.glb')

@@ -88,7 +88,8 @@ export class ServiceStation {
     // Microondas (para sacar lo que esté listo)
     hit('microwave', 0.7, 0.42, 0.5, -0.6, TOP + 0.2, -0.03);
     // Platito de pedidos
-    g.add(cylinder({ rTop: 0.12, rBottom: 0.1, h: 0.014, seg: 14, material: mat(0xf4f2ec), x: TRAY.x, y: TRAY.y, z: TRAY.z }));
+    this.tray = cylinder({ rTop: 0.12, rBottom: 0.1, h: 0.014, seg: 14, material: mat(0xf4f2ec), x: TRAY.x, y: TRAY.y, z: TRAY.z });
+    g.add(this.tray);
     // Charquito de agua si se derrama
     this.puddle = new THREE.Mesh(new THREE.CircleGeometry(0.08, 14), new THREE.MeshStandardMaterial({ color: 0xbfe0f0, roughness: 0.05, transparent: true, opacity: 0.7 }));
     this.puddle.rotation.x = -Math.PI / 2;
@@ -100,8 +101,18 @@ export class ServiceStation {
     this._buildKeypad();
   }
 
+  /** Etapa 20: lo de cada aparato solo se ve (y se puede tocar) si ya lo compraste. */
+  _owns(kind) {
+    const progress = this.game.progress;
+    if (!progress) return true;
+    if (kind === 'shelf' || kind === 'switch' || kind === 'soup') return progress.has('water');
+    if (kind === 'microwave' || kind === 'food') return progress.has('microwave');
+    return true;
+  }
+
   _refreshShelf() {
-    const n = Math.min(SHELF.n, this.game.inventory?.inBackstock('maruchan') ?? 0);
+    if (this.tray) this.tray.visible = this._owns('microwave');
+    const n = this._owns('shelf') ? Math.min(SHELF.n, this.game.inventory?.inBackstock('maruchan') ?? 0) : 0;
     this.shelfCups?.forEach((c, i) => (c.visible = i < n));
   }
 
@@ -182,7 +193,7 @@ export class ServiceStation {
     if (!obj) return null;
     if (obj === this.soup?.group) return 'soup';
     if (obj === this.food?.mesh) return 'food';
-    return obj.userData.service;
+    return this._owns(obj.userData.service) ? obj.userData.service : null;
   }
 
   cursor(raycaster) {
