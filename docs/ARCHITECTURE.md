@@ -533,3 +533,32 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - `world/Prota.js`: parado en `CASHIER_SPOT` (detrás del mostrador, mirando a la tienda), 1.65 m. Solo se dibuja en Mercado y Manage; en Cajero/Reponer la cámara es sus ojos, y se esconde si la cámara pasa a menos de 1.6 m.
 - Animación por código (el FBX no trae huesos): agacharse → despegar estirado → arco → aterrizar aplastado → rebote; la cabeza va en un resorte que se atrasa y se hunde. Cada 4.º salto da una vuelta.
 - La cámara de tallar charcos (`SpillScrub.closeUpPose`) también lo esquiva.
+
+### Sonidos y camión del proveedor (2026-12-16)
+- **Grillos de noche**: tienen su propio volumen por lugar (`Music` MIXES.crickets); adentro se oyen "por el vidrio" (antes 0.015, casi nada). Los pájaros se callan en cuanto oscurece (a las 8 pm ya no suenan) y los grillos entran antes.
+- **Efectos de Pixabay** (`public/audio/sfx/*.ogg`, recortados con `tools/blender/sfx_prep.py`, créditos en `CREDITS.md`), cargados por `Music.SAMPLES`. `Music.play(name, { gain, pan, rate, muffle })` y `Music.buffer(name)`.
+- `audio/EventSounds.js` (solo escucha eventos y mira el estado):
+  - venta → ka-ching (dos versiones al azar);
+  - cliente que cruza la puerta → campanita;
+  - colocar o guardar un mueble en el Plano → `SFX.softPop` (sintetizado);
+  - charco nuevo → splash, y zumbido de moscas mientras haya basura, por distancia;
+  - fin del día → campanada de reloj;
+  - `supplier:landed` → caja de cartón.
+- **Camión** (`world/DeliveryTruck.js`, modelo `tools/blender/delivery_truck.py` con su propia textura de 1024 px):
+  - Las cajas nuevas se quedan "en el camión" (escondidas, ya cuentan como tuyas) hasta que se estaciona. Luego brincan a la banqueta (`Supplier._byTruck` / `unload`). Las del camión no se pueden tocar.
+  - El camión entra por la derecha, frena (frenos de aire), baja las cajas, arranca y se va por la izquierda.
+  - El motor es un loop de ralentí que sube de tono con la velocidad. Suena apagado si estás adentro.
+  - Si llegan más cajas mientras se va, da otra vuelta. Una partida guardada carga las cajas sin camión.
+- `store_kit.py` ahora corre `main()` solo si se ejecuta directo (así otros scripts importan sus herramientas).
+- **Segunda tanda de sonidos** (también de Pixabay):
+  - libreta: hoja de papel al cambiar de separador (dos versiones) y "swoosh" al abrirla y cerrarla;
+  - cajones del escritorio: cajón de madera al abrir y "toc" al cerrar (antes usaban el sonido del refri);
+  - girar la vista del Plano: swoosh ligero;
+  - amanecer: gallo (`day:start`, no al cargar la partida);
+  - Don Chuy: campanita de carrito al llegar (`VENDOR_CONFIG.arriveSound`);
+  - computadora: melodía de arranque (`computer:open`);
+  - avisos (toast): "tin" suave, máximo uno cada 1.5 s;
+  - prota: "boing" muy bajito en cada salto, según la distancia de la cámara.
+- **Sonidos sintetizados nuevos** (`SFX.step` / `SFX.grumble`, en `EventSounds`):
+  - pasos de los clientes adentro, solo cerca de la cámara (en la calle no se oyen);
+  - "mm-mm" del cliente molesto (`customer:dislike`, `customer:tooExpensive`).

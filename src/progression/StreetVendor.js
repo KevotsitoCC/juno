@@ -117,6 +117,7 @@ export class StreetVendor {
     this.offers = this.visitsOn(day) ? this._makeOffers(day) : [];
     this._setHere(this.offers.length > 0 && this.game.dayCycle.hour < this.cfg.leaveHour);
     if (this.here) this.game.hud?.notices?.toast(this.texts.arrive);
+    if (this.here && this.cfg.arriveSound) setTimeout(() => this.game.music?.play(this.cfg.arriveSound, { gain: this.game.views?.current?.id === 'market' ? 0.4 : 0.16, muffle: this.game.views?.current?.id !== 'market' }), 2500);
   }
 
   _setHere(here) {

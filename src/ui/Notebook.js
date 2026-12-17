@@ -1,3 +1,4 @@
+import { SFX } from '../audio/sfx.js';
 import { CONCEPTS } from '../edu/concepts.js';
 import { formatMoney } from '../data/money.js';
 import { version } from '../../package.json';
@@ -68,12 +69,14 @@ export class Notebook {
     this.el.hidden = false;
     this.tab = tab;
     this.show(tab, false);
+    SFX.swish();
     this.game.events.emit('notebook:open', { tab });
   }
 
   /** Baja y se esconde. */
   close() {
     if (!this.isOpen) return;
+    SFX.swish(0.022);
     this.el.classList.add('is-closing');
     clearTimeout(this._closeT);
     this._closeT = setTimeout(() => {
@@ -99,6 +102,7 @@ export class Notebook {
   }
 
   _flip(dir) {
+    this.game.music?.play(Math.random() < 0.5 ? 'page_a' : 'page_b', { gain: 0.4, rate: 0.95 + Math.random() * 0.1 }); // hoja de papel
     const page = this.el.querySelector('.nb-page');
     this.el.querySelectorAll('.nb-ghost').forEach((g) => g.remove());
     if (dir > 0) {

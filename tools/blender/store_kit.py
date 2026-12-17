@@ -1694,4 +1694,5 @@ def main():
     export_surfaces(os.path.abspath(surf_dir))
 
 
-main()
+if __name__ == '__main__':  # al importarlo (p. ej. delivery_truck.py) solo se toman sus herramientas
+    main()

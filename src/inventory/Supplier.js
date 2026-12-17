@@ -48,6 +48,7 @@ export class Supplier {
     this.pendingOrders = []; // pedidos que llegan al empezar el día siguiente: [{ productId, units }]
     this.leaving = []; // cajas que van brincando a la tienda (animación)
     this._time = 0;
+    this.truck = null; // world/DeliveryTruck.js: si está, las cajas nuevas llegan en el camión (Game lo conecta)
     this.arrow = makeArrow(); // Etapa 16: flecha que señala las cajas por meter
     this.arrow.visible = false;
     this.group.add(this.arrow);
@@ -104,8 +105,10 @@ export class Supplier {
   /** Deja cajas en la banqueta. lines: [{ productId, units }] */
   deliver(lines) {
     if (!lines.length) return;
+    const before = this.crates.length;
     for (const l of lines) this._dropCrate(l.productId, l.units);
     this._layout();
+    this._byTruck(this.crates.slice(before));
     this.events.emit('supplier:delivered', { lines });
     this.events.emit('supplier:changed', { pending: this.crates.length });
   }
@@ -114,10 +117,34 @@ export class Supplier {
   deliverFurniture(itemId) {
     const item = CATALOG_BY_ID[itemId];
     if (!item) return;
+    const before = this.crates.length;
     this._dropFurnitureBox(item);
     this._layout();
+    this._byTruck(this.crates.slice(before));
     this.events.emit('supplier:furniture', { itemId });
     this.events.emit('supplier:changed', { pending: this.crates.length });
+  }
+
+  /**
+   * Cajas que acaban de llegar: se quedan "en el camión" (escondidas) hasta que se estaciona y las baja
+   * (unload). Ya cuentan como tuyas desde ahora (se guardan y el tutorial las ve); solo no se pueden tocar.
+   */
+  _byTruck(list) {
+    if (!list.length || !this.truck?.request()) return;
+    for (const { object } of list) {
+      object.visible = false;
+      object.userData.onTruck = true;
+    }
+  }
+
+  /** El camión ya se estacionó: bajan sus cajas una por una con un brinquito desde la caja de carga. */
+  unload(from) {
+    const list = this.crates.filter((c) => c.object.userData.onTruck);
+    list.forEach(({ object }, i) => {
+      object.userData.onTruck = false;
+      object.userData.arc = { from: from.clone(), t: -i * 0.32, dur: 0.75 };
+    });
+    return list.length;
   }
 
   /** Restaura cajas sin meter y pedidos por llegar (partida guardada). */
@@ -230,6 +257,25 @@ export class Supplier {
     let top = null;
     for (const { object } of this.crates) {
       const t = object.userData.target;
+      if (object.userData.onTruck) continue;
+      const arc = object.userData.arc;
+      if (arc && t) {
+        // Del camión a la banqueta: arco con giro, y "¡pum!" al caer.
+        arc.t += dt;
+        if (arc.t < 0) continue;
+        object.visible = true;
+        const k = Math.min(1, arc.t / arc.dur);
+        object.position.lerpVectors(arc.from, t, k);
+        object.position.y += Math.sin(k * Math.PI) * 1.1;
+        object.rotation.x = (1 - k) * 0.6;
+        if (k >= 1) {
+          object.position.copy(t);
+          object.rotation.x = 0;
+          delete object.userData.arc;
+          this.events.emit('supplier:landed', { position: t.clone() });
+        }
+        continue;
+      }
       if (t && object.position.distanceToSquared(t) > 1e-6) {
         object.position.x = t.x;
         object.position.z = t.z;

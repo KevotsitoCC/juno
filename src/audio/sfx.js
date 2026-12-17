@@ -84,7 +84,44 @@ function clink(base, gain, delay = 0) {
   tone(base * 2.76, 0.06, { type: 'sine', gain: gain * 0.35, delay });
 }
 
+/**
+ * "Pop" suave de burbuja: un seno que cae de tono muy rápido (pedido del equipo para colocar muebles:
+ * "algo suave, no tan fuerte"). up = true sube un poquito (colocar), false baja (guardar).
+ */
+function bubble(up = true, gain = 0.05) {
+  const ctx = audio();
+  const out = sfxOutput();
+  if (!ctx || !out) return;
+  const t0 = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  const [f0, f1] = up ? [340, 720] : [620, 260];
+  o.frequency.setValueAtTime(f0, t0);
+  o.frequency.exponentialRampToValueAtTime(f1, t0 + 0.06);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+  o.connect(g).connect(out);
+  o.start(t0);
+  o.stop(t0 + 0.15);
+}
+
 export const SFX = {
+  /** Paso suave sobre el piso de la tienda (golpecito grave de ruido). */
+  step: (gain = 0.03) => noise(0.05, { gain, from: 180, to: 650, q: 0.8 }),
+  /** "Swoosh" ligero de aire (girar la vista del Plano, abrir/cerrar la libreta). */
+  swish: (gain = 0.03) => noise(0.2, { gain, from: 500, to: 1800, q: 0.6 }),
+  /**
+   * Cliente molesto: "mm-mm" grave que baja (con el mismo estilo de "voz de blips" de los diálogos,
+   * para que combine con cómo hablan los clientes).
+   */
+  grumble: () => {
+    tone(210, 0.1, { type: 'triangle', gain: 0.05 });
+    tone(150, 0.16, { type: 'triangle', gain: 0.05, delay: 0.12 });
+  },
+  /** Mueble colocado (up) o guardado en la barra (down): "pop" suave. */
+  softPop: (up = true) => bubble(up),
   /** Algo aparece de golpe (unidad que cae en la repisa, caja que entra). step sube el tono. */
   pop: (step = 0) => {
     const f = 520 * 2 ** (Math.min(step, 14) / 12);

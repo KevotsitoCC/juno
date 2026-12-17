@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SFX } from '../audio/sfx.js';
 import { BaseView } from './BaseView.js';
 import { CAMERA_PRESETS } from '../camera/cameraPresets.js';
 import { STORE } from '../building/storeConfig.js';
@@ -117,6 +118,7 @@ export class ManageView extends BaseView {
 
   rotate(dir) {
     this.orbit.toYaw += dir * STEP;
+    SFX.swish();
   }
 
   /**

@@ -78,7 +78,8 @@ export class DeskDrawers {
     const d = this.drawers[i];
     d.target = d.target ? 0 : 1;
     if (!d.target) this.hideNote(); // Etapa 18: al cerrar el cajón se va la notita
-    SFX.fridgeOpen();
+    // Cajón de madera que corre al abrir y "toc" al cerrar (antes: el "fup" del refri).
+    if (!this.game.music?.play(d.target ? 'drawer_open' : 'drawer_close', { gain: 0.42, rate: 0.95 + Math.random() * 0.1 })) SFX.fridgeOpen();
   }
 
   closeAll() {

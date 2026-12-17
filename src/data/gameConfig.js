@@ -79,6 +79,7 @@ export const VENDOR_CONFIG = {
   firstDay: 2,
   everyDays: 3,
   leaveHour: 15,
+  arriveSound: 'chuy_bell', // campanita de carrito al llegar (Music.SAMPLES)
   units: 12,
   productDiscount: 0.4,
   decorDiscount: 0.35,

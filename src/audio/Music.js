@@ -25,13 +25,37 @@ const AMBIENCE = [
 // De noche (DayCycle.night) los pájaros se apagan y entran los grillos (loop en buffer: sin hueco al repetir).
 const NIGHT_AMBIENCE = { file: 'ambience/crickets.mp3', gain: 0.8 };
 const MASTER_VOLUME = 0.8; // Etapa 20: música y ambiente un poquito más bajos
-const SAMPLES = { doorbell: 'sfx/doorbell.flac' };
+const SAMPLES = {
+  doorbell: 'sfx/doorbell.flac',
+  // Sonidos de Pixabay, recortados con tools/blender/sfx_prep.py (créditos en CREDITS.md). Los usan EventSounds.js
+  // y world/DeliveryTruck.js.
+  sale_kaching: 'sfx/sale_kaching.ogg',
+  sale_purchase: 'sfx/sale_purchase.ogg',
+  door_bell: 'sfx/door_bell.ogg',
+  box_drop: 'sfx/box_drop.ogg',
+  splash: 'sfx/splash.ogg',
+  flies_loop: 'sfx/flies_loop.ogg',
+  clock_chime: 'sfx/clock_chime.ogg',
+  truck_rev: 'sfx/truck_rev.ogg',
+  truck_idle_loop: 'sfx/truck_idle_loop.ogg',
+  truck_brake: 'sfx/truck_brake.ogg',
+  page_a: 'sfx/page_a.ogg',
+  page_b: 'sfx/page_b.ogg',
+  drawer_open: 'sfx/drawer_open.ogg',
+  drawer_close: 'sfx/drawer_close.ogg',
+  rooster: 'sfx/rooster.ogg',
+  chuy_bell: 'sfx/chuy_bell.ogg',
+  pc_startup: 'sfx/pc_startup.ogg',
+  notice: 'sfx/notice.ogg',
+  prota_jump: 'sfx/prota_jump.ogg',
+};
 
 /** Mezcla de cada lugar: volumen de cada capa y qué tan abierto está el filtro de la tienda (Hz). */
 const MIXES = {
-  outside: { store: 0.09, cutoff: 380, ambience: 0.42, computer: 0 }, // la tienda apenas se asoma
-  inside: { store: 0.42, cutoff: 20000, ambience: 0.015, computer: 0 },
-  computer: { store: 0, cutoff: 1400, ambience: 0.005, computer: 0.38 }, // la tienda se calla: solo la compu
+// crickets: los grillos van aparte; de noche se oyen adentro "a través del vidrio" (con 0.015 no se oían).
+  outside: { store: 0.09, cutoff: 380, ambience: 0.42, crickets: 0.42, computer: 0 }, // la tienda apenas se asoma
+  inside: { store: 0.42, cutoff: 20000, ambience: 0.015, crickets: 0.09, computer: 0 },
+  computer: { store: 0, cutoff: 1400, ambience: 0.005, crickets: 0.02, computer: 0.38 }, // la tienda se calla: solo la compu
 };
 const FADE = 0.45; // constante de tiempo de los fundidos (s): ~1.5 s para llegar
 
@@ -107,7 +131,9 @@ export class Music {
     this.nightGain = ctx.createGain();
     this.nightGain.gain.value = 0;
     this.dayGain.connect(this.ambienceGain);
-    this.nightGain.connect(this.ambienceGain);
+    this.cricketsGain = ctx.createGain(); // volumen de los grillos según el lugar (MIXES.crickets)
+    this.cricketsGain.connect(this.master);
+    this.nightGain.connect(this.cricketsGain);
     this._loadLoop(NIGHT_AMBIENCE.file, NIGHT_AMBIENCE.gain, this.nightGain);
     this.ambienceEls = AMBIENCE.map(({ file, gain }) => {
       const el = this._element(file, true);
@@ -126,6 +152,7 @@ export class Music {
     this.storeGain.gain.value = mix.store;
     this.filter.frequency.value = mix.cutoff;
     this.ambienceGain.gain.value = mix.ambience;
+    this.cricketsGain.gain.value = mix.crickets;
     this.computerGain.gain.value = mix.computer;
 
     this._failures = 0;
@@ -166,6 +193,7 @@ export class Music {
     this.storeGain.gain.setTargetAtTime(mix.store, t, FADE);
     this.filter.frequency.setTargetAtTime(mix.cutoff, t, FADE * 0.8);
     this.ambienceGain.gain.setTargetAtTime(mix.ambience, t, FADE);
+    this.cricketsGain.gain.setTargetAtTime(mix.crickets, t, FADE);
     this.computerGain.gain.setTargetAtTime(mix.computer, t, FADE);
     // La pista retro empieza desde el inicio cada vez que se prende la compu.
     if (place === 'computer') {
@@ -207,8 +235,10 @@ export class Music {
     if (night === this._night) return;
     this._night = night;
     const t = this.ctx.currentTime;
-    this.dayGain.gain.setTargetAtTime(1 - night, t, 0.8);
-    this.nightGain.gain.setTargetAtTime(night, t, 0.8);
+    // Los pájaros se callan en cuanto oscurece (antes seguían al 40 % a las 8 pm) y los grillos entran antes.
+    const s = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+    this.dayGain.gain.setTargetAtTime(1 - s(0, 0.45, night), t, 0.8);
+    this.nightGain.gain.setTargetAtTime(s(0.1, 0.6, night), t, 0.8);
   }
 
   async _loadSample(name, file) {
@@ -221,18 +251,41 @@ export class Music {
     }
   }
 
-  /** Efecto que viene de archivo (sale por el volumen de efectos). */
-  play(name, { gain = 0.5 } = {}) {
+  /** Audio ya decodificado de un efecto (o null si no está). */
+  buffer(name) {
+    return this._samples?.[name] ?? null;
+  }
+
+  /**
+   * Efecto que viene de archivo (sale por el volumen de efectos).
+   * pan: −1 izquierda … 1 derecha · rate: velocidad/tono · muffle: "a través de la pared" (filtro de graves).
+   */
+  play(name, { gain = 0.5, pan = 0, rate = 1, muffle = false, delay = 0 } = {}) {
     const out = sfxOutput();
-    if (!out) return;
+    if (!out) return null;
     const buf = this._samples[name];
     if (!buf) return this.ctx && FALLBACK[name]?.(this.ctx, out); // sin contexto de audio todavía: silencio
-    const src = this.ctx.createBufferSource();
-    const g = this.ctx.createGain();
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
     g.gain.value = gain;
     src.buffer = buf;
-    src.connect(g).connect(out);
-    src.start();
+    src.playbackRate.value = rate;
+    let node = src.connect(g);
+    if (muffle) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 700;
+      node = node.connect(f);
+    }
+    if (pan && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      node = node.connect(p);
+    }
+    node.connect(out);
+    src.start(ctx.currentTime + delay);
+    return src;
   }
 }
 

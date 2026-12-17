@@ -77,7 +77,7 @@ export class StockInput {
   }
 
   _crateAt() {
-    const crates = this.game.supplier.crates.map((c) => c.object);
+    const crates = this.game.supplier.crates.map((c) => c.object).filter((o) => o.visible); // las del camión todavía no
     return this.raycaster.intersectObjects(crates, true)[0]?.object ?? null;
   }
 

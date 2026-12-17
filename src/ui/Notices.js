@@ -67,6 +67,11 @@ export class Notices {
   }
 
   toast(text, ms = 3200) {
+    const now = performance.now();
+    if (now - (this._dingAt ?? 0) > 1500) {
+      this._dingAt = now;
+      this.game?.music?.play('notice', { gain: 0.22 });
+    }
     const el = document.createElement('div');
     el.className = 'hud-notice is-toast';
     el.textContent = text;

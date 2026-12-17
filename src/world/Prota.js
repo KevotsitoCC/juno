@@ -120,6 +120,10 @@ export class Prota {
     this.phase = phase;
     this.t = 0;
     if (phase === 'air') {
+      // "Boing" muy bajito; se oye más entre más cerca está la cámara (en el Plano, apenas).
+      const d = this.game.cameraRig.camera.position.distanceTo(this.group.position);
+      const g = 0.12 * Math.max(0, 1 - d / 25) ** 2;
+      if (g > 0.004) this.game.music?.play('prota_jump', { gain: g, rate: 0.9 + Math.random() * 0.25 });
       this.jumps++;
       this.spin = this.jumps % 4 === 0;
     }
