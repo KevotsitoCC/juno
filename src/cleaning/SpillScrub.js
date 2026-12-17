@@ -106,6 +106,7 @@ export class SpillScrub {
     this.active = spill;
     this.game.cameraRig.setLookOffset(0, 0);
     this.game.cameraRig.goTo(this.closeUpPose(spill.mesh.position), { duration: 0.55 });
+    this.game.clearView?.watch(spill.mesh.position); // y si alguien camina enfrente, se esconde
     this.game.trash.showMarkers(false); // las flechitas flotan justo entre la cámara y el charco
     document.getElementById('ui-root')?.classList.add('is-scrub'); // la barra del Plano no estorba al trapo
     this._wobble = 0;
@@ -165,6 +166,7 @@ export class SpillScrub {
   stop(instant = false) {
     if (!this.active) return;
     this.active = null;
+    this.game.clearView?.watch(null);
     this._down = false;
     this.rag.hidden = true;
     this.hud.hidden = true;

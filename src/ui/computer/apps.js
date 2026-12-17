@@ -2,6 +2,7 @@ import { formatMoney } from '../../data/money.js';
 import { PRODUCTS_BY_ID } from '../../data/products.js';
 import { furnitureName } from '../../data/furnitureLabels.js';
 import { StoreMap } from '../StoreMap.js';
+import { px } from './osIcons.js';
 
 /**
  * Apps chicas de la computadora (Etapa 16): Banco, Estantes y Ajustes.
@@ -89,16 +90,16 @@ export class ShelvesApp {
   _renderCard() {
     const { inventory, furniture } = this.game;
     if (!this.picked || !furniture.items.has(this.picked)) {
-      this.card.innerHTML = '<p class="sh-hint">👆 Toca un mueble</p>';
+      this.card.innerHTML = `<p class="sh-hint">${px('point')} Toca un mueble</p>`;
       return;
     }
     const rows = inventory
       .sectionsOf(this.picked)
       .map((s) => {
-        const name = PRODUCTS_BY_ID[s.visual.productId]?.name ?? '—';
-        const back = inventory.inBackstock(s.visual.productId);
+        const name = s.free ? 'Libre' : PRODUCTS_BY_ID[s.visual.productId]?.name ?? '—';
+        const back = s.free ? 0 : inventory.inBackstock(s.visual.productId);
         const pct = Math.round((s.qty / Math.max(1, s.visual.capacity)) * 100);
-        return `<li><span>${name}</span><i><s style="width:${pct}%"></s></i><small>${back ? `📦${back}` : ''}</small></li>`;
+        return `<li><span>${name}</span><i><s style="width:${pct}%"></s></i><small>${back ? `${px('box')}${back}` : ''}</small></li>`;
       })
       .join('');
     this.card.innerHTML = `<h4>${furnitureName(furniture, this.picked)}</h4><ul>${rows}</ul><button type="button" class="os-btn is-primary sh-go">Reponer aquí ▸</button>`;
@@ -130,12 +131,12 @@ export class SettingsApp {
     const sfx = this.game.settings.get('sfx') !== false;
     const reto = this.game.settings.get('showChange') === false;
     this.el.innerHTML = `
-      <button type="button" class="st-row" data-a="pixel"><span>🎨 Filtro pixel art</span><b class="st-toggle ${on ? 'is-on' : ''}">${on ? 'SÍ' : 'NO'}</b></button>
-      <button type="button" class="st-row" data-a="music"><span>🎵 Música</span><b class="st-toggle ${music ? 'is-on' : ''}">${music ? 'SÍ' : 'NO'}</b></button>
-      <button type="button" class="st-row" data-a="sfx"><span>🔔 Sonidos</span><b class="st-toggle ${sfx ? 'is-on' : ''}">${sfx ? 'SÍ' : 'NO'}</b></button>
-      <button type="button" class="st-row" data-a="reto"><span>🧮 Modo reto: calcula tú el cambio</span><b class="st-toggle ${reto ? 'is-on' : ''}">${reto ? 'SÍ' : 'NO'}</b></button>
-      <button type="button" class="st-row" data-a="tutorial"><span>❓ Ver el tutorial</span><b>▸</b></button>
-      <button type="button" class="st-row is-danger" data-a="reset"><span>🗑 Partida nueva</span><b>▸</b></button>
+      <button type="button" class="st-row" data-a="pixel"><span>${px('palette')} Filtro pixel art</span><b class="st-toggle ${on ? 'is-on' : ''}">${on ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="music"><span>${px('music')} Música</span><b class="st-toggle ${music ? 'is-on' : ''}">${music ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="sfx"><span>${px('bell')} Sonidos</span><b class="st-toggle ${sfx ? 'is-on' : ''}">${sfx ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="reto"><span>${px('calc')} Modo reto: calcula tú el cambio</span><b class="st-toggle ${reto ? 'is-on' : ''}">${reto ? 'SÍ' : 'NO'}</b></button>
+      <button type="button" class="st-row" data-a="tutorial"><span>${px('question')} Ver el tutorial</span><b>▸</b></button>
+      <button type="button" class="st-row is-danger" data-a="reset"><span>${px('trash')} Partida nueva</span><b>▸</b></button>
       <p class="st-note">La partida se guarda sola.</p>`;
   }
 }

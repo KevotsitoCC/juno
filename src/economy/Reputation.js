@@ -51,6 +51,7 @@ export class Reputation {
 
   add(delta, reason) {
     if (!delta) return;
+    if (delta > 0 && reason !== 'mystery' && reason !== 'decor') delta *= REPUTATION_CONFIG.gainFactor ?? 1; // la decoración se quita igual que se pone
     const before = this.value;
     this.value = Math.max(0, Math.min(100, this.value + delta));
     const real = this.value - before;

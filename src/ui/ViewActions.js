@@ -16,7 +16,7 @@ import { CATALOG_BY_ID } from '../data/catalog.js';
 
 /** Etiqueta chiquita en cada carta de decoración (Etapa 21.2). */
 const MOUNT_TAG = { floor: 'piso', wall: 'pared', outside: 'banqueta' };
-import { osIcon, hasOsIcon } from './computer/osIcons.js';
+import { osIcon, hasOsIcon, px } from './computer/osIcons.js';
 
 export class ViewActions {
   constructor(mount, game, rail) {
@@ -92,7 +92,8 @@ export class ViewActions {
     back.classList.add('is-soft');
     this._refresh = () => {
       const pending = restockMode.pending;
-      fill.disabled = !pending.some((s) => inventory.inBackstock(s.visual.productId));
+      // Con lugares libres el botón sigue activo: al tocarlo te dice que elijas qué va.
+      fill.disabled = !pending.some((s) => inventory.inBackstock(s.visual.productId)) && !(restockMode.stop?.sections ?? []).some((s) => s.free);
       this.restockMap.render();
       this.restockMap.setCurrent(restockMode.stop?.furnitureId ?? null, restockMode.stop ? (restockMode.stop.flip ? 'b' : 'a') : null);
     };
@@ -113,7 +114,7 @@ export class ViewActions {
     this._planoTab ??= 'furniture';
     r.innerHTML = `
       <div class="pl-tools">
-        <button type="button" data-a="back" class="pl-back" title="Volver a la computadora">🖥<small>Volver</small></button>
+        <button type="button" data-a="back" class="pl-back" title="Volver a la computadora">${px('monitor')}<small>Volver</small></button>
         <div class="pl-grid">
           <button type="button" data-a="l" title="Girar a la izquierda (Q)">⟲</button>
           <button type="button" data-a="r" title="Girar a la derecha (E)">⟳</button>
@@ -129,7 +130,7 @@ export class ViewActions {
         <ul class="pl-items"></ul>
       </div>
       <div class="pl-side">
-        <button type="button" data-a="fill" class="pl-fill" title="Acomoda todo lo de la bodega de una vez, pero el reloj avanza de 2 a 3 horas sin ventas.">📦<small>Reponer todo</small></button>
+        <button type="button" data-a="fill" class="pl-fill" title="Acomoda todo lo de la bodega de una vez, pero el reloj avanza de 2 a 3 horas sin ventas.">${px('box')}<small>Reponer todo</small></button>
         <div class="rail-stats"></div>
       </div>`;
     const list = r.querySelector('.pl-items');
@@ -145,7 +146,7 @@ export class ViewActions {
       if (act === 'r') view.rotate(1);
       if (act === 'in') view.zoom(0.8);
       if (act === 'out') view.zoom(1.25);
-      if (act === 'back') this.game.computer.resume();
+      if (act === 'back') return this.game.cleanRun?.active ? this.game.cleanRun.finish() : this.game.computer.resume();
       if (act === 'fill') this._restockAll();
     };
 
@@ -240,8 +241,8 @@ export class ViewActions {
       const empty = [...inventory.sections.values()].filter((s) => s.qty === 0).length;
       const trash = this.game.trash.count;
       r.querySelector('.rail-stats').innerHTML =
-        `<span title="Unidades en la bodega">📦 ${back}</span><span title="Secciones vacías" class="${empty ? 'is-warn' : ''}">▢ ${empty}</span>` +
-        `<span title="Basura en el piso: clic o pasa el cursor encima" class="${trash ? 'is-warn' : ''}">🗑 ${trash}</span>`;
+        `<span title="Unidades en la bodega">${px('box')} ${back}</span><span title="Secciones vacías" class="${empty ? 'is-warn' : ''}">▢ ${empty}</span>` +
+        `<span title="Basura en el piso: clic o pasa el cursor encima" class="${trash ? 'is-warn' : ''}">${px('trash')} ${trash}</span>`;
     };
   }
 

@@ -1,4 +1,5 @@
 import { formatMoney, DENOMINATION_BY_VALUE } from '../data/money.js';
+import { px } from './computer/osIcons.js';
 
 /**
  * Panel de la venta en curso (solo en la vista de cajero):
@@ -105,7 +106,7 @@ export class CheckoutPanel {
     const shown = inCashier && (paying || (s.phase === 'bagging' && pendingOrders));
     this.el.hidden = true;
     this.handPill.hidden = !(inCashier && s.phase === 'paying' && s.hand.length);
-    if (!this.handPill.hidden) this.handPill.innerHTML = `<span>✋ En tu mano</span><b>$${formatMoney(s.handTotal)}</b><kbd>Espacio</kbd> entregar <i>↺</i>`;
+    if (!this.handPill.hidden) this.handPill.innerHTML = `<span>${px('hand')} En tu mano</span><b>$${formatMoney(s.handTotal)}</b><kbd>Espacio</kbd> entregar <i>↺</i>`;
     if (!shown) return;
     const $ = this.$;
     const type = s.customer?.type;

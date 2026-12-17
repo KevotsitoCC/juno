@@ -1,7 +1,9 @@
-import { osIcon } from './osIcons.js';
+import { osIcon, px } from './osIcons.js';
 import { OrderApp } from './OrderApp.js';
 import { BankApp, ShelvesApp, SettingsApp } from './apps.js';
 import { MinesApp } from './MinesApp.js';
+import { SnakeApp } from './SnakeApp.js';
+import { SolitaireApp } from './SolitaireApp.js';
 import { ShopApp } from './ShopApp.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
@@ -21,6 +23,8 @@ const APPS = [
   { id: 'shelves', icon: 'shelves', label: 'Estantes', w: 860, h: 560 },
   { id: 'plan', icon: 'plan', label: 'Plano', launch: true },
   { id: 'mines', icon: 'mines', label: 'Buscaminas', w: 320, h: 450 },
+  { id: 'snake', icon: 'snake', label: 'Snake', w: 330, h: 520 }, // Etapa 22.4: minijuegos
+  { id: 'solitaire', icon: 'cards', label: 'Solitario', w: 600, h: 560 },
   { id: 'settings', icon: 'settings', label: 'Ajustes', w: 320, h: 250 },
 ];
 
@@ -43,7 +47,7 @@ export class JunoOS {
           <ul class="os-icons">${APPS.map((a) => `<li><button type="button" class="os-icon" data-app="${a.id}"><i>${osIcon(a.icon)}</i><span>${a.label}</span></button></li>`).join('')}</ul>
           <div class="os-wins"></div>
           <div class="os-alert" hidden>
-            <b>🔔 Cliente en la caja</b>
+            <b>${px('bell')} Cliente en la caja</b>
             <button type="button" class="os-btn is-primary os-attend">Atender</button>
           </div>
         </div>
@@ -68,12 +72,14 @@ export class JunoOS {
       bank: new BankApp(game),
       shelves: new ShelvesApp(game, { onRestock: (id) => computer.launch('restock', { furnitureId: id }) }),
       mines: new MinesApp(game),
-      shop: new ShopApp(game, { onPlace: () => this.toast('🛋️ ¡Llegó! Ábrelo en el Plano para acomodarlo donde quieras.') }),
+      snake: new SnakeApp(game),
+      solitaire: new SolitaireApp(game),
+      shop: new ShopApp(game, { onPlace: () => this.toast('¡Llegó! Ábrelo en el Plano para acomodarlo donde quieras.') }),
       settings: new SettingsApp(game, { onTutorial: () => { computer.close(); game.hud.tutorial.start(); } }),
     };
     this.apps.order.onBought = () => {
       SFX.click();
-      this.toast(this.game.supplier.pendingCrates ? '📦 ¡Pedido listo! Las cajas están afuera de la tienda.' : '🌙 Pedido hecho: llega mañana.');
+      this.toast(this.game.supplier.pendingCrates ? '¡Pedido listo! Las cajas están afuera de la tienda.' : 'Pedido hecho: llega mañana.');
     };
 
     this.el.querySelector('.os-icons').addEventListener('click', (e) => {

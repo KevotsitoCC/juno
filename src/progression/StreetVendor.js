@@ -23,8 +23,8 @@ const DON_CHUY = {
   name: 'Don Chuy',
   sign: ['¡OFERTAS!', 'Don Chuy · solo hoy'],
   say: '“¡Pásele, pásele! Hoy se lo dejo baratito.”',
-  arrive: '🛒 Llegó Don Chuy con su carrito: tiene ofertas hasta las 3 pm. Haz clic en él.',
-  leave: '🛒 Don Chuy ya se fue. Vuelve en unos días.',
+  arrive: 'Llegó Don Chuy con su carrito: tiene ofertas hasta las 3 pm. Haz clic en él.',
+  leave: 'Don Chuy ya se fue. Vuelve en unos días.',
   productWhere: 'Va directo a tu bodega',
   thanks: '“¡Ahí se lo dejo en su bodega!”',
 };
@@ -230,7 +230,7 @@ export class StreetVendor {
       .map((o, i) => {
         const done = this.bought.has(i);
         const name = o.kind === 'product' ? `${o.units} × ${PRODUCTS_BY_ID[o.productId].name}` : CATALOG_BY_ID[o.itemId].name;
-        const where = o.kind === 'product' ? this.texts.productWhere : `✨ Solo con Don Chuy · ${MOUNT_LABEL[CATALOG_BY_ID[o.itemId].mount] ?? 'Decoración'}`;
+        const where = o.kind === 'product' ? this.texts.productWhere : `Solo con Don Chuy · ${MOUNT_LABEL[CATALOG_BY_ID[o.itemId].mount] ?? 'Decoración'}`;
         const afford = wallet.canAfford(o.price);
         return `<li class="${done ? 'is-done' : ''}">
           <div><b>${name}</b><small>${where}</small></div>

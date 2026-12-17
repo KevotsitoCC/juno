@@ -37,7 +37,9 @@ sk.GLYPHS['C'] = ["01111", "10000", "10000", "10000", "10000", "10000", "01111"]
 
 TEAL, CREAM, RED, DARK = 0x2f8f86, 0xf1e6cc, 0xc8423a, 0x23282c
 R_WHEEL = 0.42
-WHEELS = [(0.86, 1.55), (-0.86, 1.55), (0.86, -1.45), (-0.86, -1.45)]  # (x, z) de cada llanta
+# (x, z) de cada llanta. x 0.91 con 0.26 de ancho: la cara de afuera (1.04) sale un poco de la cabina
+# (1.0) y de la caja (1.05 queda atrás, más alta). Antes coincidía con el costado de la cabina y parpadeaba.
+WHEELS = [(0.91, 1.55), (-0.91, 1.55), (0.91, -1.45), (-0.91, -1.45)]
 
 
 def road_grime(img, height=0.28, amount=0.45):
@@ -172,7 +174,7 @@ def make_body():
         p.box(0.02, 0.6, 0.82, x=s * 0.965, y=1.84, z=1.74, tile=GLASS)  # ventanillas
         p.box(0.02, 0.06, 1.5, x=s * 1.005, y=1.2, z=1.75, tile=CHROME)  # moldura
         p.box(0.03, 0.04, 0.22, x=s * 1.01, y=1.5, z=1.45, tile=METAL)  # manija de la puerta
-        p.box(0.5, 0.08, 0.32, x=s * 0.72, y=0.42, z=1.5, tile=METAL)  # escalón
+        p.box(0.34, 0.08, 0.2, x=s * 0.86, y=0.42, z=0.99, tile=METAL)  # escalón (detrás de la llanta, no adentro)
         # Espejo: brazo y espejo.
         p.box(0.28, 0.04, 0.04, x=s * 1.1, y=2.0, z=2.25, tile=METAL)
         p.box(0.06, 0.34, 0.2, x=s * 1.26, y=1.82, z=2.25, tile=METAL)
@@ -180,20 +182,20 @@ def make_body():
         p.box(0.3, 0.2, 0.03, x=s * 0.72, y=0.98, z=2.56, tile=HEAD, mat=1)
         p.box(0.16, 0.3, 0.03, x=s * 0.95, y=0.92, z=-2.565, tile=TAIL, mat=2)
         # Loderas detrás de las llantas traseras y salpicaderas.
-        p.box(0.34, 0.42, 0.03, x=s * 0.86, y=0.12, z=-2.0, tile=METAL)
-        p.box(0.4, 0.1, 1.05, x=s * 0.86, y=0.9, z=-1.45, tile=METAL)
+        p.box(0.34, 0.42, 0.03, x=s * 0.91, y=0.12, z=-2.0, tile=METAL)
+        p.box(0.4, 0.1, 1.05, x=s * 0.91, y=0.9, z=-1.45, tile=METAL)
     p.box(1.2, 0.34, 0.03, y=0.82, z=2.56, tile=GRILLE)  # rejilla
     p.box(2.14, 0.2, 0.18, y=0.4, z=2.6, tile=CHROME)  # defensa
     p.box(2.0, 0.12, 0.1, y=0.5, z=-2.6, tile=METAL)  # defensa trasera
     # Ejes (se ven entre las llantas).
     for _, z in WHEELS[::2]:
-        p.box(1.5, 0.1, 0.1, y=R_WHEEL - 0.05, z=z, tile=METAL)
+        p.box(1.62, 0.1, 0.1, y=R_WHEEL - 0.05, z=z, tile=METAL)
     return p
 
 
 def make_wheel():
     p = sk.Piece('truck_wheel')
-    p.prism(R_WHEEL, R_WHEEL, 0.28, seg=12, y=-0.14, tile=TIRE, cap=HUB)
+    p.prism(R_WHEEL, R_WHEEL, 0.26, seg=12, y=-0.13, tile=TIRE, cap=HUB)
     return p
 
 

@@ -2,6 +2,7 @@ import { PRODUCTS_BY_ID, maxPrice } from '../data/products.js';
 import { inSupplierCatalog } from '../data/catalog.js';
 import { formatMoney } from '../data/money.js';
 import { SFX } from '../audio/sfx.js';
+import { px } from '../ui/computer/osIcons.js';
 
 /**
  * Globito de la vista Reponer (Etapa 20.2), junto al dedo o al cursor:
@@ -71,23 +72,30 @@ export class ShelfPopup {
     const s = inventory.sections.get(this.key);
     if (!s) return this.close();
     const type = furniture.items.get(s.furnitureId)?.type;
-    const current = s.visual.productId;
+    const current = inventory.productOf(s);
+    // Feedback 2026-12-16: solo lo que tienes en la bodega (y lo que ya está aquí). Para tener más, se pide
+    // al Mayorista; si no hay nada, el globito lo dice.
     const options = inventory
       .productsFor(type)
-      .filter((p) => p.id === current || inSupplierCatalog(p.id) || inventory.inBackstock(p.id) > 0)
+      .filter((p) => p.id === current || inventory.inBackstock(p.id) > 0)
       .sort((a, b) => inventory.inBackstock(b.id) - inventory.inBackstock(a.id));
+    if (!options.length) {
+      this.el.innerHTML = `<p class="sp-pop-title">Lugar libre</p>
+        <p class="sp-pop-hint">No tienes en la bodega nada que vaya aquí. Pídelo en la compu → Mayorista; llega en cajas afuera de la tienda.</p>`;
+      return;
+    }
     this.el.innerHTML = `
-      <p class="sp-pop-title">¿Qué va en esta repisa?</p>
+      <p class="sp-pop-title">${current ? '¿Qué va en esta repisa?' : 'Lugar libre: ¿qué pones aquí?'}</p>
       <ul class="sp-pop-list">${options
         .map((p) => {
           const back = inventory.inBackstock(p.id);
           const rep = !inSupplierCatalog(p.id);
           return `<li><button type="button" data-pick="${p.id}" class="${p.id === current ? 'is-on' : ''}">
             <b>${p.name}${rep ? ' <i title="Del agente de productos">★</i>' : ''}</b>
-            <small class="${back ? '' : 'is-none'}">${back ? `📦 ${back}` : 'sin bodega'}</small></button></li>`;
+            <small class="${back ? '' : 'is-none'}">${back ? `${px('box')} ${back}` : 'sin bodega'}</small></button></li>`;
         })
         .join('')}</ul>
-      <p class="sp-pop-hint">Lo que había regresa a la bodega.</p>`;
+      ${current ? `<p class="sp-pop-hint">Lo que había regresa a la bodega. <button type="button" class="sp-pop-link" data-clear>Dejar libre</button></p>` : ''}`;
   }
 
   _renderPrice() {
@@ -112,6 +120,11 @@ export class ShelfPopup {
     if (pick) {
       inventory.setProduct(this.key, pick.dataset.pick);
       SFX.sparkle();
+      return this.close();
+    }
+    if (e.target.closest('[data-clear]')) {
+      inventory.clearProduct(this.key);
+      SFX.click();
       return this.close();
     }
     const step = e.target.closest('[data-step]');

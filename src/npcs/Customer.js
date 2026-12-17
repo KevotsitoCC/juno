@@ -111,8 +111,10 @@ export class Customer {
   /** Va al siguiente producto de la lista, o a la fila si ya terminó. */
   _nextWant() {
     const want = this.wants.shift();
+    this.manager.releaseSpot(this);
     if (!want) return this._goToQueue();
     this.state = 'shopping';
+    want.target = this.manager.claimSpot(want, this); // un lugar libre frente al mueble (no encimarse)
     const route = this.manager.routeToCell(this.position, want.target.cell);
     if (!route) return this._nextWant(); // inalcanzable: lo salta
     this.walk(route, () => {
@@ -202,6 +204,7 @@ export class Customer {
    * @param {'served'|'impatient'|'queue_full'|'nothing'|'no_stock'|'too_expensive'|'dirty'|'crowded'|'closing'} reason
    */
   leave(reason) {
+    this.manager.releaseSpot(this);
     if (this.state === 'leaving' || this.state === 'gone') return;
     this.manager.queue.leave(this);
     this.state = 'leaving';

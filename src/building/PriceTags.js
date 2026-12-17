@@ -8,13 +8,16 @@ import { crisp } from '../core/crisp.js';
  *
  * Rendimiento: un solo lienzo y un solo Mesh por mueble (todas sus etiquetas juntas),
  * así 15 muebles agregan 15 llamadas de dibujo, no cientos.
- * Se redibuja cuando cambia un precio o el producto de una sección.
+ * Se redibuja cuando cambia un precio, el producto de una sección o si la sección se vacía/llena.
+ * Una sección vacía no lleva etiqueta (ahí todavía no se vende nada; el lienzo queda transparente).
  */
 const TAG_W = 0.15;
 const TAG_H = 0.05;
 const PX_W = 192;
 const PX_H = 64;
 const COLS = 8; // etiquetas por renglón del lienzo
+
+const tagKey = (s) => `${s.visual.productId}|${s.qty > 0}`;
 
 export class PriceTags {
   constructor({ events, inventory, furniture }) {
@@ -23,10 +26,12 @@ export class PriceTags {
     this.byFurniture = new Map(); // furnitureId → { mesh, canvas, texture, sections, drawn }
     for (const id of new Set([...inventory.sections.values()].map((s) => s.furnitureId))) this._build(id);
     events.on('prices:changed', () => this.byFurniture.forEach((t) => this._draw(t)));
+    const check = (t) => t && t.sections.some((s, i) => tagKey(s) !== t.drawn[i]) && this._draw(t);
     events.on('inventory:changed', ({ furnitureId } = {}) => {
-      const t = furnitureId && this.byFurniture.get(furnitureId);
-      if (t && t.sections.some((s, i) => s.visual.productId !== t.drawn[i])) this._draw(t);
+      if (furnitureId) check(this.byFurniture.get(furnitureId));
+      else this.byFurniture.forEach(check); // cambios generales (cargar partida, bodega)
     });
+    this.refreshAll = () => this.byFurniture.forEach(check);
   }
 
   _build(furnitureId) {
@@ -68,7 +73,7 @@ export class PriceTags {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mat = crisp(new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.25 }));
+    const mat = crisp(new THREE.MeshStandardMaterial({ map: texture, alphaTest: 0.5, roughness: 0.6, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.25 }));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'PriceTags';
     fill.add(mesh);
@@ -81,8 +86,9 @@ export class PriceTags {
     const ctx = t.canvas.getContext('2d');
     ctx.clearRect(0, 0, t.canvas.width, t.canvas.height);
     t.sections.forEach((s, i) => {
-      const p = PRODUCTS_BY_ID[s.visual.productId];
-      t.drawn[i] = s.visual.productId;
+      t.drawn[i] = tagKey(s);
+      const p = s.qty > 0 ? PRODUCTS_BY_ID[s.visual.productId] : null;
+      if (!p) return; // vacía: sin etiqueta
       const x = (i % COLS) * PX_W;
       const y = Math.floor(i / COLS) * PX_H;
       const sale = p && p.price < p.marketPrice;
@@ -90,7 +96,6 @@ export class PriceTags {
       ctx.fillRect(x + 2, y + 2, PX_W - 4, PX_H - 4);
       ctx.fillStyle = sale ? '#d2472f' : '#2f8f83';
       ctx.fillRect(x + 2, y + 2, 10, PX_H - 4);
-      if (!p) return;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.font = '700 20px system-ui, sans-serif';

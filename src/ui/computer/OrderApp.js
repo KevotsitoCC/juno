@@ -1,11 +1,12 @@
+import { osIcon, px } from './osIcons.js';
 import { PRODUCTS, CATEGORIES, STORAGE_TYPES } from '../../data/products.js';
 import { ECONOMY_CONFIG } from '../../data/gameConfig.js';
 import { SUPPLIERS, SUPPLIERS_BY_ID, supplierUnitCost } from '../../data/suppliers.js';
 import { formatMoney } from '../../data/money.js';
 import { ProductViewer } from './ProductViewer.js';
-import { inSupplierCatalog } from '../../data/catalog.js';
+import { inSupplierCatalog, CATALOG } from '../../data/catalog.js';
 
-const CAT_ICON = { meat: '🍗', dairy: '🥛', produce: '🍅', canned: '🥫', candy: '🍬', chips: '🥔', drinks: '🥤', hot: '🔥' };
+const CAT_ICON = { meat: 'cat_meat', dairy: 'cat_dairy', produce: 'cat_produce', canned: 'cat_canned', candy: 'cat_candy', chips: 'cat_chips', drinks: 'cat_drinks', hot: 'fire' }; // iconos pixelados (antes emojis)
 
 /**
  * App "Mayorista" de la computadora (Etapa 16; antes era el panel "Pedir mercancía" de Mercado).
@@ -47,7 +48,7 @@ export class OrderApp {
       </div>
       <footer class="oa-foot">
         <div class="oa-sup" role="radiogroup" aria-label="Proveedor">
-          ${SUPPLIERS.map((s) => `<button type="button" data-sup="${s.id}" title="${s.note}"><b>${s.name}</b><small>${s.delivery === 'now' ? '⚡ llega hoy' : '🌙 llega mañana · más barato'}</small></button>`).join('')}
+          ${SUPPLIERS.map((s) => `<button type="button" data-sup="${s.id}" title="${s.note}"><b>${s.name}</b><small>${s.delivery === 'now' ? `${px('bolt')} llega hoy` : `${px('moon')} llega mañana · más barato`}</small></button>`).join('')}
         </div>
         <div class="oa-limit" title="El mayorista te fía más unidades cuando tu tienda tiene mejor reputación."><i><s></s></i><span></span></div>
         <div class="oa-buyrow"><span class="oa-total">$0</span><button type="button" class="os-btn is-primary oa-buy">Comprar</button></div>
@@ -58,7 +59,7 @@ export class OrderApp {
     this.listEl.innerHTML = list
       .map(
         (p) => `<li class="oa-row" role="option" data-id="${p.id}" data-cat="${p.category}" tabindex="0">
-          <i>${CAT_ICON[p.category] ?? '📦'}</i><b>${p.name}</b><em class="oa-rprofit"></em><span class="oa-rstock"></span><span class="oa-rn"></span>
+          <i>${px(CAT_ICON[p.category] ?? 'box')}</i><b>${p.name}</b><em class="oa-rprofit"></em><span class="oa-rstock"></span><span class="oa-rn"></span>
         </li>`,
       )
       .join('');
@@ -76,6 +77,7 @@ export class OrderApp {
       if (!row) return;
       this.selected = row.dataset.id;
       this.refresh();
+      game.events.emit('order:changed', { lines: this._lines() });
     };
     this.listEl.addEventListener('click', pick);
     this.listEl.addEventListener('keydown', (e) => e.key === 'Enter' && pick(e));
@@ -92,6 +94,7 @@ export class OrderApp {
       const n = Math.max(0, Math.min(ECONOMY_CONFIG.maxPacksPerLine, (this.packs.get(id) ?? 0) + Number(btn.dataset.step)));
       this.packs.set(id, n);
       this.refresh();
+      game.events.emit('order:changed', { lines: this._lines() });
     });
     this.el.querySelector('.oa-buy').addEventListener('click', () => this._buy());
     for (const ev of ['wallet:changed', 'inventory:changed', 'prices:changed', 'supplier:changed', 'progress:changed']) game.events.on(ev, () => this.el.isConnected && this.refresh());
@@ -137,7 +140,7 @@ export class OrderApp {
       pr.textContent = `${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}`;
       pr.classList.toggle('is-loss', profit < 0);
       const shelf = this._onShelf(id, carried);
-      row.querySelector('.oa-rstock').textContent = `📦 ${(shelf ?? 0) + inventory.inBackstock(id)}`;
+      row.querySelector('.oa-rstock').textContent = `${(shelf ?? 0) + inventory.inBackstock(id)}`;
       const n = this.packs.get(id) ?? 0;
       row.querySelector('.oa-rn').textContent = n ? `×${n * ECONOMY_CONFIG.packSize}` : '';
       row.classList.toggle('is-picked', n > 0);
@@ -162,14 +165,14 @@ export class OrderApp {
       pr.parentElement.classList.toggle('is-loss', profit < 0);
       const shelf = this._onShelf(p.id, carried);
       const shelfEl = this.detail.querySelector('.oa-shelf');
-      shelfEl.textContent = shelf === null ? '' : `🏪 ${shelf}`;
+      shelfEl.textContent = shelf === null ? '' : `${shelf}`;
       shelfEl.classList.toggle('is-out', shelf === 0);
-      this.detail.querySelector('.oa-back').textContent = `📦 ${inventory.inBackstock(p.id)}`;
+      this.detail.querySelector('.oa-back').textContent = `${inventory.inBackstock(p.id)}`;
       this.detail.querySelector('.oa-where').textContent = STORAGE_TYPES[p.storage]?.label ?? '';
       const n = this.packs.get(p.id) ?? 0;
       this.detail.querySelector('.oa-n').textContent = n ? `${n} × ${ECONOMY_CONFIG.packSize}` : '0';
       this.detail.classList.toggle('is-picked', n > 0);
-      this.viewer.show(p.id, CAT_ICON[p.category] ?? '📦');
+      this.viewer.show(p.id, osIcon(CAT_ICON[p.category] ?? 'box'));
     }
 
     const total = supplier.quote(this._lines(), this.supplierId);
@@ -186,10 +189,16 @@ export class OrderApp {
     buy.textContent = over ? 'Pasa tu límite' : total && !wallet.canAfford(total) ? 'No alcanza' : sup.delivery === 'now' ? 'Comprar' : 'Comprar (mañana)';
   }
 
-  /** Tutorial (Etapa 20): llena el pedido con N paquetes de cada producto que ya acomodas en tus muebles. */
+  /**
+   * Tutorial (Etapa 20): completa el pedido con N paquetes de cada producto que va en los muebles que ya
+   * tienes (colocados, en cajas o en el inventario). Lo que el jugador ya puso no se toca.
+   * Feedback 2026-12-16: los muebles llegan con sus lugares libres, así que se usan los productos de cada
+   * mueble del catálogo (los mismos con los que se calcula el dinero inicial).
+   */
   prefill(packs, supplierId) {
-    this.packs.clear();
-    for (const id of this.game.inventory.carriedProducts()) if (inSupplierCatalog(id)) this.packs.set(id, packs);
+    const ids = new Set();
+    for (const item of CATALOG) if (item.products && this.game.progress?.count(item.id) > 0) for (const pid of item.products[0] ?? []) ids.add(pid);
+    for (const id of ids) if (inSupplierCatalog(id) && !this.packs.get(id)) this.packs.set(id, packs);
     if (supplierId) this.supplierId = supplierId;
     if (this.el.isConnected) this.refresh();
   }

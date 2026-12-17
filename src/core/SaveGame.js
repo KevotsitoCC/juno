@@ -75,7 +75,7 @@ export class SaveGame {
       money: g.wallet.money,
       reputation: Math.round(g.reputation.value * 10) / 10,
       prices: g.pricing.serialize(),
-      sections: Object.fromEntries([...g.inventory.sections.values()].map((s) => [s.key, [s.visual.productId, s.qty]])),
+      sections: Object.fromEntries([...g.inventory.sections.values()].map((s) => [s.key, [s.visual.productId, s.qty, s.free ? 1 : 0]])),
       backstock: Object.fromEntries([...g.inventory.backstock].filter(([, n]) => n > 0)),
       crates: g.supplier.crates.filter((c) => !c.itemId).map((c) => [c.productId, c.units]),
       furnitureBoxes: g.supplier.crates.filter((c) => c.itemId).map((c) => c.itemId), // Etapa 21: cajas azules sin meter
@@ -135,7 +135,7 @@ export class SaveGame {
     g.progress.load(data.progress);
     g.pricing.load(data.prices);
     g.ledger.load(data.history);
-    for (const [key, [productId, qty]] of Object.entries(data.sections ?? {})) g.inventory.loadSection(key, productId, qty);
+    for (const [key, [productId, qty, free]] of Object.entries(data.sections ?? {})) g.inventory.loadSection(key, productId, qty, free === undefined ? undefined : !!free);
     g.inventory.backstock = new Map(Object.entries(data.backstock ?? {}));
     g.supplier.load({ crates: data.crates ?? [], pendingOrders: data.pendingOrders ?? [], furnitureBoxes: data.furnitureBoxes ?? [] });
     g.supplier.boughtToday = data.boughtToday ?? 0;

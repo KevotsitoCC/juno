@@ -14,8 +14,8 @@ const TEXTS = {
   name: 'Lic. Ramírez',
   sign: ['¡NUEVOS!', 'Distribuidora La Estrella'],
   say: '“Buenas, vengo de la Distribuidora La Estrella. Le traigo productos que el Mayorista no maneja; si le gustan, se los dejo hoy.”',
-  arrive: '🧳 Llegó el agente de la Distribuidora La Estrella con productos nuevos. Haz clic en él (se va a las 5 pm).',
-  leave: '🧳 El agente de productos ya se fue. Regresa en unos días con más cosas.',
+  arrive: 'Llegó el agente de la Distribuidora La Estrella con productos nuevos. Haz clic en él (se va a las 5 pm).',
+  leave: 'El agente de productos ya se fue. Regresa en unos días con más cosas.',
   productWhere: 'Nuevo · solo él lo vende',
   thanks: '“Ahí se lo dejo en su bodega. Acomódelo en una repisa: tóquela en Reponer y elija el producto.”',
 };
@@ -30,6 +30,11 @@ const TEXTS = {
  * 3 productos que no son base, primero los que caben en los muebles que ya tienes.
  */
 export class ProductRep extends StreetVendor {
+  /** Comparte lugar con Don Chuy: si él viene ese día, el agente no (nunca los dos juntos). */
+  visitsOn(day) {
+    return super.visitsOn(day) && !this.game.vendor?.visitsOn(day);
+  }
+
   constructor(game, canvas) {
     super(game, canvas, REP_CONFIG, TEXTS);
   }

@@ -64,13 +64,55 @@ export class ProductViewer {
     this.canvas.addEventListener('pointercancel', end);
   }
 
+  /**
+   * Etapa 22.3 (MueblesYa): pone un modelo cualquiera en la base (un mueble o decoración).
+   * `make()` crea el objeto la primera vez; se guarda por clave para no volver a crearlo al regresar.
+   */
+  showModel(key, make, fallback = '') {
+    if (key === this.productId) return this._start();
+    this.productId = key;
+    this.item.clear();
+    this._models ??= new Map();
+    let obj = this._models.get(key);
+    if (obj === undefined) {
+      try {
+        obj = make() ?? null;
+      } catch {
+        obj = null; // sin modelo (p. ej. aparatos): se ve su ícono
+      }
+      this._models.set(key, obj);
+    }
+    this.empty.innerHTML = obj ? '' : fallback;
+    this.base.visible = !!obj;
+    if (obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      obj.position.set(0, 0, 0);
+      const box0 = new THREE.Box3().setFromObject(obj);
+      obj.position.set(-(box0.min.x + size.x / 2), -box0.min.y, -(box0.min.z + size.z / 2));
+      const s = 1.5 / Math.max(size.x, size.y, size.z, 0.01);
+      this.item.scale.setScalar(s);
+      this.item.add(obj);
+      const h = size.y * s;
+      this.base.scale.setScalar(Math.max(0.6, Math.max(size.x, size.z) * s * 0.7));
+      // La cámara se aleja lo justo para que quepa entero al girar (esfera que lo envuelve), un poco desde arriba.
+      const r = (size.length() / 2) * s;
+      const dist = (r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.08;
+      const tilt = 0.32; // rad
+      this.camera.position.set(0, h / 2 + Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+      this.camera.lookAt(0, h / 2, 0);
+      this.angle = 0.6;
+    }
+    this._start();
+  }
+
   /** Pone un producto en la base. Sin modelo (p. ej. calentables), muestra su ícono. */
   show(productId, fallback = '') {
     if (productId === this.productId) return this._start();
     this.productId = productId;
     this.item.clear();
     const t = productId && Assets.product(productId);
-    this.empty.textContent = t ? '' : fallback;
+    this.empty.innerHTML = t ? '' : fallback; // icono pixelado (SVG)
     this.base.visible = !!t;
     if (t) {
       const unit = new THREE.Group();

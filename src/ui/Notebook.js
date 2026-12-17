@@ -1,4 +1,5 @@
 import { SFX } from '../audio/sfx.js';
+import { px } from './computer/osIcons.js';
 import { CONCEPTS } from '../edu/concepts.js';
 import { formatMoney } from '../data/money.js';
 import { version } from '../../package.json';
@@ -176,7 +177,7 @@ function conceptsHTML(unlocked) {
   return `<p class="nb-note">Descubriste ${n} de ${CONCEPTS.length} conceptos. Se desbloquean jugando.</p>
     <div class="nb-concepts">${CONCEPTS.map((c) =>
       unlocked.includes(c.id)
-        ? `<article class="nb-card"><h4>${c.title}</h4><p>${c.text}</p><p class="nb-tip">💡 ${c.tip}</p></article>`
+        ? `<article class="nb-card"><h4>${c.title}</h4><p>${c.text}</p><p class="nb-tip">${px('bulb')} ${c.tip}</p></article>`
         : `<article class="nb-card is-locked"><h4>???</h4><p>Sigue jugando para descubrir este concepto.</p></article>`,
     ).join('')}</div>`;
 }

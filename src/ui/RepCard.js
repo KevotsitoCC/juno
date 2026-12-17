@@ -1,3 +1,4 @@
+import { px } from './computer/osIcons.js';
 /**
  * Reputación explicada (Etapa 15: "nunca se explica lo de la reputación").
  *  - Tocar la reputación en la barra de arriba abre una tarjeta corta: qué la sube, qué la baja,
@@ -28,17 +29,17 @@ export const REP_REASONS = {
 };
 
 const UP = [
-  ['🪙', 'Cambio exacto'],
-  ['💬', 'Responder bien'],
-  ['☕', 'Café bien hecho'],
-  ['🕵️', 'Mystery Shopper feliz'],
+  ['coin', 'Cambio exacto'],
+  ['chat', 'Responder bien'],
+  ['coffee', 'Café bien hecho'],
+  ['magnifier', 'Mystery Shopper feliz'],
 ];
 const DOWN = [
-  ['⏳', 'Hacer esperar'],
-  ['📦', 'Que falte producto'],
-  ['💸', 'Precios caros'],
-  ['🗑️', 'Basura en el piso'],
-  ['🪙', 'Cambio de menos'],
+  ['hourglass', 'Hacer esperar'],
+  ['box', 'Que falte producto'],
+  ['bill', 'Precios caros'],
+  ['trash', 'Basura en el piso'],
+  ['coin', 'Cambio de menos'],
 ];
 
 export class RepCard {
@@ -94,7 +95,7 @@ export class RepCard {
   _render() {
     const rep = this.game.reputation;
     const v = Math.round(rep.value);
-    const chips = (list, cls) => list.map(([i, t]) => `<li class="${cls}"><i>${i}</i>${t}</li>`).join('');
+    const chips = (list, cls) => list.map(([i, t]) => `<li class="${cls}">${px(i)}${t}</li>`).join('');
     const fmt = (d) => `${d > 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)}`;
     const today = this.log.length
       ? this.log.map((l) => `<li class="${l.delta > 0 ? 'is-up' : 'is-down'}"><b>${fmt(l.delta)}</b>${l.label}</li>`).join('')
@@ -104,8 +105,8 @@ export class RepCard {
       <p class="rc-what">Es lo que la colonia piensa de tu tienda.</p>
       <div class="rc-bar"><i style="width:${v}%"></i></div>
       <div class="rc-cols">
-        <div><h4>⬆ Sube con</h4><ul>${chips(UP, 'is-up')}</ul></div>
-        <div><h4>⬇ Baja con</h4><ul>${chips(DOWN, 'is-down')}</ul></div>
+        <div><h4>▲ Sube con</h4><ul>${chips(UP, 'is-up')}</ul></div>
+        <div><h4>▼ Baja con</h4><ul>${chips(DOWN, 'is-down')}</ul></div>
       </div>
       <p class="rc-why">Más reputación = <b>más clientes</b> y el mayorista te <b>fía más mercancía</b>.</p>
       <h4 class="rc-h">Hoy</h4>
@@ -118,7 +119,18 @@ export class RepCard {
     const f = document.createElement('span');
     f.className = `hud-repfloat ${delta > 0 ? 'is-up' : 'is-down'}`;
     f.textContent = `${delta > 0 ? '+' : '−'}${Math.abs(Math.round(delta * 10) / 10)} ${label}`;
+    // Feedback 2026-12-16: varios cambios seguidos se encimaban. Cada uno toma el primer renglón libre
+    // debajo del reloj (uno abajo del otro) y lo suelta al desaparecer.
+    this._rows ??= [];
+    let row = this._rows.indexOf(undefined);
+    if (row < 0) row = this._rows.length;
+    this._rows[row] = f;
+    if (row) f.style.bottom = `${-26 - row * 26}px`;
     this.floatAt.appendChild(f);
-    f.addEventListener('animationend', () => f.remove());
+    f.addEventListener('animationend', () => {
+      f.remove();
+      this._rows[row] = undefined;
+      while (this._rows.length && this._rows[this._rows.length - 1] === undefined) this._rows.pop();
+    });
   }
 }

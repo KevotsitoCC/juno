@@ -8,6 +8,10 @@ import { setSectionProduct, setSectionQty } from '../world/models/productFill.js
  *    La capacidad es cuántas unidades caben a la vista (cada unidad es un modelo).
  *    Los clientes toman de aquí.
  *  - Bodega: lo que llegó del proveedor y todavía no se acomoda (productId → unidades).
+ *  - Sección LIBRE (free, feedback 2026-12-16): un mueble nuevo llega con todas sus secciones libres, sin
+ *    producto apartado; el jugador elige qué va en cada una (vista Reponer → tocar la repisa). Una sección
+ *    libre no cuenta para los clientes ni para "reponer todo". El modelo guarda un producto por dentro
+ *    (visual.productId), pero mientras esté libre no significa nada: usa productOf(s).
  *
  * Eventos: 'inventory:changed' { furnitureId? } · 'inventory:missed' { product }
  */
@@ -37,7 +41,7 @@ export class Inventory {
       const key = `${furnitureId}:${index}`;
       const qty = full ? visual.capacity : 0;
       if (!full) setSectionQty(visual, 0);
-      this.sections.set(key, { key, furnitureId, index, visual, qty });
+      this.sections.set(key, { key, furnitureId, index, visual, qty, free: !full });
     });
     if (!full) this._changed(furnitureId);
   }
@@ -57,13 +61,23 @@ export class Inventory {
     return [...this.sections.values()].filter((s) => s.furnitureId === furnitureId);
   }
 
+  /** Producto apartado en la sección (null si está libre). */
+  productOf(s) {
+    return s && !s.free ? s.visual.productId : null;
+  }
+
   sectionsFor(productId) {
-    return [...this.sections.values()].filter((s) => s.visual.productId === productId);
+    return [...this.sections.values()].filter((s) => !s.free && s.visual.productId === productId);
   }
 
   /** Productos que la tienda tiene asignados en algún mueble (aunque estén agotados). */
   carriedProducts() {
-    return [...new Set([...this.sections.values()].map((s) => s.visual.productId).filter(Boolean))];
+    return [...new Set([...this.sections.values()].map((s) => this.productOf(s)).filter(Boolean))];
+  }
+
+  /** ¿Hay en la bodega algo que quepa en este mueble? (para avisar en las secciones libres) */
+  hasBackstockFor(furnitureType) {
+    return this.productsFor(furnitureType).some((p) => this.inBackstock(p.id) > 0);
   }
 
   onShelves(productId) {
@@ -119,7 +133,7 @@ export class Inventory {
   /** Pasa unidades de la bodega a la sección hasta llenarla. Devuelve cuántas se acomodaron. */
   restock(key) {
     const s = this.sections.get(key);
-    if (!s) return 0;
+    if (!s || s.free) return 0;
     const pid = s.visual.productId;
     const moved = Math.min(s.visual.capacity - s.qty, this.inBackstock(pid));
     if (moved <= 0) return 0;
@@ -140,20 +154,36 @@ export class Inventory {
    */
   setProduct(key, productId) {
     const s = this.sections.get(key);
-    if (!s || s.visual.productId === productId) return false;
+    if (!s || (!s.free && s.visual.productId === productId)) return false;
     const type = this.furniture.items.get(s.furnitureId)?.type;
     if (!this.canPlace(productId, type)) return false;
     if (s.qty > 0) this.addBackstock(s.visual.productId, s.qty);
     s.qty = 0;
-    setSectionProduct(s.visual, productId);
+    s.free = false;
+    if (s.visual.productId !== productId) setSectionProduct(s.visual, productId);
     setSectionQty(s.visual, 0);
     this.restock(key); // si hay en bodega, se acomoda de una vez
     this._changed(s.furnitureId);
     return true;
   }
 
-  /** Restaura una sección guardada (producto y existencias). */
-  loadSection(key, productId, qty) {
+  /** Deja la sección libre otra vez (lo que tenía regresa a la bodega). */
+  clearProduct(key) {
+    const s = this.sections.get(key);
+    if (!s || s.free) return false;
+    if (s.qty > 0) this.addBackstock(s.visual.productId, s.qty);
+    s.qty = 0;
+    s.free = true;
+    setSectionQty(s.visual, 0);
+    this._changed(s.furnitureId);
+    return true;
+  }
+
+  /**
+   * Restaura una sección guardada (producto, existencias y si está libre).
+   * Partidas de antes de las secciones libres: las que estaban vacías quedan libres.
+   */
+  loadSection(key, productId, qty, free = qty <= 0) {
     const s = this.sections.get(key);
     if (!PRODUCTS_BY_ID[productId]) return;
     if (!s) {
@@ -169,6 +199,7 @@ export class Inventory {
     }
     if (s.visual.productId !== productId) setSectionProduct(s.visual, productId);
     s.qty = Math.max(0, Math.min(s.visual.capacity, qty));
+    s.free = !!free && s.qty === 0;
     setSectionQty(s.visual, s.qty);
   }
 

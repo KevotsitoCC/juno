@@ -8,6 +8,7 @@
  * - Se revisa 4 veces por segundo (no en cada frame) para no gastar.
  */
 import { formatMoney } from '../data/money.js';
+import { osIcon } from './computer/osIcons.js';
 
 export const COACH_SALES = 3;
 
@@ -42,7 +43,7 @@ export class CashierCoach {
     this.el.hidden = !tip;
     if (!tip || tip.key === this._key) return;
     this._key = tip.key;
-    this.icon.textContent = tip.icon;
+    this.icon.innerHTML = osIcon(tip.icon); // icono pixelado (antes emoji)
     this.text.innerHTML = tip.text;
     this.count.textContent = `Venta ${(this.game.settings.get('coachSales') ?? 0) + 1} de ${COACH_SALES} con ayuda`;
     this.el.classList.remove('is-pop');
@@ -59,25 +60,25 @@ export class CashierCoach {
     if (c.phase === 'idle') return null;
     const s = c.snapshot();
     const tilted = !!view.tilted;
-    if (s.question && !s.question.answered) return { key: 'q', icon: '💬', text: 'El cliente te preguntó algo: <b>elige una respuesta</b> abajo (o teclas 1 / 2).' };
+    if (s.question && !s.question.answered) return { key: 'q', icon: 'chat', text: 'El cliente te preguntó algo: <b>elige una respuesta</b> abajo (o teclas 1 / 2).' };
     if (s.phase === 'bagging') {
       const ready = s.orders.filter((o) => o.state === 'ready');
       const waiting = s.orders.filter((o) => o.state === 'waiting');
-      if (ready.length) return { key: 'ready', icon: '✅', text: '¡Ya está! <b>Haz clic en el aparato</b> para sacarlo.' };
-      if (s.coffeeHint) return { key: `cf${s.coffeeHint}`, icon: '☕', text: s.coffeeHint };
-      if (waiting.length) return { key: 'wait', icon: '🔥', text: 'Pidió algo caliente: mira su <b>ticket</b> arriba. Voltea con <b>A / D</b> al mueble de atrás.' };
-      if (s.orders.some((o) => o.state === 'cooking')) return { key: 'cook', icon: '⏳', text: 'Se está calentando… mientras, <b>embolsa</b> lo demás.' };
-      if (s.scanned < s.items.length) return { key: 'scan', icon: '🛒', text: '<b>Arrastra</b> cada producto al <b>cuadro rojo</b> para escanearlo.' };
-      return { key: 'bag', icon: '🛍️', text: 'Ahora arrástralos a la <b>bolsa de papel</b>.' };
+      if (ready.length) return { key: 'ready', icon: 'check', text: '¡Ya está! <b>Haz clic en el aparato</b> para sacarlo.' };
+      if (s.coffeeHint) return { key: `cf${s.coffeeHint}`, icon: 'coffee', text: s.coffeeHint };
+      if (waiting.length) return { key: 'wait', icon: 'fire', text: 'Pidió algo caliente: mira su <b>ticket</b> arriba. Voltea con <b>A / D</b> al mueble de atrás.' };
+      if (s.orders.some((o) => o.state === 'cooking')) return { key: 'cook', icon: 'hourglass', text: 'Se está calentando… mientras, <b>embolsa</b> lo demás.' };
+      if (s.scanned < s.items.length) return { key: 'scan', icon: 'cart', text: '<b>Arrastra</b> cada producto al <b>cuadro rojo</b> para escanearlo.' };
+      return { key: 'bag', icon: 'bag', text: 'Ahora arrástralos a la <b>bolsa de papel</b>.' };
     }
     if (s.phase === 'paying') {
       const due = s.paid - s.total;
-      if (due === 0) return { key: 'exact', icon: '👋', text: 'Pagó exacto: <b>haz clic en la charola</b> para despedirlo.' };
-      if (!tilted && !s.hand.length) return { key: 'look', icon: '💵', text: `Te pagó <b>$${formatMoney(s.paid)}</b>. Mira la pantalla: el <b>cambio</b> es lo que le regresas. Mira abajo (<b>S</b>) para abrir la caja.` };
-      if (tilted && s.handTotal < due) return { key: `take${s.handTotal}`, icon: '🪙', text: `Toca billetes y monedas hasta juntar el cambio${g.settings.get('showChange') ? ` (<b>$${formatMoney(due)}</b>)` : ''}. Llevas <b>$${formatMoney(s.handTotal)}</b>.` };
-      return { key: 'give', icon: '🤝', text: 'Listo: presiona <b>Espacio</b> (o mira arriba y toca la charola) para darle su cambio.' };
+      if (due === 0) return { key: 'exact', icon: 'hand', text: 'Pagó exacto: <b>haz clic en la charola</b> para despedirlo.' };
+      if (!tilted && !s.hand.length) return { key: 'look', icon: 'bill', text: `Te pagó <b>$${formatMoney(s.paid)}</b>. Mira la pantalla: el <b>cambio</b> es lo que le regresas. Mira abajo (<b>S</b>) para abrir la caja.` };
+      if (tilted && s.handTotal < due) return { key: `take${s.handTotal}`, icon: 'coin', text: `Toca billetes y monedas hasta juntar el cambio${g.settings.get('showChange') ? ` (<b>$${formatMoney(due)}</b>)` : ''}. Llevas <b>$${formatMoney(s.handTotal)}</b>.` };
+      return { key: 'give', icon: 'hand', text: 'Listo: presiona <b>Espacio</b> (o mira arriba y toca la charola) para darle su cambio.' };
     }
-    if (s.phase === 'settling') return { key: 'settle', icon: '🧾', text: 'El cliente cuenta su cambio…' };
+    if (s.phase === 'settling') return { key: 'settle', icon: 'receipt', text: 'El cliente cuenta su cambio…' };
     return null;
   }
 }

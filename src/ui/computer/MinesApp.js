@@ -1,3 +1,4 @@
+import { osIcon, px } from './osIcons.js';
 import { SFX } from '../../audio/sfx.js';
 
 /**
@@ -21,12 +22,12 @@ export class MinesApp {
     this.el.innerHTML = `
       <header class="ms-head">
         <span class="ms-led ms-left">010</span>
-        <button type="button" class="ms-face" aria-label="Juego nuevo">🙂</button>
+        <button type="button" class="ms-face" aria-label="Juego nuevo">${osIcon('face_smile')}</button>
         <span class="ms-led ms-time">000</span>
       </header>
       <div class="ms-grid" role="grid" style="--w:${W}"></div>
       <footer class="ms-foot">
-        <button type="button" class="os-btn ms-flag" aria-pressed="false">🚩 Banderita</button>
+        <button type="button" class="os-btn ms-flag" aria-pressed="false">${px('flag')} Banderita</button>
         <span class="ms-best"></span>
       </footer>`;
     this.gridEl = this.el.querySelector('.ms-grid');
@@ -46,7 +47,7 @@ export class MinesApp {
       const i = this._index(e);
       if (i < 0) return;
       if (e.button === 2) return this._flag(i);
-      if (this.state === 'play' || this.state === 'ready') this.face.textContent = '😮';
+      if (this.state === 'play' || this.state === 'ready') this.face.innerHTML = osIcon('face_wow');
       clearTimeout(this._hold);
       this._held = false;
       this._hold = setTimeout(() => {
@@ -56,7 +57,7 @@ export class MinesApp {
     });
     this.gridEl.addEventListener('pointerup', (e) => {
       clearTimeout(this._hold);
-      if (this.state === 'play' || this.state === 'ready') this.face.textContent = '🙂';
+      if (this.state === 'play' || this.state === 'ready') this.face.innerHTML = osIcon('face_smile');
       const i = this._index(e);
       if (i < 0 || e.button === 2 || this._held) return;
       if (this.flagMode) this._flag(i);
@@ -78,7 +79,7 @@ export class MinesApp {
     this.open = new Uint8Array(W * H);
     this.flags = new Uint8Array(W * H);
     this.time = 0;
-    this.face.textContent = '🙂';
+    this.face.innerHTML = osIcon('face_smile');
     this.gridEl.innerHTML = Array.from({ length: W * H }, (_, i) => `<button type="button" class="ms-cell" data-i="${i}" aria-label="Casilla"></button>`).join('');
     this.cells = [...this.gridEl.children];
     this._hud();
@@ -127,7 +128,7 @@ export class MinesApp {
   _flag(i) {
     if (this.open[i] || this.state === 'won' || this.state === 'lost') return;
     this.flags[i] ^= 1;
-    this.cells[i].textContent = this.flags[i] ? '🚩' : '';
+    this.cells[i].innerHTML = this.flags[i] ? osIcon('flag') : '';
     this.cells[i].classList.toggle('is-flag', !!this.flags[i]);
     SFX.blip(this.flags[i] ? 880 : 660);
     this._hud();
@@ -167,9 +168,9 @@ export class MinesApp {
   _lose(i) {
     this.state = 'lost';
     clearInterval(this._timer);
-    this.face.textContent = '😵';
+    this.face.innerHTML = osIcon('face_dead');
     this.mines.forEach((m, j) => {
-      if (m && !this.flags[j]) this.cells[j].textContent = '💣';
+      if (m && !this.flags[j]) this.cells[j].innerHTML = osIcon('mine');
       if (!m && this.flags[j]) this.cells[j].classList.add('is-wrong');
     });
     this.cells[i].classList.add('is-boom');
@@ -181,8 +182,8 @@ export class MinesApp {
     if (this.open.reduce((a, b) => a + b, 0) < safe) return;
     this.state = 'won';
     clearInterval(this._timer);
-    this.face.textContent = '😎';
-    this.mines.forEach((m, j) => m && (this.cells[j].textContent = '🚩'));
+    this.face.innerHTML = osIcon('face_cool');
+    this.mines.forEach((m, j) => m && (this.cells[j].innerHTML = osIcon('flag')));
     const best = this.game.settings.get('minesBest');
     if (!best || this.time < best) this.game.settings.set('minesBest', this.time);
     this.refresh();

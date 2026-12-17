@@ -48,6 +48,8 @@ import { DeliveryTruck } from '../world/DeliveryTruck.js';
 import { EventSounds } from '../audio/EventSounds.js';
 import { NotebookProp } from '../ui/NotebookProp.js';
 import { SpillScrub } from '../cleaning/SpillScrub.js';
+import { ClearView } from '../cleaning/ClearView.js';
+import { CleanRun } from '../cleaning/CleanRun.js';
 import { Music } from '../audio/Music.js';
 import { WorldSounds } from '../audio/WorldSounds.js';
 import { setSfxEnabled } from '../audio/sfx.js';
@@ -154,6 +156,8 @@ export class Game {
     this.rep = new ProductRep(this, canvas); // Etapa 20.2: agente que vende los productos que el Mayorista no maneja
     this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
+    this.clearView = new ClearView(this); // nadie tapa la basura cuando la cámara va a verla
+    this.cleanRun = new CleanRun(this, uiRoot); // botón de escoba: el gatito va a limpiar contigo
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
     this.prota = new Prota(this); // el gatito del equipo: se ve en Mercado y Manage, saltando tras el mostrador
@@ -167,6 +171,7 @@ export class Game {
     // Partida guardada: se carga al final, con todo creado.
     this.save = new SaveGame(this);
     this.loadedSave = this.save.load();
+    this.priceTags.refreshAll(); // las etiquetas dependen de qué secciones tienen producto
     if (!this.loadedSave) this.wallet.money = Progress.starterBudget(); // partida nueva: dinero exacto para abrir
     this.progress._changed(); // esconde los aparatos que aún no compras
 
@@ -232,6 +237,8 @@ export class Game {
     this.rep.update(dt);
     this.prota.update(dt);
     this.truck.update(dt);
+    this.clearView.update();
+    this.cleanRun.update();
     this.eventSounds.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);

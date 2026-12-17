@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawOsIcon } from '../ui/computer/osIcons.js';
 import { TRASH_CONFIG } from '../data/gameConfig.js';
 
 /**
@@ -53,16 +54,13 @@ function markerMaterial(icon, bg) {
   x.stroke();
   x.fillStyle = bg;
   x.fillRect(25, 40, 14, 8);
-  x.font = '26px system-ui, "Segoe UI Emoji", sans-serif';
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.fillText(icon, 32, 29);
+  drawOsIcon(x, icon, 32 - 14, 29 - 14, 1.75); // icono pixelado (antes emoji)
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true });
 }
 let MARKERS = null;
-const markers = () => (MARKERS ??= { trash: markerMaterial('🧹', '#ffd24a'), spill: markerMaterial('💧', '#8fd8ff') });
+const markers = () => (MARKERS ??= { trash: markerMaterial('broom', '#ffd24a'), spill: markerMaterial('drop', '#8fd8ff') });
 
 export class Trash {
   constructor({ events, floorY }) {

@@ -11,6 +11,9 @@ import { CASHIER_SPOT } from '../camera/cameraPresets.js';
  * - Animación: saltitos con squash & stretch hechos en código (el modelo no trae huesos):
  *     agacharse (se aplasta) → despegar (se estira) → arco en el aire → caer (se aplasta) → rebotar y descansar.
  *   La cabeza va en un resorte: se atrasa al despegar y se hunde un poco al caer. Cada 4.º salto da una vuelta.
+ * - Feedback 2026-12-16 ("que haga cosas, no solo estar parado en la caja"): cuando limpias, va brincando
+ *   hasta la basura (goTo), barre con su escoba (sweep) y regresa a la caja (goHome). Brinca en línea recta:
+ *   si hay un mueble en medio, da un brincote por encima (es un gato).
  */
 const THIRD_PERSON = new Set(['market', 'manage']);
 const FACING = -Math.PI / 2; // el glTF mira a +Z; el mostrador queda hacia −X
@@ -24,7 +27,34 @@ const AIR = 0.46;
 const LAND = 0.26;
 const JUMP_H = 0.3;
 
+const HOP = 1.3; // m que avanza en cada brinco cuando va a algún lado
+const HOP_H = 0.42;
+const HOP_OVER = 2.25; // brincote por encima de un mueble
+const _box = new THREE.Box3();
+const _ray = new THREE.Ray();
+const _hit = new THREE.Vector3();
+
 const easeOut = (t) => 1 - (1 - t) * (1 - t);
+
+/** Escoba de madera y paja (low poly, colores planos como el resto). Mide ~1 m en el espacio del modelo. */
+function makeBroom() {
+  const g = new THREE.Group();
+  g.name = 'broom';
+  const wood = new THREE.MeshStandardMaterial({ color: 0x9b6b3d, roughness: 0.8, flatShading: true });
+  const straw = new THREE.MeshStandardMaterial({ color: 0xe2b44a, roughness: 0.9, flatShading: true });
+  const band = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6, flatShading: true });
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), wood);
+  stick.position.y = 0.62;
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.15, 0.24, 6), straw);
+  head.position.y = 0.1;
+  head.scale.z = 0.45;
+  const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 6), band);
+  tie.position.y = 0.21;
+  tie.scale.z = 0.5;
+  g.add(stick, head, tie);
+  g.traverse((o) => o.isMesh && (o.castShadow = true));
+  return g;
+}
 
 export class Prota {
   constructor(game) {
@@ -56,7 +86,45 @@ export class Prota {
     this._prevVel = 0;
     this._v = new THREE.Vector3();
 
+    // Viajes (limpiar).
+    this.home = new THREE.Vector3(CASHIER_SPOT[0], CASHIER_SPOT[1], CASHIER_SPOT[2]);
+    this.goal = null; // a dónde va brincando
+    this.sweepTarget = null; // qué barre al llegar
+    this.hop = null; // { from, to, h }
+    this.broom = makeBroom();
+    this.broom.position.set(0.22, 0, 0.32); // frente a él, en la mano derecha
+    this.broom.visible = false;
+    this.squash.add(this.broom);
+
     game.world.add(this.group);
+  }
+
+  /** Va brincando hasta un punto del piso; al llegar barre `sweepAt` (si se da). */
+  goTo(point, sweepAt = null) {
+    this.goal = new THREE.Vector3(point.x, this.home.y, point.z);
+    this.sweepTarget = sweepAt ? sweepAt.clone() : null;
+    if (this.phase === 'sweep') this._next('rest');
+    this.restFor = Math.min(this.restFor, 0.1);
+  }
+
+  /** Regresa a la caja brincando. */
+  goHome() {
+    this.goTo(this.home);
+  }
+
+  /** De regreso a la caja al instante (al cambiar a primera persona: la cámara es sus ojos). */
+  resetHome() {
+    this.goal = null;
+    this.sweepTarget = null;
+    this.hop = null;
+    this.group.position.copy(this.home);
+    this.group.rotation.y = FACING;
+    this.broom.visible = false;
+    if (this.phase === 'sweep') this._next('rest');
+  }
+
+  get away() {
+    return this.group.position.distanceTo(this.home) > 0.05 || !!this.goal;
   }
 
   update(dt) {
@@ -75,16 +143,25 @@ export class Prota {
     let sy = 1; // estirado (>1) o aplastado (<1); el ancho compensa para conservar el volumen
     let turn = 0;
 
-    if (this.phase === 'rest') {
+    if (this.phase === 'sweep') {
+      // Barre: se inclina un poco hacia la escoba, que va y viene; de vez en cuando un saltito de gusto.
+      sy = 1 + Math.sin(this.t * 9) * 0.03;
+      this.broom.rotation.z = Math.sin(this.t * 9) * 0.55;
+      this.broom.rotation.x = 0.45;
+    } else if (this.phase === 'rest') {
       sy = 1 + Math.sin(this.t * 5) * 0.015; // respira
+      if (this.goal) this.restFor = Math.min(this.restFor, 0.08); // de viaje: brinco tras brinco
       if (this.t >= this.restFor) this._next('anticipate');
     } else if (this.phase === 'anticipate') {
       const p = this.t / ANTICIPATE;
       sy = 1 - 0.22 * easeOut(Math.min(1, p));
       if (p >= 1) this._next('air');
     } else if (this.phase === 'air') {
-      const p = Math.min(1, this.t / AIR);
-      y = JUMP_H * 4 * p * (1 - p);
+      const p = Math.min(1, this.t / (this.hop ? AIR * (this.hop.h > 1 ? 1.5 : 1.1) : AIR));
+      y = (this.hop?.h ?? JUMP_H) * 4 * p * (1 - p);
+      if (this.hop) {
+        this.group.position.lerpVectors(this.hop.from, this.hop.to, easeOut(p) * 0.5 + p * 0.5);
+      }
       // Despega estirado, en lo alto vuelve a su forma, cae un poquito estirado.
       sy = p < 0.5 ? 1.16 - 0.32 * p : 1 + 0.12 * (p - 0.5);
       if (this.spin) turn = easeOut(p) * Math.PI * 2;
@@ -119,14 +196,62 @@ export class Prota {
   _next(phase) {
     this.phase = phase;
     this.t = 0;
+    if (phase === 'land' && this.hop) {
+      this.group.position.copy(this.hop.to);
+      this.hop = null;
+    }
+    if (phase === 'rest' && this.goal && this.group.position.distanceTo(this.goal) < 0.05) this._arrive();
+    if (phase === 'air') this._planHop();
     if (phase === 'air') {
       // "Boing" muy bajito; se oye más entre más cerca está la cámara (en el Plano, apenas).
       const d = this.game.cameraRig.camera.position.distanceTo(this.group.position);
       const g = 0.12 * Math.max(0, 1 - d / 25) ** 2;
       if (g > 0.004) this.game.music?.play('prota_jump', { gain: g, rate: 0.9 + Math.random() * 0.25 });
       this.jumps++;
-      this.spin = this.jumps % 4 === 0;
+      this.spin = !this.hop && this.jumps % 4 === 0; // de viaje no da vueltas
     }
     if (phase === 'rest') this.restFor = 0.35 + Math.random() * 0.9;
+  }
+
+  /** Siguiente brinco hacia la meta (si hay un mueble en medio, brincote por encima). */
+  _planHop() {
+    if (!this.goal) return;
+    const from = this.group.position.clone();
+    const d = from.distanceTo(this.goal);
+    if (d < 0.05) return;
+    const to = d <= HOP ? this.goal.clone() : from.clone().lerp(this.goal, HOP / d);
+    _ray.set(this._v.set(from.x, 0.6, from.z), to.clone().setY(0.6).sub(this._v).normalize());
+    const len = from.distanceTo(to);
+    let over = false;
+    for (const it of this.game.furniture.items.values()) {
+      if (it.exterior || !it.object.visible) continue;
+      _box.setFromObject(it.object);
+      if (_box.containsPoint(this._v) || (_ray.intersectBox(_box, _hit) && _hit.distanceTo(this._v) < len)) over = true;
+      if (over) break;
+    }
+    this.hop = { from, to, h: over ? HOP_OVER : HOP_H };
+    this.group.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); // mira hacia donde brinca
+    this.broom.visible = !!this.sweepTarget;
+  }
+
+  _arrive() {
+    this.goal = null;
+    if (this.sweepTarget) {
+      const t = this.sweepTarget;
+      this.group.rotation.y = Math.atan2(t.x - this.group.position.x, t.z - this.group.position.z);
+      this.broom.visible = true;
+      this.phase = 'sweep';
+      this.t = 0;
+    } else {
+      this.group.rotation.y = FACING;
+      this.broom.visible = false;
+    }
+  }
+
+  /** Terminó de barrer (la basura ya no está). */
+  stopSweep() {
+    this.sweepTarget = null;
+    if (this.phase === 'sweep') this._next('rest');
+    this.broom.rotation.set(0, 0, 0);
   }
 }

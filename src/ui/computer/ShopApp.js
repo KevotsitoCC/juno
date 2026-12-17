@@ -2,7 +2,9 @@ import { CATALOG, STARTER_KIT, MOUNT_LABEL } from '../../data/catalog.js';
 import { PRODUCTS_BY_ID } from '../../data/products.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
-import { osIcon, hasOsIcon } from './osIcons.js';
+import { osIcon, hasOsIcon, px } from './osIcons.js';
+import { ProductViewer } from './ProductViewer.js';
+import { ModelLibrary } from '../../world/models/ModelLibrary.js';
 
 const TABS = [
   { id: 'furniture', label: 'Muebles' },
@@ -25,9 +27,14 @@ export class ShopApp {
     this.el.className = 'shop';
     this.el.innerHTML = `
       <nav class="shop-tabs" role="tablist">${TABS.map((t) => `<button type="button" data-tab="${t.id}">${t.label}</button>`).join('')}</nav>
-      <ul class="shop-grid"></ul>
+      <div class="shop-main"><ul class="shop-grid"></ul>
+        <aside class="shop-side"><div class="oa-view shop-view"></div><b class="shop-vname"></b><small class="shop-vnote">Toca un artículo para verlo</small></aside></div>
       <footer class="shop-foot"><span class="shop-money"></span><span class="shop-msg" role="status"></span></footer>`;
     this.grid = this.el.querySelector('.shop-grid');
+    // Etapa 22.3: el artículo elegido gira en 3D, igual que en el Mayorista (mismo visor, mismo modelo que en la tienda).
+    this.viewer = new ProductViewer();
+    this.el.querySelector('.shop-view').appendChild(this.viewer.el);
+    this.picked = null;
     this.msg = this.el.querySelector('.shop-msg');
     this.el.querySelector('.shop-tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
@@ -38,7 +45,12 @@ export class ShopApp {
     });
     this.grid.addEventListener('click', (e) => {
       const b = e.target.closest('[data-buy]');
-      if (b) this._buy(b.dataset.buy);
+      if (b) return this._buy(b.dataset.buy);
+      const card = e.target.closest('[data-id]');
+      if (card && card.dataset.id !== this.picked) {
+        SFX.click();
+        this._pick(card.dataset.id);
+      }
     });
     for (const ev of ['wallet:changed', 'progress:changed', 'market:status', 'furniture:added']) game.events.on(ev, () => this.el.isConnected && this.refresh());
   }
@@ -62,9 +74,9 @@ export class ShopApp {
         const label = owned ? (c.kind === 'equipment' ? '✓ Ya es tuyo' : 'Sin lugar') : afford ? 'Comprar' : 'No alcanza';
         const where = c.mount ? `<small class="shop-where">${MOUNT_LABEL[c.mount]}</small>` : '';
         const welcome = c.kind === 'furniture' && dayCycle.day === 1 && STARTER_KIT.includes(c.id) && !progress.welcomeUsed.has(c.id);
-        const ship = c.kind !== 'equipment' ? `<small class="shop-ship${welcome ? ' is-today' : ''}">${welcome ? '🎁 Llega HOY (envío de bienvenida)' : '🚚 Llega mañana'}</small>` : '';
+        const ship = c.kind !== 'equipment' ? `<small class="shop-ship${welcome ? ' is-today' : ''}">${welcome ? `${px('gift')} Llega HOY (envío de bienvenida)` : `${px('order')} Llega mañana`}</small>` : '';
         const unlocks = c.unlocks ? `<p class="shop-unlocks">Desbloquea: ${c.unlocks.map((id) => PRODUCTS_BY_ID[id]?.name).filter(Boolean).join(', ')}</p>` : '';
-        return `<li class="shop-card${owned ? ' is-owned' : ''}">
+        return `<li class="shop-card${owned ? ' is-owned' : ''}" data-id="${c.id}">
           <i class="shop-icon" aria-hidden="true">${hasOsIcon(`shop_${c.id}`) ? osIcon(`shop_${c.id}`) : c.icon}</i>
           <b>${c.name}</b>${where}
           <p>${c.note}</p>${unlocks}
@@ -74,6 +86,19 @@ export class ShopApp {
         </li>`;
       })
       .join('');
+    if (!items.some((c) => c.id === this.picked)) this.picked = null;
+    this._pick(this.picked ?? items[0]?.id);
+  }
+
+  /** Muestra el artículo en el visor 3D y marca su tarjeta. */
+  _pick(id) {
+    this.picked = id ?? null;
+    this.grid.querySelectorAll('[data-id]').forEach((li) => li.classList.toggle('is-picked', li.dataset.id === this.picked));
+    const c = CATALOG.find((x) => x.id === id);
+    this.el.querySelector('.shop-vname').textContent = c?.name ?? '';
+    if (!c) return;
+    const icon = hasOsIcon(`shop_${c.id}`) ? osIcon(`shop_${c.id}`) : '';
+    this.viewer.showModel(c.id, () => (c.type ? ModelLibrary.create(c.type) : null), icon);
   }
 
   _buy(id) {

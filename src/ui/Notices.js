@@ -34,7 +34,7 @@ export class Notices {
     game.events.on('checkout:prepMissing', ({ product }) =>
       this.toast(`Un cliente quería ${product.name.toLowerCase()} y no había en la bodega. Pídelo en Mercado → Pedir mercancía.`),
     );
-    game.events.on('bill:paid', ({ amount }) => this.toast(`💡 Recibo de luz del día: −${formatMoney(amount)}. Los refris siguen prendidos aunque cierres.`));
+    game.events.on('bill:paid', ({ amount }) => this.toast(`Recibo de luz del día: −${formatMoney(amount)}. Los refris siguen prendidos aunque cierres.`));
     game.events.on('burrocebra:passing', () => this.toast('¡Mira la calle! Va pasando la burrocebra.'));
     game.events.on('checkout:notScanned', ({ product }) => this.toast(`Primero pasa ${product.name.toLowerCase()} por el escáner.`));
     game.events.on('customers:closing', ({ inside, delta }) =>
@@ -67,6 +67,10 @@ export class Notices {
   }
 
   toast(text, ms = 3200) {
+    // No repetir el mismo aviso que sigue en pantalla, y máximo 3 a la vez (se va el más viejo).
+    const live = [...this.mount.querySelectorAll('.hud-notice.is-toast:not(.is-out)')];
+    if (live.some((t) => t.textContent === text)) return;
+    if (live.length >= 3) live[0].remove();
     const now = performance.now();
     if (now - (this._dingAt ?? 0) > 1500) {
       this._dingAt = now;

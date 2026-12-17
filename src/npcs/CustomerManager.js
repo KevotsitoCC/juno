@@ -233,11 +233,54 @@ export class CustomerManager {
     if (this.dayCycle.isOpen) this._updateSpawning(gameMinutes);
 
     for (const c of this.customers) c.update(simDt, gameMinutes);
+    this._separate(simDt);
     this._removeGone();
     this._updateDoor();
   }
 
+  /**
+   * Feedback 2026-12-16: dos clientes llegaban a quedar uno encima del otro (al cruzarse en un pasillo o
+   * al pararse en celdas vecinas). Si dos están más cerca que PERSONAL_SPACE, se empujan suavemente hacia los
+   * lados, sin meterse en una celda con mueble. Los de la fila de la caja ya tienen su lugar fijo.
+   */
+  _separate(dt) {
+    const list = this.customers.filter((c) => c.state !== 'gone' && c.state !== 'queued' && c.state !== 'atCounter');
+    const MIN = 0.55;
+    const push = Math.min(1, dt * 6);
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i].position;
+        const b = list[j].position;
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        let d = Math.hypot(dx, dz);
+        if (d >= MIN) continue;
+        if (d < 1e-3) {
+          // Exactamente en el mismo punto: se separan de lado.
+          dx = Math.cos(i + j);
+          dz = Math.sin(i + j);
+          d = 1;
+        }
+        const k = ((MIN - (d < 1 ? d : 0)) / 2) * push;
+        this._nudge(list[i], (-dx / d) * k, (-dz / d) * k);
+        this._nudge(list[j], (dx / d) * k, (dz / d) * k);
+      }
+    }
+  }
+
+  _nudge(c, dx, dz) {
+    const p = c.position;
+    const { col, row } = this.grid.worldToCell(p.x + dx, p.z + dz);
+    const inside = this.grid.inBounds(col, row);
+    if (inside && !this.nav.isWalkable(col, row)) return; // no lo mete en un mueble
+    p.x += dx;
+    p.z += dz;
+  }
+
   _updateSpawning(gameMinutes) {
+    // Feedback 2026-12-16: a partir de las 9:30 ya no entran clientes nuevos (no da tiempo de atenderlos
+    // antes del cierre y se perdía reputación sin culpa del jugador). Los que ya están adentro sí cuentan.
+    if (this.dayCycle.hour >= CUSTOMER_CONFIG.lastArrivalHour) return;
     this._spawnTimer -= gameMinutes;
     if (this._spawnTimer > 0) return;
     // Etapa 20: los primeros días llegan menos clientes y caben menos a la vez (Progress.ramp).
@@ -271,6 +314,32 @@ export class CustomerManager {
     this.group.add(customer.model);
     this._emitCount();
     this.events.emit('customer:arrived', { customer }); // Etapa 20.2: aviso del primer cliente (FirstTips)
+  }
+
+  /**
+   * Feedback 2026-12-16: dos clientes se paraban en el mismo lugar frente a una repisa (uno encima del otro).
+   * Cada cliente aparta el lugar donde se va a parar; si el que le tocaba ya está apartado, toma el libre más
+   * cercano del mismo mueble. Si todos están ocupados, se queda con el suyo (raro: muebles chicos y mucha gente).
+   */
+  claimSpot(want, customer) {
+    this._spots ??= new Map(); // "col,row" → cliente
+    const points = this.accessPoints.get(this.inventory.sections.get(want.sectionKey)?.furnitureId) ?? [];
+    const key = (p) => p.cell.join(',');
+    const free = (p) => !this._spots.has(key(p)) || this._spots.get(key(p)) === customer;
+    let spot = want.target;
+    if (!free(spot)) {
+      const [c0, r0] = spot.cell;
+      const options = points.filter(free).sort((a, b) => Math.hypot(a.cell[0] - c0, a.cell[1] - r0) - Math.hypot(b.cell[0] - c0, b.cell[1] - r0));
+      if (options.length) spot = options[0];
+    }
+    this._spots.set(key(spot), customer);
+    customer._spot = key(spot);
+    return spot;
+  }
+
+  releaseSpot(customer) {
+    if (customer._spot && this._spots?.get(customer._spot) === customer) this._spots.delete(customer._spot);
+    customer._spot = null;
   }
 
   /** Lista de compras: productos al azar y el lugar donde buscarlos. */

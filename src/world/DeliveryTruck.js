@@ -26,10 +26,10 @@ const TO_X = -40; // …y se va por aquí
 const ARRIVE = 6.0; // s para llegar (frena al final)
 const LEAVE = 5.5; // s para irse (acelera al principio)
 const WHEELS = [
-  [0.86, 1.55],
-  [-0.86, 1.55],
-  [0.86, -1.45],
-  [-0.86, -1.45],
+  [0.91, 1.55],
+  [-0.91, 1.55],
+  [0.91, -1.45],
+  [-0.91, -1.45],
 ]; // (x, z) en el modelo, igual que en delivery_truck.py
 const R_WHEEL = 0.42;
 const HEAR = 45; // m: más lejos ya no se oye

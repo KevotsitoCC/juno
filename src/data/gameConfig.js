@@ -9,6 +9,7 @@ export const DAY_CONFIG = {
 };
 
 export const CUSTOMER_CONFIG = {
+  lastArrivalHour: 21.5, // después de las 9:30 pm ya no llegan clientes nuevos (cierre a las 10)
   maxInStore: 8, // clientes dentro al mismo tiempo
   // Minutos de juego entre llegadas, según la hora (se interpola entre puntos).
   spawnIntervalByHour: [
@@ -35,8 +36,9 @@ export const CUSTOMER_CONFIG = {
  *  - deltas: cuánto suma o resta cada evento.
  */
 export const REPUTATION_CONFIG = {
-  start: 50,
-  spawnAt0: 1.8,
+  start: 0, // feedback 2026-12-16: tienda nueva, nadie te conoce todavía (antes 50)
+  gainFactor: 0.5, // lo que SUBE cuenta a la mitad: se gana poco a poco (lo que baja cuenta completo)
+  spawnAt0: 1.5,
   spawnAt100: 0.6,
   deltas: {
     ok: 1, shortSmall: -1, shortBig: -4, overReturn: 0.5, overKept: 0,
@@ -73,7 +75,8 @@ export const PROGRESS_CONFIG = {
 /**
  * Vendedor ambulante (Etapa 20): llega el día firstDay y luego cada everyDays días; se va a leaveHour.
  * Trae units unidades de 2 productos con productDiscount de descuento (vs. El Rápido) y una decoración
- * con decorDiscount. position: en la banqueta, a la derecha de la puerta (metros del mundo).
+ * con decorDiscount. position: en la banqueta, a la IZQUIERDA de la puerta, en el mismo lugar que el agente
+ * (feedback 2026-12-16: a la derecha se encimaba con las cajas del mayorista). Nunca vienen el mismo día.
  */
 export const VENDOR_CONFIG = {
   firstDay: 2,
@@ -83,7 +86,7 @@ export const VENDOR_CONFIG = {
   units: 12,
   productDiscount: 0.4,
   decorDiscount: 0.35,
-  position: [6.4, 0.12, 7.5],
+  position: [-5.6, 0.12, 7.6], // mismo lugar que REP_CONFIG (antes [6.4, 0.12, 7.5], donde caen las cajas)
 };
 
 /**
@@ -114,7 +117,7 @@ export const ECONOMY_CONFIG = {
   maxPacksPerLine: 10,
   // Crédito con el mayorista: unidades que te vende al día = base + reputación × perRep.
   // (Reputación 0 → 60 u · 56 → 194 u · 100 → 300 u.) Más confianza, más mercancía.
-  dailyUnits: { base: 60, perRep: 2.4 },
+  dailyUnits: { base: 120, perRep: 1.4 }, // con reputación 0 ya alcanza para surtir (antes 60 + 2.4/punto)
   // "Reponer toda la tienda" de golpe cuesta tiempo: de min a max horas según cuánto acomodas.
   restockAllHours: { min: 2, max: 3, unitsForMax: 300 },
   // Recibo de luz (gasto fijo, Etapa 15): se cobra al cerrar CADA día, abras o no la tienda.

@@ -562,3 +562,55 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Sonidos sintetizados nuevos** (`SFX.step` / `SFX.grumble`, en `EventSounds`):
   - pasos de los clientes adentro, solo cerca de la cámara (en la calle no se oyen);
   - "mm-mm" del cliente molesto (`customer:dislike`, `customer:tooExpensive`).
+
+### Etapa 22.1 — arreglos de la partida de prueba (2026-12-16)
+- **Repisas**:
+  - Una sección vacía ya no lleva etiqueta de precio (`PriceTags`: lienzo transparente con `alphaTest`).
+  - Tampoco lleva letrero de reponer (`RestockMode`) si no hay en bodega, salvo que ya haya tenido ese producto (`section.stockedId`): así avisa en rojo que se agotó.
+- **La basura no se tapa** (`cleaning/ClearView.js`): mientras la cámara mira una basura (aviso "¡Cayó basura!" o tallar), cada cuadro esconde a los clientes y al gatito que se atraviesen, y al terminar los vuelve a mostrar.
+- **Avisos**:
+  - Los cambios de reputación salen uno debajo del otro bajo el reloj, sin encimarse.
+  - Los toasts no se repiten mientras siguen en pantalla y hay máximo 3 a la vez.
+- **Clientes**: cada uno aparta su lugar frente al mueble (`CustomerManager.claimSpot / releaseSpot`). Si el suyo está ocupado, toma el libre más cercano.
+- **Cierre**: después de las 9:30 pm (`CUSTOMER_CONFIG.lastArrivalHour`) ya no llegan clientes nuevos.
+- **Reputación**:
+  - Empieza en 0 y lo que sube cuenta a la mitad (`gainFactor`); no aplica al Mystery Shopper ni a la decoración.
+  - Con reputación 0 los clientes llegan un poco menos seguido (`spawnAt0` 1.5).
+  - El mayorista vende `120 + 1.4 × reputación` unidades al día.
+- **Camión**: llantas a x ±0.91 y 0.26 de ancho (antes su cara coincidía con el costado de la cabina y parpadeaba). El escalón ya no queda dentro de la llanta.
+- **Mayorista**: el modelo 3D queda recortado en su cuadro y ya no tapa el nombre del producto.
+
+### Etapa 22.2 — estantes libres, tutorial completo, escoba (2026-12-16)
+- **Clientes sin encimarse**: `CustomerManager._separate` separa cada cuadro a los que caminan a menos de 0.55 m. Nunca empuja a alguien hacia una celda no caminable. No toca a los que están en la fila ni en la caja.
+- **Don Chuy y el agente** comparten lugar en la banqueta (`VENDOR_CONFIG.position` = `REP_CONFIG.position`).
+  - Nunca vienen el mismo día: `ProductRep.visitsOn` cede si viene Don Chuy.
+  - Don Chuy viene los días 2, 5 y 8; el agente, los días 3, 6 y 9.
+- **Secciones libres** (`section.free`, `Inventory.productOf / clearProduct / hasBackstockFor`):
+  - Un mueble nuevo llega vacío. El jugador toca un "+ Lugar libre" en Reponer y elige qué va ahí (`ShelfPopup` muestra solo lo que hay en bodega).
+  - "Dejar libre" lo vacía de nuevo.
+  - Las secciones libres se guardan (`[id, qty, free]`). En partidas viejas, las secciones vacías pasan a libres.
+- **Tutorial**:
+  - Enseña a elegir qué pedir (`order:changed`) y avisa que el resto se completa con lo que se vende.
+  - Enseña a acomodar los muebles, poner productos en un lugar libre, cambiar un precio (`prices:changed`) y la escoba.
+  - El pedido de arranque ahora se arma con los muebles que tienes (`OrderApp.prefill`).
+- **Escoba** (`cleaning/CleanRun.js`):
+  - El botón aparece cuando hay basura. Lleva la cámara del Plano a cada basura, y el gatito va brincando (salta los muebles) a barrer.
+  - Las manchas se tallan como antes. Al terminar, todo regresa a donde estaba.
+- **Plano**: el panel del mueble solo tiene Mover, Girar y Guardar, arriba al centro (`ShelfPanel`, `.is-compact`).
+
+### Etapa 22.3 — íconos pixel y MueblesYa en 3D (2026-12-16)
+- `osIcons.js` tiene unos 40 íconos 16×16 nuevos: caja, moneda, foco, basura, carrito, caritas del buscaminas, categorías del Mayorista, etc.
+  - Los mapas más chicos se rellenan y centran solos (`rowsOf`).
+  - `px(name)` devuelve el ícono en línea (`<i class="px-ico">`).
+- Los emojis de la interfaz cambiaron por esos íconos: guía de caja, tarjeta de reputación, Mayorista, Ajustes, Buscaminas, barra de Reponer, avisos, tutorial, marcadores de basura (`drawOsIcon` en el lienzo), etc. Los textos de los avisos ya no llevan emoji.
+- **MueblesYa**:
+  - El artículo elegido gira en 3D a la derecha (`ProductViewer.showModel`), con el mismo modelo que en la tienda.
+  - La cámara se aleja lo justo para que quepa entero. Los aparatos sin modelo muestran su ícono.
+
+### Etapa 22.4 — minijuegos (2026-12-16)
+- **Snake** (`SnakeApp.js`):
+  - Tablero de 15×15 en un canvas pixelado. Se juega con flechas o WASD (solo con la ventana al frente), con botones o deslizando el dedo.
+  - Guarda el récord en `settings.snakeBest`. Se pausa si cierras la ventana.
+- **Solitario** (`SolitaireApp.js`):
+  - Klondike de a una carta. Se juega tocando: eliges la carta y luego a dónde va; tocarla de nuevo la manda a la base.
+  - Tiene "Deshacer" y cuenta las partidas ganadas en `settings.solitaireWins`.

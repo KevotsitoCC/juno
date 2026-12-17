@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { osIcon } from './computer/osIcons.js';
 import { ICONS } from './illustrations.js';
 import { SFX } from '../audio/sfx.js';
 
@@ -26,6 +27,17 @@ const osOpen = (g, id) => !!g.computer?.os?.windows?.has(id);
 /** Ya tiene mercancía (en la bodega, en los muebles o en cajas afuera). */
 const hasStock = (g) => g.supplier.crates.length > 0 || [...g.inventory.backstock.values()].some((n) => n > 0) || [...g.inventory.sections.values()].some((s) => s.qty > 0);
 
+/** Un lugar libre de la parada de Reponer (su letrero), para señalarlo en 3D. */
+const freeSpot = (g) => {
+  for (const m of g.restockMode?.markers?.values() ?? []) if (m.section.free && m.label.visible) return m.label.position.clone();
+  return null;
+};
+/** La etiqueta de precio de un lugar con producto en la parada actual. */
+const priceSpot = (g) => {
+  for (const m of g.restockMode?.markers?.values() ?? []) if (!m.section.free && m.section.qty > 0) return m.center.clone().add(new THREE.Vector3(0, -0.12, 0)).lerp(m.anchor, 0.35);
+  return null;
+};
+
 const STEPS = [
   { art: 'market', title: '¡Bienvenido a JUNO!', text: 'Tu tiendita está <b>vacía</b>. Te guío paso a paso para abrir tu primer día.', next: '¡Vamos!' },
 
@@ -45,7 +57,7 @@ const STEPS = [
   { title: 'Abre MueblesYa', text: 'Es la tienda de muebles.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
   {
     title: 'Compra una Repisa de pared',
-    text: 'Es chica y de un lado: ahí van las latas. 🎁 Tu primer pedido llega <b>hoy</b> (envío de bienvenida); después, los muebles llegan <b>al día siguiente</b>.',
+    text: 'Es chica y de un lado: ahí van las latas. Tu primer pedido llega <b>hoy</b> (envío de bienvenida); después, los muebles llegan <b>al día siguiente</b>.',
     enter: (g) => g.computer.os.apps.shop.setTab('furniture'),
     target: () => $('.shop [data-buy="wall_shelf"]'),
     wait: 'progress:bought',
@@ -64,9 +76,18 @@ const STEPS = [
 
   // 2. Mercancía
   { title: 'Abre el Mayorista', text: 'Ahí compras lo que vas a vender.', target: () => $('.os-icon[data-app="order"]'), wait: 'os:app', when: ({ id }) => id === 'order', skip: (g) => osOpen(g, 'order') || hasStock(g) },
+  // Feedback 2026-12-16: antes el pedido salía lleno y nunca aprendías a pedir. Primero lo haces tú.
+  {
+    title: 'Así se pide',
+    text: 'Toca un producto de la lista y súbele con <b>+</b>. Cada <b>+</b> es un paquete de 12.',
+    target: () => $('.oa-detail [data-step="1"]'),
+    wait: 'order:changed',
+    when: ({ lines }) => lines.length > 0,
+    skip: hasStock,
+  },
   {
     title: 'Compra tu mercancía',
-    text: 'Ya te llené el pedido: <b>2 paquetes</b> de cada producto. Toca <b>Comprar</b>.',
+    text: 'Te completé el resto: <b>2 paquetes</b> de lo que va en tus muebles. Toca <b>Comprar</b>.',
     enter: (g) => g.computer.os.apps.order.prefill(2, 'rapido'),
     target: () => $('.oa-buy'),
     wait: 'supplier:changed',
@@ -98,6 +119,11 @@ const STEPS = [
     when: (_, g) => !g.progress.stash.length,
     skip: (g) => !g.progress.stash.length,
   },
+  {
+    title: 'Acomódalos a tu gusto',
+    text: 'Toca un mueble para <b>moverlo</b>, <b>girarlo</b> o <b>guardarlo</b>. Con la rueda del mouse (o dos dedos) acercas y giras la vista.',
+    next: 'Entendido',
+  },
   { title: 'Vuelve a la compu', text: 'Toca <b>Volver</b>.', target: () => $('.pl-back'), wait: 'view:changed', when: (_, g) => view(g) !== 'manage', skip: (g) => view(g) !== 'manage' },
   { title: 'Abre Estantes', text: 'Ves qué tan llenos están tus muebles.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
   {
@@ -108,17 +134,30 @@ const STEPS = [
     when: (_, g) => view(g) === 'restock',
     skip: (g) => view(g) === 'restock',
   },
+  // Feedback 2026-12-16: los muebles llegan vacíos y TÚ decides qué va en cada lugar.
   {
-    title: 'Llénalo',
-    text: 'Toca <b>Reponer este mueble</b>: lo de la bodega pasa al estante.',
-    target: () => $('.hud-dock.is-restock .hud-action.is-primary'),
+    title: 'Tú decides qué va',
+    text: 'Los lugares están <b>libres</b>. Toca uno y elige qué producto pones ahí: se llena con lo de la bodega.',
+    target: (g) => freeSpot(g),
     wait: 'inventory:changed',
-    when: (_, g) => [...g.inventory.sections.values()].some((s) => s.qty > 0),
+    when: (_, g) => [...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0),
+    skip: (g) => [...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0),
+  },
+  {
+    title: 'Cambia un precio',
+    text: 'Toca la <b>etiqueta</b> del producto. Con <b>+</b> y <b>−</b> lo subes o bajas: más caro ganas más, pero si te pasas, no te compran.',
+    target: (g) => priceSpot(g),
+    wait: 'prices:changed',
   },
   {
     title: 'Llena los demás',
-    text: 'Usa el <b>mapa</b> para ir a cada mueble. Toca una repisa para elegir <b>qué va ahí</b> y su <b>etiqueta</b> para cambiar el precio.',
+    text: 'Toca cada lugar libre y elige. Usa el <b>mapa</b> para ir a otro mueble; <b>Reponer este mueble</b> rellena lo que ya tiene producto.',
     target: () => $('.hud-dock.is-restock .smap'),
+    next: 'Sigue',
+  },
+  {
+    title: 'Si cae basura',
+    text: 'Los clientes a veces tiran cosas. Cuando pase, sale la <b>escoba</b> a un lado de la pantalla: tócala y tu gatito va a limpiar contigo.',
     next: '¡Listo!',
   },
 ];
@@ -135,7 +174,7 @@ export class Tutorial {
     this.spot = document.createElement('div');
     this.spot.className = 'tu-spot';
     this.spot.hidden = true;
-    this.spot.innerHTML = '<span class="tu-hand" aria-hidden="true">👇</span>';
+    this.spot.innerHTML = `<span class="tu-hand" aria-hidden="true">${osIcon('point')}</span>`;
     // El aro va fuera de #ui-root: en celular la interfaz tiene zoom 0.62 y el aro se encogía y caía fuera de lugar.
     document.body.appendChild(this.spot);
     root.appendChild(this.el);

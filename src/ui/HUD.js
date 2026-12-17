@@ -63,7 +63,7 @@ export class HUD {
         <div class="hud-brand"><span class="hud-logo">JUNO</span><span class="hud-sub">Mini Súper</span></div>
         <nav class="hud-nav" aria-label="Vistas"></nav>
         <div class="hud-money" title="Tu dinero. Entre paréntesis, lo que entró hoy por ventas."><i class="hud-ico">${ICONS.money}</i><span>Dinero</span><strong>$0</strong><em></em></div>
-        <div class="hud-rep" title="Reputación de la tienda (0 a 100). Con más reputación llegan más clientes y el mayorista te fía más."><i class="hud-ico">${ICONS.star}</i><span>Reputación</span><b class="hud-stars" aria-hidden="true"></b><strong>50</strong><em></em></div>
+        <div class="hud-rep" title="Reputación de la tienda (0 a 100). Con más reputación llegan más clientes y el mayorista te fía más."><i class="hud-ico">${ICONS.star}</i><span>Reputación</span><b class="hud-stars" aria-hidden="true"></b><strong>0</strong><em></em></div>
         <button type="button" class="hud-full" aria-label="Pantalla completa" title="Pantalla completa" hidden>${FULL_ICON}</button>
         <div class="hud-clock-slot"></div>
       </header>
@@ -139,7 +139,7 @@ export class HUD {
     });
     // Concepto nuevo: aviso corto y un globito en el botón de la libreta.
     game.events.on('edu:concept', ({ concept }) => {
-      this.notices.toast(`📓 Concepto nuevo en tu libreta: ${concept.title}`);
+      this.notices.toast(`Concepto nuevo en tu libreta: ${concept.title}`);
       badge.textContent = String(++fresh);
       badge.hidden = false;
       nbBtn.classList.remove('is-bump');

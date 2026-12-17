@@ -76,7 +76,7 @@ export class RestockMode {
 
   /** Secciones de la parada actual que tienen huecos. */
   get pending() {
-    return (this.stop?.sections ?? []).filter((s) => s.qty < s.visual.capacity);
+    return (this.stop?.sections ?? []).filter((s) => !s.free && s.qty < s.visual.capacity);
   }
 
   setStop(stop) {
@@ -128,7 +128,10 @@ export class RestockMode {
       if (moved) k += 1;
       total += moved;
     }
-    if (!total) this.game.hud.notices.toast('No hay nada que acomodar aquí: la bodega no tiene estos productos o ya está lleno.');
+    if (!total) {
+      const free = (this.stop?.sections ?? []).some((sec) => sec.free);
+      this.game.hud.notices.toast(free ? 'Toca un lugar libre y elige qué producto va ahí.' : 'No hay nada que acomodar aquí: la bodega no tiene estos productos o ya está lleno.');
+    }
     return total;
   }
 
@@ -302,20 +305,54 @@ export class RestockMode {
   /** Muestra u oculta cajas y redibuja etiquetas según existencias y bodega. */
   _refresh() {
     const { inventory } = this.game;
+    // Recuerda qué producto tuvo cada sección (para avisar en rojo cuando se agota).
+    for (const sec of inventory.sections.values()) if (sec.qty > 0) sec.stockedId = sec.visual.productId;
     for (const m of this.markers.values()) {
       const s = m.section;
       const cap = s.visual.capacity;
+      if (s.free) {
+        // Sección libre: solo se anuncia si en la bodega hay algo que quepa aquí ("Libre · elige qué va").
+        const type = this.game.furniture.items.get(s.furnitureId)?.type;
+        m.box.visible = false;
+        m.label.visible = inventory.hasBackstockFor(type) && !this.anims.some((a) => a.key === m.key);
+        if (m.label.visible && m.state !== 'free') {
+          m.state = 'free';
+          this._drawFree(m);
+        }
+        continue;
+      }
       const back = inventory.inBackstock(s.visual.productId);
       const animating = this.anims.some((a) => a.key === m.key);
       const full = s.qty >= cap;
       m.box.visible = !full && back > 0 && !animating;
-      m.label.visible = !full && !animating;
+      // Sección vacía y sin bodega: no se anuncia (no está "apartada" para nada todavía). Si ya tuvo ese
+      // producto en esta sesión y se acabó, sí sigue en rojo: es un aviso de que se agotó.
+      const used = s.stockedId === s.visual.productId;
+      m.label.visible = !full && !animating && (s.qty > 0 || back > 0 || used);
       const state = `${s.visual.productId}|${s.qty}|${cap}|${back}`;
       if (m.label.visible && state !== m.state) {
         m.state = state;
         this._drawLabel(m, PRODUCTS_BY_ID[s.visual.productId]?.name ?? '', s.qty, cap, back);
       }
     }
+  }
+
+  /** Letrero de una sección libre: invita a elegir qué producto va ahí. */
+  _drawFree(m) {
+    const ctx = m.canvas.getContext('2d');
+    const { width: W, height: H } = m.canvas;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(47, 143, 131, 0.92)';
+    roundRect(ctx, 2, 2, W - 4, H - 4, 18);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillText('+ Lugar libre', 16, 30);
+    ctx.font = '600 22px system-ui, sans-serif';
+    ctx.fillStyle = '#d9f3ee';
+    ctx.fillText('Tócalo y elige qué va', 16, 64);
+    m.texture.needsUpdate = true;
   }
 
   _drawLabel(m, name, qty, cap, back) {
@@ -399,7 +436,7 @@ export class RestockMode {
   /** ¿Se puede reponer ya? (hay huecos y hay de ese producto en la bodega) */
   _canFill(key) {
     const s = this.game.inventory.sections.get(key);
-    return !!s && s.qty < s.visual.capacity && this.game.inventory.inBackstock(s.visual.productId) > 0;
+    return !!s && !s.free && s.qty < s.visual.capacity && this.game.inventory.inBackstock(s.visual.productId) > 0;
   }
 
   _move(e) {
@@ -418,7 +455,7 @@ export class RestockMode {
     if (!this.active || this.popup.open) return;
     this._setPointer(e);
     const tag = this._tagAt();
-    if (tag) return this.popup.price(tag.visual.productId, e.clientX, e.clientY);
+    if (tag && !tag.free && tag.qty > 0) return this.popup.price(tag.visual.productId, e.clientX, e.clientY);
     const key = this._sectionAt();
     if (!key) return;
     if (this._canFill(key)) this.restock(key);

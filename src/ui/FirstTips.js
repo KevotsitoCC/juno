@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { osIcon } from './computer/osIcons.js';
 import { SFX } from '../audio/sfx.js';
 
 /**
@@ -50,7 +51,7 @@ export class FirstTips {
       setTimeout(
         () =>
           this._show({
-            icon: '🛎️',
+            icon: osIcon('bell'),
             title: '¡Tu primer cliente!',
             text: 'Ya viene a comprar. <b>Entra a la tienda</b> y espéralo en la caja.',
             ok: 'Entrar a la tienda',
@@ -60,7 +61,7 @@ export class FirstTips {
       );
     } else if (view !== 'cashier' || g.computer?.isOpen) {
       this._show({
-        icon: '🛎️',
+        icon: osIcon('bell'),
         title: '¡Llegó tu primer cliente!',
         text: 'Ve a la <b>caja</b> para atenderlo cuando termine de escoger.',
         ok: 'Ir a la caja',
@@ -89,17 +90,19 @@ export class FirstTips {
       rig.setLookOffset(0, 0);
       g.cinematic = true; // apaga la mirada libre del mouse mientras tanto
       rig.goTo({ position: rig.camera.position.toArray(), target: p.toArray(), fov: 24 }, { duration: 0.8 });
+      g.clearView?.watch(p); // si un cliente se atraviesa, se esconde mientras ves la basura
       this._restore = () => {
+        g.clearView?.watch(null);
         g.cinematic = false;
         if (g.views.current === view) rig.goTo(view.activeLook ?? view.currentLook, { duration: 0.6 });
       };
     }
     this._show({
-      icon: '🧹',
+      icon: osIcon('broom'),
       title: '¡Cayó basura!',
-      text: 'Los clientes tiran cosas y una tienda sucia <b>baja tu reputación</b>. Se limpia en <b>Manage</b> (en la compu): arrastra sobre la basura para barrerla.',
+      text: 'Los clientes tiran cosas y una tienda sucia <b>baja tu reputación</b>. Toca la <b>escoba</b> (a un lado de la pantalla) cuando quieras limpiar: tu gatito va contigo.',
       ok: 'Limpiar ahora',
-      onOk: () => g.computer?.launch('manage'),
+      onOk: () => g.cleanRun?.start(),
       later: 'Luego',
     });
   }

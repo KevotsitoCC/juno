@@ -1169,8 +1169,10 @@ canvas.is-pointing { cursor: pointer; }
 .oa-detail { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #eef0f3; border: 2px solid; border-color: #fff #4b4f57 #4b4f57 #fff; overflow: auto; }
 .oa-detail[hidden] { display: none; }
 .oa-detail.is-picked { box-shadow: inset 0 0 0 2px #f6c344; }
-.oa-view { aspect-ratio: 1; max-height: 210px; align-self: center; width: 100%; background: radial-gradient(circle at 50% 45%, #ffffff 0, #d7eeeb 55%, #a9d6d1 100%); border: 2px solid; border-color: #4b4f57 #fff #fff #4b4f57; }
+/* Feedback 2026-12-16: el lienzo 3D se salía de su cuadro y tapaba el nombre: alto fijo y recortado. */
+.oa-view { position: relative; overflow: hidden; flex: none; height: 210px; max-height: 210px; align-self: center; width: 100%; background: radial-gradient(circle at 50% 45%, #ffffff 0, #d7eeeb 55%, #a9d6d1 100%); border: 2px solid; border-color: #4b4f57 #fff #fff #4b4f57; }
 .pv { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.oa-view .pv { position: absolute; inset: 0; }
 .pv canvas { width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
 .pv canvas:active { cursor: grabbing; }
 .pv-empty { position: absolute; font-size: 64px; pointer-events: none; }
@@ -1190,7 +1192,7 @@ canvas.is-pointing { cursor: pointer; }
   .oa-main { grid-template-columns: minmax(0, 1fr) 200px; }
   .oa-row { grid-template-columns: 22px 1fr auto 40px; padding: 4px 6px; }
   .oa-rstock { display: none; }
-  .oa-view { max-height: 120px; }
+  .oa-view { height: 120px; max-height: 120px; }
   .oa-nums dd { font-size: 13px; }
   .oa-unit, .oa-where { display: none; }
 }
@@ -1799,3 +1801,101 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-rail.is-plano .pl-item.is-placed span { margin-bottom: 8px; }
 .pl-sep { flex: none; width: 2px; margin: 6px 2px; background: rgba(63,209,197,.4); border-radius: 2px; }
 #ui-root.is-scrub .hud-rail { display: none; } /* Etapa 21.2: mientras se talla un charco */
+
+/* Feedback 2026-12-16: botón de escoba para limpiar sin entrar a la compu (CleanRun). */
+.hud-broom {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 6;
+  width: 64px; height: 64px; padding: 8px; border-radius: 14px; cursor: pointer;
+  background: #fff4e0; border: 3px solid #2a1d45; box-shadow: 0 4px 0 #2a1d45, 0 10px 20px rgba(0,0,0,.25);
+  animation: broom-wiggle 1.6s ease-in-out infinite;
+}
+.hud-broom[hidden] { display: none; }
+.hud-broom svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.hud-broom b {
+  position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
+  background: #e0503c; color: #fff; font: 900 13px/22px system-ui, sans-serif; text-align: center; border: 2px solid #fff4e0;
+}
+.hud-broom:hover { transform: translateY(-50%) scale(1.06); }
+.hud-broom:active { transform: translateY(-50%) translateY(3px); box-shadow: 0 1px 0 #2a1d45; }
+@keyframes broom-wiggle { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -9deg; } 86% { rotate: 7deg; } 94% { rotate: -4deg; } }
+#ui-root.is-cleaning .pl-bar, #ui-root.is-cleaning .pl-side, #ui-root.is-cleaning .pl-grid { display: none; }
+#ui-root.is-cleaning .pl-back small { font-size: 0; }
+#ui-root.is-cleaning .pl-back small::after { content: 'Listo'; font-size: 11px; }
+
+/* Feedback 2026-12-16: el panel del mueble en el Plano queda en una barrita con Mover · Girar · Guardar. */
+.hud-shelf.is-compact { left: 50%; right: auto; top: 76px; transform: translateX(-50%); width: auto; max-width: min(520px, 92vw); padding: 10px 12px; gap: 6px; }
+.hud-shelf.is-compact .md-head h2 { font-size: 15px; }
+.hud-shelf.is-compact .sp-build { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.hud-shelf.is-compact .sp-build[hidden] { display: none; }
+.hud-shelf.is-compact .sp-build-note { flex-basis: 100%; margin: 0; }
+.hud-shelf.is-compact .sp-build-note:empty { display: none; }
+
+/* Íconos pixelados en línea (feedback 2026-12-16: en vez de emojis). */
+.px-ico { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; }
+.px-ico svg, .cc-icon svg, .tp-icon svg, .ms-face svg, .ms-cell svg, .tu-hand svg, .pv-empty svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.cc-icon, .tp-icon { display: inline-grid; place-items: center; }
+.cc-icon svg { width: 28px; height: 28px; }
+.tp-icon svg { width: 40px; height: 40px; }
+.tu-hand { display: inline-block; width: 40px; height: 40px; }
+.tu-hand svg { transform: rotate(180deg); }
+.pv-empty { width: 72px; height: 72px; }
+
+/* Etapa 22.3: MueblesYa con visor 3D a la derecha, como el Mayorista. */
+.shop-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 8px; }
+.shop-main .shop-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.shop-side { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; min-height: 0; }
+.shop-side .shop-view { height: auto; max-height: none; aspect-ratio: 1; }
+.shop-view .pv canvas { object-fit: contain; }
+.shop-vname { font-size: 14px; }
+.shop-vnote { color: #5b6470; font-size: 11px; }
+.shop-card { cursor: pointer; }
+.shop-card.is-picked { border-color: #2c8f88; box-shadow: inset 0 0 0 2px #2c8f88; background: #eef8f6; }
+@media (max-width: 760px) {
+  .shop-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .shop-side { order: -1; flex-direction: row; justify-content: center; }
+  .shop-side .shop-view { width: 110px; height: 110px; max-height: 110px; }
+  .shop-vnote { display: none; }
+}
+
+/* Etapa 22.4: Snake */
+.sn { display: flex; flex-direction: column; gap: 8px; align-items: center; user-select: none; }
+.sn-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 5px 6px; border: 3px solid; border-color: #4b4f57 #fff #fff #4b4f57; background: #c9ccd3; }
+.sn-msg { font-size: 12px; text-align: center; flex: 1; }
+.sn-board { position: relative; border: 3px solid; border-color: #4b4f57 #fff #fff #4b4f57; line-height: 0; }
+.sn-board canvas { width: 270px; height: 270px; image-rendering: pixelated; touch-action: none; }
+.sn-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.sn-pad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 38px); gap: 4px; }
+.sn-pad button { border: 3px solid; border-color: #fff #4b4f57 #4b4f57 #fff; background: #c9ccd3; font-size: 15px; cursor: pointer; touch-action: none; }
+.sn-pad button:active { border-color: #4b4f57 #fff #fff #4b4f57; }
+.sn-pad [data-d="up"] { grid-column: 2; }
+.sn-pad [data-d="left"] { grid-column: 1; grid-row: 2; }
+.sn-pad [data-d="down"] { grid-column: 2; grid-row: 2; }
+.sn-pad [data-d="right"] { grid-column: 3; grid-row: 2; }
+
+/* Etapa 22.4: Solitario */
+.so { display: flex; flex-direction: column; gap: 6px; height: 100%; user-select: none; --cw: 62px; --ch: 86px; }
+.so-head { display: flex; gap: 6px; align-items: center; }
+.so-info { margin-left: auto; font-size: 12px; color: #3b4450; }
+.so-table { flex: 1; min-height: 0; overflow: auto; padding: 8px; background: #2f7d5a; border: 2px solid; border-color: #4b4f57 #fff #fff #4b4f57; position: relative; }
+.so-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.so-pair, .so-found { display: flex; gap: 6px; }
+.so-cols { display: grid; grid-template-columns: repeat(7, var(--cw)); justify-content: space-between; }
+.so-col { position: relative; min-height: 300px; }
+.so-col .so-card { position: absolute; left: 0; }
+.so-card, .so-slot { width: var(--cw); height: var(--ch); border-radius: 4px; display: block; box-sizing: border-box; font-style: normal; cursor: pointer; }
+.so-slot { border: 2px dashed #9ad1b6; color: #9ad1b6; display: grid; place-items: center; font: 700 18px/1 Consolas, monospace; }
+.so-card { position: relative; background: #fffdf6; border: 2px solid #1d2b36; color: #1d2b36; font-family: Consolas, monospace; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.so-card b { position: absolute; left: 4px; top: 2px; font-size: 15px; }
+.so-card em { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: 14px; }
+.so-card span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 28px; }
+.so-card.is-red { color: #c8352a; }
+.so-card.is-back { background: repeating-linear-gradient(45deg, #3fa7a0 0 6px, #2c8f88 6px 12px); border-color: #1d2b36; }
+.so-card.is-back small { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 700 14px/1 Consolas, monospace; text-shadow: 0 1px 0 #1d2b36; }
+.so-card.is-sel { outline: 3px solid #f6c344; outline-offset: -1px; transform: translateY(-3px); }
+.so-win { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; padding: 10px 16px; background: #f6c344; border: 3px solid #1d2b36; font-weight: 700; }
+@media (max-width: 760px) {
+  .so { --cw: 40px; --ch: 58px; }
+  .so-card b { font-size: 12px; left: 2px; }
+  .so-card em { font-size: 11px; right: 2px; }
+  .so-card span { font-size: 18px; bottom: 4px; }
+}
