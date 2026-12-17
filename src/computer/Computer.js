@@ -169,16 +169,24 @@ export class Computer {
     return this.drawers.pick(this.raycaster);
   }
 
+  /** Feedback 2026-12-17: el carrito de limpieza, a la derecha de la compu. */
+  _overCart(e) {
+    if (!this._atDesk || this.isOpen) return false;
+    this._setPointer(e);
+    return !!this.game.cleanRun?.hitsCart(this.raycaster);
+  }
+
   _move(e) {
     if (!this._atDesk || this.isOpen) return;
-    if (this._drawerAt(e) || this._overDesk(e)) this.canvas.style.cursor = CURSORS.point;
+    if (this._drawerAt(e) || this._overDesk(e) || this._overCart(e)) this.canvas.style.cursor = CURSORS.point;
   }
 
   _click(e) {
     const d = this._drawerAt(e);
     if (d?.egg) return this.drawers.reveal(d.egg);
     if (d) return this.drawers.toggle(d.drawer);
-    if (this._overDesk(e)) this.open();
+    if (this._overDesk(e)) return this.open();
+    if (this._overCart(e)) this.game.cleanRun.start();
   }
 
   /** Mini escritorio: fondo, iconos, aviso de cliente y dinero en la barra. */

@@ -88,7 +88,7 @@ export class SpillScrub {
     const spill = this._spillAt(e);
     if (!spill) return;
     e.stopImmediatePropagation();
-    this.start(spill);
+    this.game.cleanRun.request(spill.mesh); // feedback 2026-12-17: primero va el gatito; al llegar empieza a tallar
   }
 
   _onMove(e) {
@@ -164,8 +164,10 @@ export class SpillScrub {
 
   /** Sale del modo trapo (instant: al cambiar de vista, sin mover la cámara). */
   stop(instant = false) {
-    if (!this.active) return;
+    const spill = this.active;
+    if (!spill) return;
     this.active = null;
+    queueMicrotask(() => this.game.events.emit('clean:minigameEnd', { cleaned: !this.game.trash.spills.includes(spill) }));
     this.game.clearView?.watch(null);
     this._down = false;
     this.rag.hidden = true;

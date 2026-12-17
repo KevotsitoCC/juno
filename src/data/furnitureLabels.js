@@ -9,6 +9,7 @@ export const FURNITURE_LABELS = {
   counter: 'Mostrador',
   back_counter: 'Mueble de preparación',
   computer_desk: 'Computadora',
+  cleaning_cart: 'Carrito de limpieza',
   // Decoración (Etapa 21.2)
   deco_monstera: 'Planta grande',
   deco_nopal: 'Nopal',

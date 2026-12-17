@@ -13,6 +13,11 @@ const pbox = (o) => surfaceBox('plastic', o) ?? box(o);
  * y aquí solo se agrega lo que el juego necesita (productos, vidrios).
  * Si no cargó, se construye el modelo provisional con cajas de color.
  */
+/** Cuánto se recorre el escritorio a la izquierda dentro de su celda (m). */
+const DESK_SHIFT = -0.22;
+/** El carrito va pegado a la pared del fondo y hacia la compu: así el mueble de atrás no lo tapa desde la caja. */
+const CART_SHIFT = { x: -0.24, z: -0.2 };
+
 function kit(name) {
   return Assets.kitPiece(name);
 }
@@ -365,6 +370,25 @@ export function createSnackRack({ products = [] } = {}) {
   return g;
 }
 
+/**
+ * Carrito de limpieza (feedback 2026-12-17), a la derecha de la compu. Clic = entrar a limpiar (CleanRun).
+ * Modelo: pieza "cleaning_cart" del kit (tools/blender/store_kit.py).
+ */
+export function createCleaningCart() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.set(CART_SHIFT.x, 0, CART_SHIFT.z);
+  g.add(body);
+  const piece = kit('cleaning_cart');
+  if (piece) body.add(piece);
+  else {
+    body.add(box({ w: 0.72, h: 0.04, d: 0.46, color: PALETTE.frame, y: 0.08 }));
+    body.add(box({ w: 0.38, h: 0.76, d: 0.42, color: 0x3f78b5, x: 0.17, y: 0.11 }));
+    body.add(cylinder({ rTop: 0.16, rBottom: 0.135, h: 0.3, seg: 10, color: 0xe85d4a, x: -0.19, y: 0.11 }));
+  }
+  return g;
+}
+
 export function createTrashBin() {
   const g = new THREE.Group();
   const piece = kit('trash_bin');
@@ -380,20 +404,26 @@ export function createTrashBin() {
  */
 export function createComputerDesk() {
   const g = new THREE.Group();
+  // Feedback 2026-12-17: el escritorio se recorre un poco a la izquierda (visto desde la caja) para que
+  // quepa el carrito de limpieza a su derecha. Todo va dentro de "body" (los cajones también, ver DeskDrawers).
+  const body = new THREE.Group();
+  body.position.x = DESK_SHIFT;
+  g.add(body);
+  g.userData.body = body;
   const piece = kit('computer_desk');
-  if (piece) g.add(piece);
+  if (piece) body.add(piece);
   else {
-    g.add(box({ w: 0.98, h: 0.95, d: 0.64, color: PALETTE.wood }));
-    g.add(box({ w: 0.44, h: 0.36, d: 0.36, color: PALETTE.cream, x: -0.08, y: 1.01, z: -0.1 }));
-    g.add(box({ w: 0.4, h: 0.025, d: 0.14, color: PALETTE.cream, x: -0.08, y: 0.95, z: 0.2 }));
+    body.add(box({ w: 0.98, h: 0.95, d: 0.64, color: PALETTE.wood }));
+    body.add(box({ w: 0.44, h: 0.36, d: 0.36, color: PALETTE.cream, x: -0.08, y: 1.01, z: -0.1 }));
+    body.add(box({ w: 0.4, h: 0.025, d: 0.14, color: PALETTE.cream, x: -0.08, y: 0.95, z: 0.2 }));
   }
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.245), new THREE.MeshBasicMaterial({ color: 0x0b1f2a, toneMapped: false }));
   screen.position.set(-0.08, 1.185, 0.0835);
   screen.userData.computerScreen = true;
-  g.add(screen);
+  body.add(screen);
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.01, 0.004), new THREE.MeshBasicMaterial({ color: 0x5fe08a, toneMapped: false }));
   led.position.set(0.1, 1.022, 0.083);
-  g.add(led);
+  body.add(led);
   g.userData.screen = screen;
   g.userData.led = led;
   return g;

@@ -29,7 +29,7 @@ export class DeskDrawers {
   constructor(game, desk, root) {
     this.game = game;
     this.drawers = SLOTS.map((slot, i) => this._makeDrawer(slot, i));
-    for (const d of this.drawers) desk.add(d.group);
+    for (const d of this.drawers) (desk.userData.body ?? desk).add(d.group); // dentro del cuerpo (recorrido a la izquierda)
     this.hitMeshes = [];
     for (const d of this.drawers) d.group.traverse((o) => o.isMesh && this.hitMeshes.push(o));
 

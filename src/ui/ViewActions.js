@@ -70,9 +70,15 @@ export class ViewActions {
   _buildCashier() {
     const use = this._button(() => this.game.computer.open(), DOODLES.computer, 'Usar computadora');
     use.classList.add('is-big', 'is-primary', 'is-pc');
+    // Feedback 2026-12-17: junto a la compu está el carrito de limpieza (también se le puede dar clic al carrito).
+    const clean = this._button(() => this.game.cleanRun.start(), px('broom'), 'Limpiar');
+    clean.classList.add('is-big', 'is-clean');
     this._refresh = () => {
       const view = this.game.views.current;
       use.hidden = view?.id !== 'cashier' || view.activeLook?.id !== 'computer' || this.game.computer.isOpen;
+      const n = this.game.trash.count;
+      clean.hidden = use.hidden || !n;
+      this._label(clean, px('broom'), `Limpiar · ${n}`);
     };
   }
 
@@ -90,6 +96,11 @@ export class ViewActions {
     fill.classList.add('is-big', 'is-primary');
     const back = this._button(() => this.game.computer.resume(), DOODLES.computer, 'Volver a la compu', col);
     back.classList.add('is-soft');
+    // Feedback 2026-12-17: cambiar precios más claro (las etiquetas llevan un lápiz en esta vista).
+    const tip = document.createElement('p');
+    tip.className = 'rs-price-tip';
+    tip.innerHTML = `${px('pencil')} Toca una etiqueta de precio para cambiarlo`;
+    col.appendChild(tip);
     this._refresh = () => {
       const pending = restockMode.pending;
       // Con lugares libres el botón sigue activo: al tocarlo te dice que elijas qué va.

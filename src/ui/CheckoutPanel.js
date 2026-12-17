@@ -42,13 +42,25 @@ export class CheckoutPanel {
     // la pregunta en el diálogo, los calentables en sus tickets y las instrucciones en CashierCoach).
     // Se queda oculta porque sus botones calculan el estado de "entregar" (Espacio). Solo queda esta pastilla
     // con el dinero que llevas en la mano (en el cajón no se ve la pantalla de la caja).
-    this.handPill = document.createElement('button');
-    this.handPill.type = 'button';
+    // Feedback 2026-12-17: tres botones separados (antes "Espacio" y "borrar todo" iban juntos en la pastilla):
+    // Regresar la última moneda/billete · Borrar todo · Entregar (Espacio).
+    this.handPill = document.createElement('div');
     this.handPill.className = 'hud-hand';
     this.handPill.hidden = true;
-    this.handPill.title = 'Regresar el dinero al cajón';
+    this.handPill.innerHTML = `<span class="hh-total">${px('hand')} En tu mano <b>$0</b></span>
+      <div class="hh-btns">
+        <button type="button" class="hh-btn is-undo" data-hand="undo" title="Regresar al cajón lo último que agarraste">↶ Regresar una</button>
+        <button type="button" class="hh-btn is-clear" data-hand="clear" title="Regresar todo al cajón">✕ Borrar todo</button>
+        <button type="button" class="hh-btn is-give" data-hand="give">Entregar <kbd>Espacio</kbd></button>
+      </div>`;
     mount.appendChild(this.handPill);
-    this.handPill.addEventListener('click', () => game.checkout.clearHand());
+    this.handPill.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-hand]');
+      if (!b) return;
+      if (b.dataset.hand === 'undo') game.checkout.undoHand();
+      else if (b.dataset.hand === 'clear') game.checkout.clearHand();
+      else if (!this.$.deliver.hidden && !this.$.deliver.disabled) this.$.deliver.click();
+    });
     const $ = (s) => this.el.querySelector(s);
     // Etapa 18: si intentas cobrar sin contestar, la pregunta tiembla y te lo recuerda.
     game.events.on('checkout:needAnswer', () => {
@@ -106,7 +118,7 @@ export class CheckoutPanel {
     const shown = inCashier && (paying || (s.phase === 'bagging' && pendingOrders));
     this.el.hidden = true;
     this.handPill.hidden = !(inCashier && s.phase === 'paying' && s.hand.length);
-    if (!this.handPill.hidden) this.handPill.innerHTML = `<span>${px('hand')} En tu mano</span><b>$${formatMoney(s.handTotal)}</b><kbd>Espacio</kbd> entregar <i>↺</i>`;
+    if (!this.handPill.hidden) this.handPill.querySelector('.hh-total b').textContent = `$${formatMoney(s.handTotal)}`;
     if (!shown) return;
     const $ = this.$;
     const type = s.customer?.type;

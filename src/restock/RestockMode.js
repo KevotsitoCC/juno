@@ -273,9 +273,12 @@ export class RestockMode {
     canvas.height = 88;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const label = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })));
-    label.scale.set(0.38, 0.13, 1);
-    label.position.copy(anchor).add(_v.set(0, 0.2, 0));
+    // Encima de los productos (depthFunc Always: si se apaga depthTest, WebGL tampoco escribe profundidad). Escribe profundidad (y descarta las esquinas transparentes) para que el contorno
+    // del filtro pixel art (PixelArt, por saltos de profundidad) no pinte las orillas de los productos sobre el letrero.
+    const label = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.5, depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth })));
+    // Feedback 2026-12-17: más chico y más abajo (antes tapaba la etiqueta de precio de la repisa de arriba).
+    label.scale.set(0.3, 0.103, 1);
+    label.position.copy(anchor).add(_v.set(0, 0.1, 0));
     label.renderOrder = 5;
 
     this.group.add(box, label);
@@ -342,7 +345,7 @@ export class RestockMode {
     const ctx = m.canvas.getContext('2d');
     const { width: W, height: H } = m.canvas;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(47, 143, 131, 0.92)';
+    ctx.fillStyle = '#2f8f83';
     roundRect(ctx, 2, 2, W - 4, H - 4, 18);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
@@ -360,7 +363,7 @@ export class RestockMode {
     const { width: W, height: H } = m.canvas;
     ctx.clearRect(0, 0, W, H);
     const missing = back <= 0;
-    ctx.fillStyle = missing ? 'rgba(160, 44, 34, 0.92)' : 'rgba(33, 41, 48, 0.88)';
+    ctx.fillStyle = missing ? '#a02c22' : '#212930';
     roundRect(ctx, 2, 2, W - 4, H - 4, 18);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
@@ -429,7 +432,7 @@ export class RestockMode {
   /** Etiqueta de precio bajo el cursor (las de la cara de atrás no cuentan: son de un solo lado). */
   _tagAt() {
     const t = this.stop && this.game.priceTags.byFurniture.get(this.stop.furnitureId);
-    const hit = t && this.raycaster.intersectObject(t.mesh, false)[0];
+    const hit = t && this.raycaster.intersectObject(t.hit, false)[0]; // zona de toque más grande que la etiqueta
     return hit ? t.sections[Math.floor(hit.faceIndex / 2)] ?? null : null;
   }
 

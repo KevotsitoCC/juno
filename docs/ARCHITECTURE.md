@@ -614,3 +614,36 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Solitario** (`SolitaireApp.js`):
   - Klondike de a una carta. Se juega tocando: eliges la carta y luego a dónde va; tocarla de nuevo la manda a la base.
   - Tiene "Deshacer" y cuenta las partidas ganadas en `settings.solitaireWins`.
+
+### Comentarios del equipo (2026-12-17): carrito de limpieza, precios y cambio
+
+**Carrito de limpieza** (`cleaning_cart` en `store_kit.py`, `placeholders.js`, `storeLayout.js` como `clean-cart`)
+- Va a la derecha de la computadora (col 14, fila 4); el escritorio se recorre un poco a la izquierda (`DESK_SHIFT`).
+- Las partidas viejas lo acomodan solas en un lugar libre cercano (`SaveGame`).
+- Arriba lleva un globito con una escoba y cuántas basuras hay. Ya no hay botón de escoba en la barra.
+
+**Limpieza** (`CleanRun.js`, `TrashPick.js`, `SpillScrub.js`, `Prota.js`)
+- Clic en el carrito (o en "Limpiar · n") abre la vista aérea, pero el gatito no sale solo: tú tocas una basura o mancha.
+- Al tocarla, el gatito va saltando rápido (`goTo(..., { fast, onArrive })`). Al llegar se esconde, la cámara se acerca y empieza un minijuego:
+  - **basura:** "¡Recoge!", hay que tocar 3–5 pedacitos;
+  - **mancha:** el tallado de siempre.
+- Al terminar el minijuego (`clean:minigameEnd`), el gatito regresa a su lugar. Si ya no queda nada, sale "¡Quedó limpio!" y vuelves al mostrador.
+- La basura es 1.6× más grande y lleva una esfera invisible más grande para atinarle mejor.
+
+**Precios** (`ShelfPopup.js`, `RestockMode.js`, `PriceTags.js`)
+- En Reponer, las etiquetas de la repisa muestran un lápiz y "cambiar". Tienen una zona de toque invisible más grande (`PriceTags` crea un `hit` de 0.30×0.12 m).
+- Los letreros rojos de Reponer son más chicos, van más abajo para no tapar la etiqueta de la repisa de arriba y se dibujan sólidos encima de los productos: `depthFunc` Always con `depthWrite`. Si se apaga `depthTest`, WebGL no escribe profundidad y el contorno del pixel art pinta las orillas de los productos encima del letrero.
+- Al tocarlo se abre una tarjeta grande con:
+  - botones −5 / − / + / +5;
+  - un medidor Oferta – Mercado – Caro;
+  - una frase de cómo lo verán los clientes;
+  - cuánto te cuesta, en cuánto lo vendes y cuánto ganas.
+
+**Letrero:** el dibujo tiene "Deshacer" y Ctrl+Z (hasta 20 pasos; `SignEditor.history`).
+
+**Cambio** (`CheckoutPanel.js`, `Checkout.undoHand()`): son tres botones separados:
+- **Regresar una:** devuelve la última moneda o billete;
+- **Borrar todo;**
+- **Entregar** (o Espacio).
+
+**Price tags hidden (fix):** in some kit models (for example the snack rack) the shelf lip sticks out farther than `d.depth/2`, so the tag ended up inside the lip and couldn't be seen. `PriceTags._build` now measures the real lip with a ray (`frontOf`) and puts the tag just in front of it. A section with a fixed `d.tag` position (the fridge) stays the same.

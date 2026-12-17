@@ -100,7 +100,7 @@ export class FirstTips {
     this._show({
       icon: osIcon('broom'),
       title: '¡Cayó basura!',
-      text: 'Los clientes tiran cosas y una tienda sucia <b>baja tu reputación</b>. Toca la <b>escoba</b> (a un lado de la pantalla) cuando quieras limpiar: tu gatito va contigo.',
+      text: 'Los clientes tiran cosas y una tienda sucia <b>baja tu reputación</b>. Ve al <b>carrito de limpieza</b> (junto a la compu) y toca una basura: tu gatito va corriendo y tú la recoges.',
       ok: 'Limpiar ahora',
       onOk: () => g.cleanRun?.start(),
       later: 'Luego',

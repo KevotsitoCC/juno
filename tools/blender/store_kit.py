@@ -779,6 +779,63 @@ def make_rep_dolly():
     return p
 
 
+def make_cleaning_cart():
+    """Carrito de limpieza junto a la compu (feedback 2026-12-17). 1×1, frente hacia +Z (el cajero).
+    Al darle clic se entra a limpiar. Izquierda: cubeta roja con exprimidor y trapeador; derecha: caja azul
+    de plástico con dos repisas (trapos de cuadritos, botes con atomizador, rollos de papel) y una bolsa verde
+    enrollada arriba. Base de metal con cuatro rueditas y manija atrás. La escoba va recargada a un lado."""
+    p = Piece('cleaning_cart')
+    # Base de metal y rueditas (octágono de dos cajas, como el diablito)
+    p.box(0.74, 0.035, 0.46, y=0.075, tile=1)
+    for x in (-0.31, 0.31):
+        for z in (-0.17, 0.17):
+            for a in (0.0, math.pi / 4):
+                p.box(0.075, 0.075, 0.035, x=x, y=0.0, z=z, tile=3, rot=(0, math.pi / 2, a))
+            p.box(0.03, 0.05, 0.03, x=x, y=0.05, z=z, tile=1)  # horquilla
+    # Caja azul de plástico (derecha), abierta al frente
+    cx, cw, cd = 0.17, 0.38, 0.42
+    p.box(cw, 0.03, cd, x=cx, y=0.11, tile=17)  # piso
+    p.box(cw, 0.74, 0.03, x=cx, y=0.11, z=-cd / 2 + 0.015, tile=17)  # espalda
+    for sx in (-1, 1):
+        p.box(0.03, 0.74, cd, x=cx + sx * (cw / 2 - 0.015), y=0.11, tile=17)  # costados
+    p.box(cw, 0.03, cd, x=cx, y=0.45, tile=17)  # repisa de en medio
+    p.box(cw + 0.02, 0.035, cd + 0.02, x=cx, y=0.85, tile=17)  # tapa
+    p.box(cw + 0.02, 0.03, 0.02, x=cx, y=0.45, z=cd / 2, tile=1)  # orilla de metal de la repisa
+    # Abajo: trapos de cuadritos doblados y un rollo de papel
+    p.box(0.16, 0.05, 0.2, x=cx - 0.08, y=0.14, z=0.02, tile=24)
+    p.box(0.16, 0.05, 0.2, x=cx - 0.07, y=0.19, z=0.01, tile=24, rot=(0, 0.12, 0))
+    p.prism(0.055, 0.055, 0.16, seg=8, x=cx + 0.1, y=0.14, z=0.03, tile=19)
+    # En medio: dos botes con atomizador (cuerpo verde y crema, gatillo rojo)
+    for (bx, t) in ((cx - 0.08, 18), (cx + 0.08, 19)):
+        p.prism(0.045, 0.05, 0.2, seg=8, x=bx, y=0.48, z=0.03, tile=t)
+        p.box(0.05, 0.05, 0.06, x=bx, y=0.68, z=0.04, tile=9)
+        p.box(0.02, 0.03, 0.04, x=bx, y=0.66, z=0.085, tile=9)
+    # Arriba: bolsa de basura verde enrollada y un trapo colgando del borde
+    p.box(0.28, 0.09, 0.14, x=cx - 0.02, y=0.885, z=-0.06, tile=18, rot=(0, 0.1, 0))
+    p.box(0.1, 0.2, 0.012, x=cx - cw / 2 + 0.06, y=0.66, z=cd / 2 + 0.012, tile=24, rot=(0.05, 0, 0.06))
+    # Manija de metal atrás (U)
+    for x in (-0.3, 0.33):
+        p.box(0.03, 0.88, 0.03, x=x, y=0.11, z=-0.23, tile=1)
+    p.box(0.66, 0.035, 0.035, x=0.015, y=0.99, z=-0.23, tile=5)
+    # Cubeta roja (izquierda) con agua y exprimidor
+    bx, bz = -0.19, 0.04
+    p.prism(0.16, 0.135, 0.3, seg=10, x=bx, y=0.11, z=bz, tile=9, open_top=True)
+    p.prism(0.15, 0.15, 0.005, seg=10, x=bx, y=0.36, z=bz, tile=17)  # agua (azul)
+    p.box(0.3, 0.025, 0.025, x=bx, y=0.4, z=bz - 0.12, tile=3)  # asa
+    p.box(0.16, 0.13, 0.13, x=bx, y=0.36, z=bz - 0.06, tile=3)  # exprimidor
+    p.box(0.03, 0.26, 0.03, x=bx + 0.07, y=0.45, z=bz - 0.12, tile=1, rot=(-0.35, 0, 0))  # palanca
+    p.box(0.07, 0.03, 0.03, x=bx + 0.07, y=0.69, z=bz - 0.2, tile=5)
+    # Trapeador: palo de madera recargado en la manija, mechudo dentro de la cubeta
+    p.box(0.028, 1.1, 0.028, x=bx - 0.02, y=0.32, z=bz + 0.02, tile=15, rot=(-0.16, 0, 0.1))
+    p.prism(0.09, 0.07, 0.08, seg=8, x=bx - 0.02, y=0.3, z=bz + 0.02, tile=19)
+    # Escoba recargada en el costado derecho
+    ex = cx + cw / 2 + 0.03
+    p.box(0.025, 1.05, 0.025, x=ex, y=0.2, z=0.08, tile=15, rot=(0.0, 0, -0.08))
+    p.box(0.05, 0.16, 0.2, x=ex + 0.01, y=0.04, z=0.08, tile=21)  # cerdas de mimbre
+    p.box(0.05, 0.04, 0.2, x=ex + 0.01, y=0.2, z=0.08, tile=9)  # amarre rojo
+    return p
+
+
 # ------------------------------------------------------------- Ropa de los vendedores (Etapa 20.2)
 # Los vendedores usan el MISMO frijolito que los clientes (characters/customer.glb), con ropa encima.
 # Medidas del personaje ya escalado a 1.5 m, parado en el origen y mirando a +Z (las toma de su malla):
@@ -1668,6 +1725,7 @@ def main():
     make_vendor_cart().build(mats)  # carrito del vendedor ambulante (Etapa 20)
     make_wall_shelf().build(mats)  # repisa de pared de arranque (Etapa 20.2)
     make_rep_dolly().build(mats)  # diablito del agente de productos nuevos (Etapa 20.2)
+    make_cleaning_cart().build(mats)  # carrito de limpieza junto a la compu (feedback 2026-12-17)
     for make in (make_deco_monstera, make_deco_nopal, make_deco_catrina, make_deco_frame_arch, make_deco_sign_fio,
                  make_deco_papel_picado, make_deco_talavera):
         make().build(mats)  # decoración (Etapa 21.2)

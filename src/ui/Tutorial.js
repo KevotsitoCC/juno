@@ -157,7 +157,7 @@ const STEPS = [
   },
   {
     title: 'Si cae basura',
-    text: 'Los clientes a veces tiran cosas. Cuando pase, sale la <b>escoba</b> a un lado de la pantalla: tócala y tu gatito va a limpiar contigo.',
+    text: 'Los clientes a veces tiran cosas. Junto a la compu está el <b>carrito de limpieza</b>: tócalo, elige una basura y tu gatito va corriendo. Al llegar, tú la recoges.',
     next: '¡Listo!',
   },
 ];

@@ -1664,15 +1664,22 @@ canvas.is-scrubbing { cursor: none !important; }
 
 /* Dinero en la mano al dar el cambio (Etapa 20.2: reemplaza a la tarjeta de la venta) */
 .hud-hand {
-  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6;
-  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 18px;
   background: #fff8e8; color: #2a1d45; font: 700 14px/1 var(--font-ui, system-ui); box-shadow: 0 0 0 3px #2a1d45, 0 5px 0 3px #2a1d45;
 }
 .hud-hand[hidden] { display: none; }
-.hud-hand b { font-size: 20px; color: #2e8f5a; }
+.hud-hand .hh-total { display: flex; align-items: center; gap: 6px; }
+.hud-hand .hh-total b { font-size: 20px; color: #2e8f5a; }
+.hud-hand .hh-btns { display: flex; gap: 8px; }
+.hud-hand .hh-btn {
+  display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 0; border-radius: 12px; cursor: pointer; white-space: nowrap;
+  font: 800 14px/1 var(--font-ui, system-ui); color: #2a1d45; background: #fff; box-shadow: 0 0 0 2px #2a1d45, 0 3px 0 2px #2a1d45;
+}
+.hud-hand .hh-btn:active { translate: 0 2px; box-shadow: 0 0 0 2px #2a1d45, 0 1px 0 2px #2a1d45; }
+.hud-hand .hh-btn.is-clear { background: #ffe1dc; color: #9e2f22; }
+.hud-hand .hh-btn.is-give { background: #3fa77a; color: #fff; font-size: 16px; padding: 8px 16px; }
 .hud-hand kbd { padding: 2px 6px; border-radius: 4px; background: #2a1d45; color: #fff; font: 700 11px/1.2 ui-monospace, monospace; }
-.hud-hand i { font-style: normal; opacity: .55; }
-.hud-hand:hover i { opacity: 1; }
 
 /* ------------------------------------------------- Entrenador de la caja (Etapa 20.2) */
 .hud-coach {
@@ -1802,22 +1809,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .pl-sep { flex: none; width: 2px; margin: 6px 2px; background: rgba(63,209,197,.4); border-radius: 2px; }
 #ui-root.is-scrub .hud-rail { display: none; } /* Etapa 21.2: mientras se talla un charco */
 
-/* Feedback 2026-12-16: botón de escoba para limpiar sin entrar a la compu (CleanRun). */
-.hud-broom {
-  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 6;
-  width: 64px; height: 64px; padding: 8px; border-radius: 14px; cursor: pointer;
-  background: #fff4e0; border: 3px solid #2a1d45; box-shadow: 0 4px 0 #2a1d45, 0 10px 20px rgba(0,0,0,.25);
-  animation: broom-wiggle 1.6s ease-in-out infinite;
-}
-.hud-broom[hidden] { display: none; }
-.hud-broom svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-.hud-broom b {
-  position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
-  background: #e0503c; color: #fff; font: 900 13px/22px system-ui, sans-serif; text-align: center; border: 2px solid #fff4e0;
-}
-.hud-broom:hover { transform: translateY(-50%) scale(1.06); }
-.hud-broom:active { transform: translateY(-50%) translateY(3px); box-shadow: 0 1px 0 #2a1d45; }
-@keyframes broom-wiggle { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -9deg; } 86% { rotate: 7deg; } 94% { rotate: -4deg; } }
+/* Limpiar desde el carrito (CleanRun): la vista de arriba sin la barra del Plano. */
 #ui-root.is-cleaning .pl-bar, #ui-root.is-cleaning .pl-side, #ui-root.is-cleaning .pl-grid { display: none; }
 #ui-root.is-cleaning .pl-back small { font-size: 0; }
 #ui-root.is-cleaning .pl-back small::after { content: 'Listo'; font-size: 11px; }
@@ -1899,3 +1891,46 @@ canvas.is-scrubbing { cursor: none !important; }
   .so-card em { font-size: 11px; right: 2px; }
   .so-card span { font-size: 18px; bottom: 4px; }
 }
+
+/* Feedback 2026-12-17: botón "Limpiar" junto a "Usar computadora" (el carrito de limpieza). */
+.hud-dock .hud-action.is-clean { background: #ffd24a; }
+.hud-dock .hud-action.is-clean .px-ico { width: 22px; height: 22px; vertical-align: middle; }
+
+/* Feedback 2026-12-17: tarjeta grande para cambiar el precio (ShelfPopup en modo precio). */
+.shelf-pop.is-card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 14px 16px; }
+.pc-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.pc-head b { font-size: 20px; }
+.pc-head small { opacity: .6; }
+.pc-x { margin-left: auto; border: 0; background: none; font: 900 18px system-ui; cursor: pointer; color: inherit; }
+.pc-price { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pc-price button { width: 52px; height: 52px; border-radius: 14px; border: 3px solid var(--ink, #1d2b36); background: #fff; font: 900 28px system-ui; cursor: pointer; box-shadow: 0 3px 0 var(--ink, #1d2b36); }
+.pc-price button.pc-small { width: 44px; height: 40px; font-size: 15px; background: #f2ede0; }
+.pc-price button:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 var(--ink, #1d2b36); }
+.pc-price button:disabled { opacity: .3; cursor: default; }
+.pc-price strong { font-size: 40px; min-width: 104px; text-align: center; }
+.pc-price strong.is-high { color: #c0392b; }
+.pc-price strong.is-low { color: #c08a00; }
+.pc-price strong.is-fair { color: #2f8f5a; }
+.pc-gauge { position: relative; height: 14px; margin: 14px 6px 4px; border-radius: 7px; border: 2px solid var(--ink, #1d2b36); background: #5ccf86; overflow: visible; }
+.pc-zone { position: absolute; top: 0; bottom: 0; }
+.pc-zone.is-low { left: 0; background: #f6c344; border-radius: 5px 0 0 5px; }
+.pc-zone.is-high { right: 0; background: #e85d4a; border-radius: 0 5px 5px 0; }
+.pc-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--ink, #1d2b36); }
+.pc-pin { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff; border: 3px solid var(--ink, #1d2b36); transition: left .15s; }
+.pc-scale { display: flex; justify-content: space-between; font-size: 11px; opacity: .75; margin: 0 2px; }
+.pc-say { margin: 10px 0 8px; font-size: 13px; padding: 7px 9px; border-radius: 10px; background: #eef7f1; }
+.pc-say.is-high { background: #fdeceb; }
+.pc-say.is-low { background: #fff6d8; }
+.pc-math { margin: 0; display: grid; gap: 3px; font-size: 14px; }
+.pc-math div { display: flex; justify-content: space-between; }
+.pc-math dt { opacity: .75; }
+.pc-math dd { margin: 0; font-weight: 900; }
+.pc-math .is-gain dd { color: #2f7a4a; }
+.pc-math .is-loss dd { color: #c0392b; }
+.pc-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.pc-btn { border: 3px solid var(--ink, #1d2b36); border-radius: 12px; background: #fff; font: 800 14px system-ui, sans-serif; padding: 8px 14px; cursor: pointer; box-shadow: 0 3px 0 var(--ink, #1d2b36); color: inherit; }
+.pc-btn.is-primary { background: var(--accent-2, #3fa7a0); color: #fff; }
+.pc-btn:active { translate: 0 2px; box-shadow: 0 1px 0 var(--ink, #1d2b36); }
+.rs-price-tip { margin: 0; padding: 5px 10px; border-radius: 10px; background: rgba(255,250,240,.92); border: 2px solid var(--ink, #1d2b36); font: 700 12px system-ui, sans-serif; color: var(--ink, #1d2b36); display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.rs-price-tip .px-ico { width: 18px; height: 18px; }
+.sg-tool:disabled { opacity: .4; cursor: default; }

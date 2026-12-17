@@ -18,6 +18,7 @@ const DEFINITIONS = {
   produce_stand: { footprint: { w: 2, d: 1 }, create: P.createProduceStand },
   trash_bin: { footprint: { w: 1, d: 1 }, create: P.createTrashBin },
   computer_desk: { footprint: { w: 1, d: 1 }, create: P.createComputerDesk },
+  cleaning_cart: { footprint: { w: 1, d: 1 }, create: P.createCleaningCart }, // feedback 2026-12-17
   // Decoración (Etapa 21.2). wall: se pega a la pared (no ocupa piso); outside: va en la banqueta.
   deco_monstera: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_monstera', 0x3f8f3a) },
   deco_nopal: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_nopal', 0x5a9a3a) },

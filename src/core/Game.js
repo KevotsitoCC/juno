@@ -50,6 +50,7 @@ import { NotebookProp } from '../ui/NotebookProp.js';
 import { SpillScrub } from '../cleaning/SpillScrub.js';
 import { ClearView } from '../cleaning/ClearView.js';
 import { CleanRun } from '../cleaning/CleanRun.js';
+import { TrashPick } from '../cleaning/TrashPick.js';
 import { Music } from '../audio/Music.js';
 import { WorldSounds } from '../audio/WorldSounds.js';
 import { setSfxEnabled } from '../audio/sfx.js';
@@ -157,7 +158,8 @@ export class Game {
     this.computer = new Computer({ game: this, canvas, root: uiRoot }); // Etapa 16: pedidos, banco, estantes y plano
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
     this.clearView = new ClearView(this); // nadie tapa la basura cuando la cámara va a verla
-    this.cleanRun = new CleanRun(this, uiRoot); // botón de escoba: el gatito va a limpiar contigo
+    this.trashPick = new TrashPick(this, canvas, uiRoot); // feedback 2026-12-17: minijuego de recoger la basura
+    this.cleanRun = new CleanRun(this, uiRoot); // carrito de limpieza: tocas una basura y el gatito va
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
     this.prota = new Prota(this); // el gatito del equipo: se ve en Mercado y Manage, saltando tras el mostrador
@@ -238,7 +240,8 @@ export class Game {
     this.prota.update(dt);
     this.truck.update(dt);
     this.clearView.update();
-    this.cleanRun.update();
+    this.trashPick.update(dt);
+    this.cleanRun.update(dt);
     this.eventSounds.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);

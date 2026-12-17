@@ -8,7 +8,9 @@ import { px } from '../ui/computer/osIcons.js';
  * Globito de la vista Reponer (Etapa 20.2), junto al dedo o al cursor:
  *  - picker(key):  "¿Qué va aquí?" — eliges qué producto va en esa repisa (los base y los que tengas
  *                  en la bodega, p. ej. lo que te vendió el agente). Lo que había regresa a la bodega.
- *  - price(id):    tocas la etiqueta de precio del estante y le subes o bajas el precio ahí mismo.
+ *  - price(id):    tocas la etiqueta de precio (tiene un lápiz en Reponer) y sale una TARJETA grande al centro
+ *                  (feedback 2026-12-17: "que cambiar el precio sea más claro"): precio, − / +, cuánto te cuesta,
+ *                  cuánto ganas por cada uno y un medidor de oferta / justo / caro con lo que harán los clientes.
  * Vive en document.body (no en #ui-root) para que el zoom de la interfaz en celular no lo descuadre.
  */
 export class ShelfPopup {
@@ -48,13 +50,16 @@ export class ShelfPopup {
   close() {
     if (!this.el.hidden) this.closedAt = performance.now();
     this.el.hidden = true;
+    this.el.classList.remove('is-card');
     this.mode = null;
   }
 
   _show(x, y) {
     SFX.click();
     this.el.hidden = false;
+    this.el.classList.toggle('is-card', this.mode === 'price');
     this._render();
+    if (this.mode === 'price') return void Object.assign(this.el.style, { left: '', top: '' }); // al centro (CSS)
     // Junto al punto tocado, sin salirse de la pantalla.
     const r = this.el.getBoundingClientRect();
     const left = Math.min(window.innerWidth - r.width - 8, Math.max(8, x - r.width / 2));
@@ -103,15 +108,36 @@ export class ShelfPopup {
     if (!p) return this.close();
     const cost = p.cost;
     const profit = p.price - cost;
+    const max = maxPrice(p);
+    const at = (v) => `${Math.round(((v - 1) / Math.max(1, max - 1)) * 100)}%`;
+    const mood = p.price > p.marketPrice ? 'high' : p.price < p.marketPrice ? 'low' : 'fair';
+    const say = {
+      high: 'Está <b>caro</b>: ganas más por cada uno, pero algunos clientes lo van a dejar.',
+      low: 'Está en <b>oferta</b>: se vende mejor, pero ganas menos por cada uno.',
+      fair: 'Es el <b>precio del mercado</b>: lo normal en la colonia.',
+    }[mood];
+    const dis = (d) => (p.price + d < 1 || p.price + d > max ? 'disabled' : '');
     this.el.innerHTML = `
-      <p class="sp-pop-title">${p.name}</p>
-      <div class="sp-pop-price">
-        <button type="button" data-step="-1" aria-label="Bajar precio" ${p.price <= 1 ? 'disabled' : ''}>−</button>
-        <strong class="${p.price > p.marketPrice ? 'is-high' : p.price < p.marketPrice ? 'is-low' : ''}">$${formatMoney(p.price)}</strong>
-        <button type="button" data-step="1" aria-label="Subir precio" ${p.price >= maxPrice(p) ? 'disabled' : ''}>+</button>
+      <header class="pc-head"><b>${p.name}</b><small>${p.unit}</small><button type="button" class="pc-x" data-close aria-label="Cerrar">✕</button></header>
+      <div class="pc-price">
+        <button type="button" data-step="-5" class="pc-small" ${dis(-5)}>−5</button>
+        <button type="button" data-step="-1" aria-label="Bajar precio" ${dis(-1)}>−</button>
+        <strong class="is-${mood}">$${formatMoney(p.price)}</strong>
+        <button type="button" data-step="1" aria-label="Subir precio" ${dis(1)}>+</button>
+        <button type="button" data-step="5" class="pc-small" ${dis(5)}>+5</button>
       </div>
-      <p class="sp-pop-hint">Mercado $${formatMoney(p.marketPrice)}${p.price !== p.marketPrice ? ' · <button type="button" class="sp-pop-link" data-reset>igualar</button>' : ''}</p>
-      <p class="sp-pop-profit ${profit < 0 ? 'is-loss' : ''}">Te cuesta $${formatMoney(cost)} · ganas ${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}</p>`;
+      <div class="pc-gauge" aria-hidden="true">
+        <i class="pc-zone is-low" style="width:${at(p.marketPrice)}"></i><i class="pc-zone is-high" style="left:${at(p.marketPrice)}"></i>
+        <s class="pc-mark" style="left:${at(p.marketPrice)}"></s><b class="pc-pin" style="left:${at(p.price)}"></b>
+      </div>
+      <div class="pc-scale"><span>Oferta</span><span>Mercado $${formatMoney(p.marketPrice)}</span><span>Caro</span></div>
+      <p class="pc-say is-${mood}">${say}</p>
+      <dl class="pc-math">
+        <div><dt>Te cuesta</dt><dd>$${formatMoney(cost)}</dd></div>
+        <div><dt>Lo vendes en</dt><dd>$${formatMoney(p.price)}</dd></div>
+        <div class="${profit < 0 ? 'is-loss' : 'is-gain'}"><dt>Ganas por cada uno</dt><dd>${profit >= 0 ? '+' : '−'}$${formatMoney(Math.abs(profit))}</dd></div>
+      </dl>
+      <footer class="pc-foot">${p.price !== p.marketPrice ? '<button type="button" class="pc-btn" data-reset>Precio del mercado</button>' : ''}<button type="button" class="pc-btn is-primary" data-close>Listo</button></footer>`;
   }
 
   _onClick(e) {
@@ -133,5 +159,6 @@ export class ShelfPopup {
       SFX.click();
     }
     if (e.target.closest('[data-reset]')) pricing.reset(this.productId);
+    if (e.target.closest('[data-close]')) this.close();
   }
 }

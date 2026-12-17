@@ -45,6 +45,7 @@ export class SignEditor {
           <button type="button" class="sg-tool" data-mode="stamp" title="Sellos"><b>★</b>Sellos</button>
           <div class="sg-group"><span>Tamaño</span><div class="se-sizes">${BRUSH_SIZES.map((sz, i) => `<button type="button" data-size="${sz}" aria-label="Tamaño ${i + 1}"><i style="--s:${5 + i * 6}px"></i></button>`).join('')}</div></div>
           <div class="sg-group sg-stamps"><span>Sello</span><div>${STAMPS.map((st) => `<button type="button" data-stamp="${st}">${st}</button>`).join('')}</div></div>
+          <button type="button" class="sg-tool sg-small se-undo" title="Deshacer (Ctrl+Z)" disabled><b>↶</b>Deshacer</button>
           <button type="button" class="sg-tool sg-small se-wipe"><b>⌫</b>Borrar dibujo</button>
         </aside>
         <main class="sg-stage">
@@ -121,11 +122,22 @@ export class SignEditor {
       this.brush.size = Number(b.dataset.size);
       this._renderTools();
     });
+    // Feedback 2026-12-17: "ponerle un control Z". Antes de cada trazo, sello o borrado se guarda cómo estaba.
+    this.history = [];
+    this.undoBtn = $('.se-undo');
+    this.undoBtn.addEventListener('click', () => this.undo());
+    window.addEventListener('keydown', (e) => {
+      if (this.el.hidden || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.closest?.('input, textarea')) return;
+      e.preventDefault();
+      this.undo();
+    });
     $('.se-wipe').addEventListener('click', () => {
+      this._snapshot();
       this.paintCtx.clearRect(0, 0, width, height);
       this._redraw();
     });
     $('.se-reset').addEventListener('click', () => {
+      this._snapshot();
       this._fillInputs(DEFAULT_SIGN);
       this.paintCtx.clearRect(0, 0, width, height);
       this._redraw();
@@ -141,6 +153,7 @@ export class SignEditor {
     this.view.addEventListener('pointerdown', (e) => {
       this.view.setPointerCapture(e.pointerId);
       last = pos(e);
+      this._snapshot(); // un trazo completo (hasta soltar) se deshace de un jalón
       if (this.brush.mode === 'stamp') {
         this._stamp(last);
         last = null; // un sello por clic
@@ -166,6 +179,8 @@ export class SignEditor {
     this._fillInputs(this.sign.options);
     this.paintCtx.clearRect(0, 0, this.paint.width, this.paint.height);
     this.paintCtx.drawImage(this.sign.paint, 0, 0);
+    this.history = [];
+    this._renderUndo();
     this.el.hidden = false;
     this._renderTools();
     this._redraw();
@@ -173,6 +188,27 @@ export class SignEditor {
 
   close() {
     this.el.hidden = true;
+  }
+
+  /** Guarda el dibujo como está (máx. 20 pasos atrás). */
+  _snapshot() {
+    const { width, height } = this.paint;
+    this.history.push(this.paintCtx.getImageData(0, 0, width, height));
+    if (this.history.length > 20) this.history.shift();
+    this._renderUndo();
+  }
+
+  /** Regresa el dibujo al paso anterior. */
+  undo() {
+    const img = this.history.pop();
+    if (!img) return;
+    this.paintCtx.putImageData(img, 0, 0);
+    this._renderUndo();
+    this._redraw();
+  }
+
+  _renderUndo() {
+    if (this.undoBtn) this.undoBtn.disabled = !this.history.length;
   }
 
   _fillInputs(o) {

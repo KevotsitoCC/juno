@@ -1,100 +1,161 @@
 import * as THREE from 'three';
-import { osIcon } from '../ui/computer/osIcons.js';
+import { drawOsIcon } from '../ui/computer/osIcons.js';
 import { SFX } from '../audio/sfx.js';
 
 /**
- * Limpiar sin entrar a la compu (feedback 2026-12-16).
+ * Limpiar con el gatito (feedback 2026-12-17, reemplaza al botón de escoba de la Etapa 22.2).
  *
- *  - Cuando hay basura, aparece un botón de ESCOBA a un lado de la pantalla (en la caja, en Reponer y en la calle).
- *  - Al tocarlo, la cámara sale a la vista de arriba (el Plano, sin su barra) y va a la basura más cercana.
- *    Tu gatito brinca desde la caja hasta ahí y barre mientras tú la limpias (arrastrar / tallar, como siempre).
- *  - Al limpiar una, la cámara va a la siguiente y el gatito la sigue. Cuando ya no hay, el gatito regresa
- *    a la caja y tú regresas a donde estabas. "Listo" (arriba a la izquierda) termina antes.
+ *  - A la derecha de la compu hay un CARRITO DE LIMPIEZA. Encima flota un globito con cuántas basuras hay.
+ *    Clic en el carrito (o en el botón "Limpiar" frente a la compu) = vista de arriba (el Plano, sin su barra).
+ *  - Arriba la basura se queda en el piso. Tocas una y el gatito sale RÁPIDO brincando hacia ella.
+ *  - Al llegar, la cámara se acerca, el gatito se esconde y juegas: basura = tocar las piezas (TrashPick),
+ *    charco = tallar con el trapo (SpillScrub).
+ *  - Al terminar, la cámara sube y el gatito regresa a su lugar (detrás del mostrador). Puedes tocar la
+ *    siguiente aunque él vaya de regreso. Cuando ya no hay, "¡Quedó limpio!" y regresas a la caja.
+ *    "Listo" (arriba a la izquierda) sale antes.
+ *  - En el Plano normal (desde la compu) también funciona: tocar una basura manda al gatito.
  */
-const VIEWS_WITH_BUTTON = new Set(['cashier', 'restock', 'market']);
-const STAND = 0.62; // m: el gatito se para detrás de la basura (visto desde la cámara)
+const STAND = 0.62; // m: el gatito se para junto a la basura, del lado contrario a la cámara
+const BUBBLE_Y = 1.42; // m: altura del globito sobre el carrito
 
 export class CleanRun {
   constructor(game, root) {
     this.game = game;
-    this.active = false;
-    this.returnTo = null;
-    this.current = null; // mesh de la basura o charco que se está limpiando
+    this.active = false; // entraste desde el carrito (al terminar regresas a la caja)
+    this.target = null; // basura o charco al que va / donde está el gatito
+    this.busy = false; // el gatito va en camino o estás en el minijuego
+    this.root = root;
 
-    this.button = document.createElement('button');
-    this.button.type = 'button';
-    this.button.className = 'hud-broom';
-    this.button.hidden = true;
-    this.button.title = 'Limpiar la basura';
-    this.button.innerHTML = `${osIcon('broom')}<b></b>`;
-    this.button.addEventListener('click', () => this.start());
-    root.appendChild(this.button);
+    // Globito sobre el carrito: escoba + número de basuras (se dibuja en un canvas chiquito).
+    this.bubbleCanvas = document.createElement('canvas');
+    this.bubbleCanvas.width = 96;
+    this.bubbleCanvas.height = 64;
+    this.bubbleTex = new THREE.CanvasTexture(this.bubbleCanvas);
+    this.bubbleTex.colorSpace = THREE.SRGBColorSpace;
+    this.bubbleTex.magFilter = THREE.NearestFilter;
+    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.bubbleTex, depthTest: false, transparent: true }));
+    this.bubble.scale.set(0.42, 0.28, 1);
+    this.bubble.renderOrder = 12;
+    this.bubble.visible = false;
+    this.bubble.raycast = () => {};
+    game.world.add(this.bubble);
+    this._t = 0;
 
-    const refresh = () => this._refreshButton();
-    for (const ev of ['trash:changed', 'view:changed', 'computer:open', 'computer:close', 'tutorial:changed']) game.events.on(ev, refresh);
-    game.events.on('trash:changed', () => this.active && this._next());
+    const refresh = () => this._refreshBubble();
+    for (const ev of ['trash:changed', 'view:changed', 'computer:open', 'computer:close']) game.events.on(ev, refresh);
+    game.events.on('clean:minigameEnd', () => this._afterMinigame());
     game.events.on('view:changed', ({ view }) => {
-      if (this.active && view?.id !== 'manage') this._end(false);
+      if (view?.id !== 'manage') this._end();
     });
+    refresh();
   }
 
-  _refreshButton() {
-    const g = this.game;
-    const n = g.trash.count;
-    const show = n > 0 && !this.active && VIEWS_WITH_BUTTON.has(g.views.current?.id) && !g.computer?.isOpen && !g.hud?.tutorial?.active && !g.spillScrub?.active;
-    this.button.hidden = !show;
-    this.button.querySelector('b').textContent = n;
+  /** El carrito de limpieza (mueble fijo junto a la compu). */
+  get cart() {
+    return this.game.furniture.items.get('clean-cart')?.object ?? null;
   }
 
-  /** Si terminó de tallar un charco (o lo dejó), sigue con la siguiente basura. */
-  update() {
-    if (!this.active || this.game.spillScrub.active || this.game.cameraRig.isMoving) return;
-    const all = [...this.game.trash.pieces, ...this.game.trash.spills.map((s) => s.mesh)];
-    if (!all.includes(this.current) || !all.length) {
-      this.current = null;
-      this._next();
-    }
+  get count() {
+    return this.game.trash.count;
   }
 
+  _refreshBubble() {
+    const n = this.count;
+    const cart = this.cart;
+    this.bubble.visible = !!cart && n > 0 && this.game.views.current?.id === 'cashier' && !this.game.computer?.isOpen;
+    if (!this.bubble.visible) return;
+    const c = new THREE.Box3().setFromObject(cart).getCenter(new THREE.Vector3());
+    this.bubble.position.set(c.x, BUBBLE_Y, c.z);
+    const x = this.bubbleCanvas.getContext('2d');
+    x.clearRect(0, 0, 96, 64);
+    x.fillStyle = '#ffd24a';
+    x.strokeStyle = '#1d2b36';
+    x.lineWidth = 4;
+    x.beginPath();
+    x.roundRect(4, 4, 88, 44, 12);
+    x.fill();
+    x.stroke();
+    x.beginPath(); // piquito hacia el carrito
+    x.moveTo(40, 48); x.lineTo(48, 60); x.lineTo(56, 48);
+    x.fill();
+    x.stroke();
+    x.fillRect(41, 44, 14, 6);
+    drawOsIcon(x, 'broom', 10, 10, 2);
+    x.fillStyle = '#1d2b36';
+    x.font = '900 28px system-ui, sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText(String(n), 66, 27);
+    this.bubbleTex.needsUpdate = true;
+  }
+
+  /** ¿El puntero está sobre el carrito? (Computer lo usa en la vista de la compu). */
+  hitsCart(raycaster) {
+    const cart = this.cart;
+    return !!cart && raycaster.intersectObject(cart, true).length > 0;
+  }
+
+  /** Entra a limpiar desde el carrito: vista de arriba. */
   start() {
     const g = this.game;
-    if (this.active || !g.trash.count) return;
-    SFX.click();
-    this.active = true;
-    this.returnTo = g.views.current?.id === 'market' ? 'market' : 'cashier';
-    document.getElementById('ui-root')?.classList.add('is-cleaning');
-    this._refreshButton();
-    g.views.switchTo('manage');
-    setTimeout(() => this.active && this._next(), 350);
-  }
-
-  /** Lleva la cámara y al gatito a la basura más cercana a donde está la cámara. */
-  _next() {
-    const g = this.game;
-    if (g.spillScrub.active) return; // termina de tallar primero (al soltar el trapo se vuelve a llamar)
-    const items = [...g.trash.pieces, ...g.trash.spills.map((s) => s.mesh)];
-    if (!items.length) {
-      if (!this._finishing) this._done();
+    if (this.active) return;
+    if (!this.count) {
+      g.hud.notices.toast('Todo está limpio. Cuando caiga basura, ven al carrito.');
       return;
     }
-    const view = g.views.current;
-    if (view?.id !== 'manage') return;
-    const o = view.orbit;
-    const from = new THREE.Vector3(o.toTx, 0, o.toTz);
-    items.sort((a, b) => a.position.distanceToSquared(from) - b.position.distanceToSquared(from));
-    const target = items[0];
-    if (target === this.current) return;
-    this.current = target;
-    const spill = g.trash.spills.find((s) => s.mesh === target);
-    // La cámara se centra en la basura y se acerca un poco.
-    o.toTx = target.position.x;
-    o.toTz = target.position.z;
-    o.toDist = Math.min(o.toDist, 9);
-    // El gatito se para detrás de la basura, del lado contrario a la cámara (así no la tapa).
+    SFX.click();
+    this.active = true;
+    document.getElementById('ui-root')?.classList.add('is-cleaning');
+    g.views.switchTo('manage');
+    setTimeout(() => this.active && g.hud.notices.toast('Toca una basura: tu gatito va a limpiarla.'), 450);
+  }
+
+  /** Tocaste una basura (o un charco): el gatito va rápido hacia ella. */
+  request(mesh) {
+    const g = this.game;
+    if (this.busy || g.spillScrub.active || g.trashPick.active || g.views.current?.id !== 'manage') return;
+    this.target = mesh;
+    this.busy = true;
+    SFX.click();
     const cam = g.cameraRig.camera.position;
-    const dir = new THREE.Vector3(target.position.x - cam.x, 0, target.position.z - cam.z).normalize();
-    g.prota.goTo(this._standPoint(target.position, dir), target.position);
-    if (spill) setTimeout(() => this.active && this.current === target && !g.spillScrub.active && g.spillScrub.start(spill), 700);
+    const dir = new THREE.Vector3(mesh.position.x - cam.x, 0, mesh.position.z - cam.z).normalize();
+    g.prota.goTo(this._standPoint(mesh.position, dir), mesh.position, { fast: true, onArrive: () => this._arrived() });
+  }
+
+  /** Llegó: se esconde y empieza el minijuego. */
+  _arrived() {
+    const g = this.game;
+    const mesh = this.target;
+    if (g.views.current?.id !== 'manage' || !mesh) return this._release();
+    const spill = g.trash.spills.find((s) => s.mesh === mesh);
+    const piece = g.trash.pieces.includes(mesh);
+    if (!spill && !piece) return this._release(true); // ya no está (la limpió otra cosa)
+    g.prota.stopSweep();
+    g.prota.hidden = true;
+    g.prota.group.visible = false; // ya, para que la cámara no lo cuente como estorbo
+    if (spill) g.spillScrub.start(spill);
+    else g.trashPick.start(mesh);
+  }
+
+  /** Terminó (o dejó) el minijuego: el gatito reaparece y regresa a su lugar. */
+  _afterMinigame() {
+    if (!this.busy) return;
+    this._release(true);
+    if (this.active && !this.count) {
+      this.game.hud.notices.toast('¡Quedó limpio!');
+      SFX.sparkle();
+      clearTimeout(this._doneTimer);
+      this._doneTimer = setTimeout(() => this.active && !this.count && this.finish(), 1400);
+    }
+  }
+
+  _release(goHome = false) {
+    const p = this.game.prota;
+    this.busy = false;
+    this.target = null;
+    p.hidden = false;
+    p.stopSweep();
+    if (goHome) p.goHome({ fast: true });
   }
 
   /** Lugar libre para pararse junto a la basura: detrás (visto desde la cámara) o a los lados. */
@@ -110,32 +171,30 @@ export class CleanRun {
     return at.clone().addScaledVector(dir, STAND);
   }
 
-  _done() {
-    this._finishing = true;
-    this.game.hud.notices.toast('¡Quedó limpio!');
-    SFX.sparkle?.();
-    this.game.prota.stopSweep();
-    setTimeout(() => this.active && this.finish(), 900);
-  }
-
-  /** "Listo": el gatito regresa a la caja y tú a donde estabas. */
+  /** "Listo": regresas a la caja (el gatito ya está en su lugar: la cámara es sus ojos). */
   finish() {
     if (!this.active) return;
-    const back = this.returnTo;
-    this._end(true);
-    this.game.views.switchTo(back);
+    this._end();
+    this.game.views.switchTo('cashier');
   }
 
   _end() {
+    clearTimeout(this._doneTimer);
+    const wasActive = this.active;
     this.active = false;
-    this._finishing = false;
-    this.current = null;
-    this.game.spillScrub.stop(true);
-    this.game.prota.stopSweep();
-    // En primera persona la cámara es sus ojos: regresa a la caja de una vez; en la calle se ve llegar brincando.
-    this.game.prota.goHome();
-    if (this.returnTo !== 'market') this.game.prota.resetHome();
+    if (this.busy) {
+      this.game.spillScrub.stop(true);
+      this.game.trashPick.stop(true);
+      this._release();
+    }
+    if (wasActive || this.game.prota.away) this.game.prota.resetHome();
     document.getElementById('ui-root')?.classList.remove('is-cleaning');
-    this._refreshButton();
+    this._refreshBubble();
+  }
+
+  update(dt = 0) {
+    if (!this.bubble.visible) return;
+    this._t += dt;
+    this.bubble.position.y = BUBBLE_Y + Math.abs(Math.sin(this._t * 3)) * 0.06;
   }
 }

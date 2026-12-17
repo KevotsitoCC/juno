@@ -67,7 +67,8 @@ export class StockInput {
   }
 
   _trashAt() {
-    return this.raycaster.intersectObjects(this.game.trash.group.children, false).find((h) => h.object.userData.isTrash)?.object ?? null;
+    const o = this.raycaster.intersectObjects(this.game.trash.group.children, false).find((h) => h.object.userData.isTrash)?.object;
+    return o ? (o.userData.trash ?? o) : null; // el área de clic apunta a su basura
   }
 
   _setPointer(e) {
@@ -102,9 +103,8 @@ export class StockInput {
     if (this.game.buildMode?.active) return;
     this._setPointer(e);
     if (view === 'manage') {
-      const trash = this._trashAt();
-      if (trash && e.buttons & 1) this.game.trash.clean(trash); // barrer con el botón presionado
-      if (trash) return void (this.canvas.style.cursor = 'crosshair');
+      // Feedback 2026-12-17: ya no se barre con el cursor; un clic manda al gatito (CleanRun.request).
+      if (this._trashAt()) return void (this.canvas.style.cursor = CURSORS.point);
     }
     const over = view === 'market' ? this._crateAt() : this._furnitureAt();
     this.canvas.style.cursor = over ? CURSORS.point : '';
@@ -120,7 +120,7 @@ export class StockInput {
     } else if (view === 'manage') {
       this._setPointer(e);
       const trash = this._trashAt();
-      if (trash) return void this.game.trash.clean(trash);
+      if (trash) return void this.game.cleanRun.request(trash);
       this.select(this._furnitureAt());
     }
   }

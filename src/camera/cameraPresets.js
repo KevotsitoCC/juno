@@ -27,7 +27,7 @@ export const CAMERA_PRESETS = {
 export const CASHIER_LOOKS = [
   { id: 'counter', label: 'Mostrador', position: CASHIER_EYE, target: [3.0, 0.85, 1.0], fov: 62 },
   // Etapa 16: a la derecha del cajero (−Z), el escritorio con la computadora.
-  { id: 'computer', label: 'Computadora', position: [5.9, 1.72, 0.55], target: [5.95, 1.0, -1.0], fov: 58 },
+  { id: 'computer', label: 'Computadora', position: [5.9, 1.72, 0.55], target: [6.25, 1.0, -1.0], fov: 58 }, // feedback 2026-12-17: un poco a la derecha, para ver también el carrito de limpieza
   // Al voltear, el cajero da medio paso hacia el mostrador para ver mejor el mueble.
   { id: 'prep', label: 'Microondas, cafetera y garrafón', position: [5.45, 1.8, 1.0], target: [9.0, 0.9, 1.0], fov: 60 },
 ];

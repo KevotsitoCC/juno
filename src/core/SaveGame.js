@@ -1,4 +1,5 @@
 import { DAY_CONFIG } from '../data/gameConfig.js';
+import { ModelLibrary } from '../world/models/ModelLibrary.js';
 import { COST_RATIO } from '../data/products.js';
 
 // Etapa 20 (progresión): partidas nuevas en otra llave; las de antes ya no se cargan (empiezan de cero).
@@ -45,6 +46,22 @@ export class SaveGame {
     });
     for (const [id, [col, row, rot, type, products]] of Object.entries(data.furniture ?? {})) {
       if (!baseIds.has(id) && type) interior.push({ id, type, col, row, rot, products: products ?? [] });
+    }
+    // Feedback 2026-12-17: en una partida vieja, si ya pusiste algo donde va el carrito de limpieza, el carrito
+    // busca otra celda libre junto a la caja (y si no hay, se queda en la que encuentre libre más cerca).
+    const cart = interior.find((it) => it.id === 'clean-cart');
+    if (cart && !data.furniture?.['clean-cart']) {
+      const taken = (c, r) =>
+        interior.some((it) => {
+          if (it === cart || ModelLibrary.isWall(it.type)) return false;
+          const f = ModelLibrary.footprint(it.type);
+          const [w, d] = it.rot % 2 ? [f.d, f.w] : [f.w, f.d];
+          return c >= it.col && c < it.col + w && r >= it.row && r < it.row + d;
+        });
+      const spots = [[14, 4], [14, 3], [13, 3], [14, 8], [14, 9], [14, 2], [13, 2]];
+      const spot = spots.find(([c, r]) => !taken(c, r));
+      if (spot) [cart.col, cart.row] = spot;
+      else interior.splice(interior.indexOf(cart), 1);
     }
     return { interior, exterior: base.exterior };
   }

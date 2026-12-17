@@ -712,6 +712,13 @@ export class Checkout {
     this._emit();
   }
 
+  /** Feedback 2026-12-17: regresa al cajón solo la última moneda o billete que agarraste. */
+  undoHand() {
+    if (this.phase !== 'paying' || !this.hand.length) return;
+    this.hand.pop();
+    this._emit();
+  }
+
   clearHand() {
     this.hand = [];
     this._emit();

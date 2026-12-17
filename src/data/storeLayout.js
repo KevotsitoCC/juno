@@ -13,7 +13,7 @@
  * Lo demás se compra en la app "MueblesYa" (data/catalog.js). INITIAL_LAYOUT se queda como referencia
  * de una tienda completa (y para pruebas).
  */
-export const BASE_IDS = ['counter', 'back-counter', 'desk'];
+export const BASE_IDS = ['counter', 'back-counter', 'desk', 'clean-cart'];
 
 export const INITIAL_LAYOUT = {
   interior: [
@@ -39,6 +39,8 @@ export const INITIAL_LAYOUT = {
     { id: 'back-counter', type: 'back_counter', col: 14, row: 5, rot: 3 },
     // Etapa 16: computadora a la derecha del cajero (pedidos, banco, estantes, plano). Mira al cajero (+Z).
     { id: 'desk', type: 'computer_desk', col: 13, row: 4, rot: 0 },
+    // Feedback 2026-12-17: carrito de limpieza a la derecha de la compu (clic = limpiar).
+    { id: 'clean-cart', type: 'cleaning_cart', col: 14, row: 4, rot: 0 },
     { id: 'trash-1', type: 'trash_bin', col: 12, row: 10, rot: 0 },
   ],
   exterior: [

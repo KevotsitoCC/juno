@@ -13,14 +13,18 @@ import { TRASH_CONFIG } from '../data/gameConfig.js';
  * Geometrías y materiales compartidos: cada pieza es una malla pequeña (hay pocas).
  * Eventos: 'trash:changed' { count }
  */
+// Feedback 2026-12-17: "la basura hay que hacerla más grande": todo mide 1.6× y el clic tiene un área aún mayor.
 const KINDS = [
-  { geo: new THREE.IcosahedronGeometry(0.1, 0), color: 0xf2efe6, y: 0.085 }, // papel hecho bola
-  { geo: new THREE.CylinderGeometry(0.055, 0.055, 0.19, 8), color: 0xd8432f, y: 0.055, lying: true }, // lata
-  { geo: new THREE.BoxGeometry(0.26, 0.02, 0.16), color: 0xffb21c, y: 0.012 }, // envoltura
-  { geo: new THREE.BoxGeometry(0.17, 0.016, 0.17), color: 0x9bd35a, y: 0.01 }, // cáscara
+  { geo: new THREE.IcosahedronGeometry(0.16, 0), color: 0xf2efe6, y: 0.135 }, // papel hecho bola
+  { geo: new THREE.CylinderGeometry(0.088, 0.088, 0.3, 8), color: 0xd8432f, y: 0.088, lying: true }, // lata
+  { geo: new THREE.BoxGeometry(0.42, 0.03, 0.26), color: 0xffb21c, y: 0.018 }, // envoltura
+  { geo: new THREE.BoxGeometry(0.27, 0.024, 0.27), color: 0x9bd35a, y: 0.014 }, // cáscara
 ];
+/** Área de clic de cada basura (invisible, más grande que la pieza): así se le atina fácil. */
+const HIT_GEO = new THREE.SphereGeometry(0.42, 8, 6);
+const HIT_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const MATERIALS = KINDS.map((k) => new THREE.MeshStandardMaterial({ color: k.color, roughness: 0.7, flatShading: true, emissive: k.color, emissiveIntensity: 0.12 }));
-const SMUDGE_GEO = new THREE.CircleGeometry(0.2, 12).rotateX(-Math.PI / 2);
+const SMUDGE_GEO = new THREE.CircleGeometry(0.32, 12).rotateX(-Math.PI / 2);
 const SMUDGE_MAT = new THREE.MeshBasicMaterial({ color: 0x2a2018, transparent: true, opacity: 0.32, depthWrite: false });
 
 /** Líquidos: color, brillo y cuánto se tarda en tallar (más espeso = más pasadas). */
@@ -85,7 +89,7 @@ export class Trash {
 
   _marker(kind, x, z, owner) {
     const m = new THREE.Sprite(markers()[kind]);
-    m.scale.setScalar(0.9);
+    m.scale.setScalar(1.15);
     m.position.set(x, this.floorY + 0.95, z);
     m.renderOrder = 10;
     m.raycast = () => {}; // solo se ve: los clics van a la basura de abajo
@@ -114,6 +118,12 @@ export class Trash {
     if (k.lying) mesh.rotation.z = Math.PI / 2;
     mesh.castShadow = true;
     mesh.userData.isTrash = true;
+    const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
+    hit.userData.isTrash = true;
+    hit.userData.trash = mesh; // el clic en el área cuenta como clic en la basura
+    hit.position.set(mesh.position.x, this.floorY + 0.15, mesh.position.z);
+    mesh.userData.hit = hit;
+    this.group.add(hit);
     const smudge = new THREE.Mesh(SMUDGE_GEO, SMUDGE_MAT);
     smudge.position.set(mesh.position.x, this.floorY + 0.004, mesh.position.z);
     smudge.renderOrder = 1;
@@ -215,6 +225,7 @@ export class Trash {
     if (i === -1) return false;
     this.pieces.splice(i, 1);
     mesh.userData.isTrash = false;
+    mesh.userData.hit?.removeFromParent();
     mesh.userData.smudge?.removeFromParent();
     mesh.userData.marker?.removeFromParent();
     this._shrinking.push({ mesh, t: 0 });
@@ -225,6 +236,7 @@ export class Trash {
   clear() {
     this.pieces.forEach((m) => {
       m.removeFromParent();
+      m.userData.hit?.removeFromParent();
       m.userData.smudge?.removeFromParent();
     });
     this.markers.clear();
@@ -310,4 +322,18 @@ function drawPuddle(ctx, kind, seed) {
   ctx.beginPath();
   ctx.ellipse(R * 0.42, R * 0.4, R * 0.08, R * 0.035, -0.5, 0, Math.PI * 2);
   ctx.fill();
+}
+
+/**
+ * Una pieza de basura suelta (para el minijuego de recoger, TrashPick.js). Comparte geometría y material.
+ * @param {number} [i] tipo (0 papel, 1 lata, 2 envoltura, 3 cáscara); al azar si no se da
+ */
+export function makeTrashPiece(i = Math.floor(Math.random() * KINDS.length)) {
+  const k = KINDS[i];
+  const mesh = new THREE.Mesh(k.geo, MATERIALS[i]);
+  mesh.rotation.y = Math.random() * Math.PI * 2;
+  if (k.lying) mesh.rotation.z = Math.PI / 2;
+  mesh.castShadow = true;
+  mesh.userData.restY = k.y;
+  return mesh;
 }

@@ -30,6 +30,8 @@ const JUMP_H = 0.3;
 const HOP = 1.3; // m que avanza en cada brinco cuando va a algún lado
 const HOP_H = 0.42;
 const HOP_OVER = 2.25; // brincote por encima de un mueble
+const FAST = 1.8; // feedback 2026-12-17: a limpiar va rápido (el tiempo de su animación corre 1.8×)
+const HOP_FAST = 1.9; // y da brincos más largos
 const _box = new THREE.Box3();
 const _ray = new THREE.Ray();
 const _hit = new THREE.Vector3();
@@ -89,6 +91,9 @@ export class Prota {
     // Viajes (limpiar).
     this.home = new THREE.Vector3(CASHIER_SPOT[0], CASHIER_SPOT[1], CASHIER_SPOT[2]);
     this.goal = null; // a dónde va brincando
+    this.fast = false; // de prisa (a limpiar y de regreso)
+    this.hidden = false; // escondido mientras el jugador hace el minijuego de limpiar
+    this.onArrive = null;
     this.sweepTarget = null; // qué barre al llegar
     this.hop = null; // { from, to, h }
     this.broom = makeBroom();
@@ -99,22 +104,30 @@ export class Prota {
     game.world.add(this.group);
   }
 
-  /** Va brincando hasta un punto del piso; al llegar barre `sweepAt` (si se da). */
-  goTo(point, sweepAt = null) {
+  /**
+   * Va brincando hasta un punto del piso; al llegar barre `sweepAt` (si se da).
+   * fast: brincos largos y rápidos. onArrive: se llama al llegar.
+   */
+  goTo(point, sweepAt = null, { fast = false, onArrive = null } = {}) {
     this.goal = new THREE.Vector3(point.x, this.home.y, point.z);
     this.sweepTarget = sweepAt ? sweepAt.clone() : null;
+    this.fast = fast;
+    this.onArrive = onArrive;
     if (this.phase === 'sweep') this._next('rest');
     this.restFor = Math.min(this.restFor, 0.1);
   }
 
   /** Regresa a la caja brincando. */
-  goHome() {
-    this.goTo(this.home);
+  goHome(opts) {
+    this.goTo(this.home, null, opts);
   }
 
   /** De regreso a la caja al instante (al cambiar a primera persona: la cámara es sus ojos). */
   resetHome() {
     this.goal = null;
+    this.fast = false;
+    this.onArrive = null;
+    this.hidden = false;
     this.sweepTarget = null;
     this.hop = null;
     this.group.position.copy(this.home);
@@ -132,9 +145,9 @@ export class Prota {
     const view = this.game.views.current?.id;
     const cam = this.game.cameraRig.camera.position;
     const near = cam.distanceTo(this._v.set(this.group.position.x, 1.0, this.group.position.z)) < HIDE_NEAR;
-    this.group.visible = THIRD_PERSON.has(view) && !near;
-    if (!this.group.visible) return;
-    this._animate(Math.min(dt, 0.05));
+    this.group.visible = THIRD_PERSON.has(view) && !near && !this.hidden;
+    if (!this.group.visible && !(this.goal && THIRD_PERSON.has(view))) return; // de viaje sigue aunque no se vea
+    this._animate(Math.min(dt, 0.05) * (this.fast && (this.goal || this.hop) ? FAST : 1));
   }
 
   _animate(dt) {
@@ -219,7 +232,8 @@ export class Prota {
     const from = this.group.position.clone();
     const d = from.distanceTo(this.goal);
     if (d < 0.05) return;
-    const to = d <= HOP ? this.goal.clone() : from.clone().lerp(this.goal, HOP / d);
+    const hop = this.fast ? HOP_FAST : HOP;
+    const to = d <= hop ? this.goal.clone() : from.clone().lerp(this.goal, hop / d);
     _ray.set(this._v.set(from.x, 0.6, from.z), to.clone().setY(0.6).sub(this._v).normalize());
     const len = from.distanceTo(to);
     let over = false;
@@ -236,6 +250,10 @@ export class Prota {
 
   _arrive() {
     this.goal = null;
+    this.fast = false;
+    const cb = this.onArrive;
+    this.onArrive = null;
+    if (cb) queueMicrotask(cb);
     if (this.sweepTarget) {
       const t = this.sweepTarget;
       this.group.rotation.y = Math.atan2(t.x - this.group.position.x, t.z - this.group.position.z);
