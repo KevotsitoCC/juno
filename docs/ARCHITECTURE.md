@@ -857,3 +857,17 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   - **Mascotas**: shiba de cabezota con ojitos cerrados, cejitas y cola enroscada de lado; gatito de cabezota con ojos grandes, bigotes y cola de punta blanca; perico al 140 % con percha gruesa; pecera grande sobre un banquito bajo (el pez nada en un círculo más amplio en `Pets.js`).
   - Revisión: `staff_kit.py -- <out> <dir> pets` (lado a lado con la guía) y `... ride` (ajolote en la moto).
 - **v8.1**: cola del shiba que se asoma por un lado de la cabeza, perico con ojitos cerrados de gusto y cola que cuelga de la percha, pecera con agua más clara (pez naranja) y orilla de vidrio. La moto con el ajolote se probó andando por la calle.
+
+### Rep 25 y rep 40 (2026-12-18) — maquinitas con niños y domicilio por teléfono
+- **Maquinitas** (`story/Arcades.js`, modelos en `tools/blender/arcade_kit.py` → `public/models/world/arcade_kit.glb`, que se carga en el mismo mapa que el kit de muebles):
+  - Hay dos: `arcade_lucha` ($650), roja, con palanca y botones, y `arcade_turbo` ($1000), azul, con volante.
+  - Se compran en MueblesYa → Decoración. Se desbloquean con reputación 25 (`minRep`) y hay una de cada una.
+  - No cuentan como adorno. Llegan mañana en caja y se ponen solas en sus lugares fijos de la banqueta (`EXTERIOR_SLOTS` con `arcade`, en la esquina derecha, lejos de las cajas del mayorista).
+  - Con la tienda abierta, a cada maquinita libre llega un niño cada `ARCADE_CONFIG.machines[tipo].every` minutos de juego. El niño es el mismo frijolito de los clientes, más chico y con la gorra roja `kid_cap` pegada al hueso Head.
+  - Cada niño juega y echa de 1 a 3 fichas de $5. Lo juntado se guarda en `wallet.today.arcade` y se cobra **al cierre** (`Ledger.closeDay` → `Arcades.payout`, que cobra solo lo que falta para no cobrar doble). El ticket lo muestra como "+ Maquinitas" y suma a la ganancia del día.
+- **Domicilio por teléfono** (`story/DeliveryPhone.js`):
+  - Hay un teléfono rojo en la esquina izquierda del escritorio de la compu (`desk_phone` + `desk_phone_handset`). Se ve solo con el repartidor contratado.
+  - Cuando toca un domicilio, en vez de salir solo, suena: la bocina brinca, se oye `SFX.phoneRing` y aparece el botón "Contestar". Si nadie contesta en `ringFor` s, se pierde el pedido (−1 de reputación).
+  - Al contestar se abre la caja de cartón con la lista del pedido (2–3 productos de tus estantes; a veces piden algo que no tienes). Tocas tu mercancía para meterla, y sale del estante; la tocas en la caja para regresarla.
+  - "Enviar" manda la moto (`Staff._sendMoto`). Al regresar se cobra lo empacado + envío, y + propina ($10 y +0.5 de reputación) si iba completo. También se puede mandar incompleto.
+  - Si se acaba el día sin mandarlo, se cancela (−1 de reputación) y lo empacado regresa a su estante.

@@ -2057,3 +2057,56 @@ img, svg { -webkit-user-drag: none; }
 .mp-keys button:active, .mp-same:active { transform: translateY(2px); box-shadow: none; }
 .mp-keys .is-ok { background: #5ccf86; }
 .mp-same { font-size: 12px; background: #fff7c2; }
+
+/* ---------------------------------------------------------------- Domicilio por teléfono (rep 40, story/DeliveryPhone.js) */
+.hud-phone {
+  position: absolute; top: 120px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  border: 3px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-weight: 900; font-size: 15px;
+  padding: 6px 16px 6px 8px; border-radius: 999px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; z-index: 6;
+}
+.hud-phone[hidden] { display: none; }
+.hud-phone > :first-child { width: 28px; height: 28px; }
+.hud-phone.is-ringing { background: var(--gold); animation: phone-ring 1.2s ease-in-out infinite; }
+@keyframes phone-ring {
+  0%, 40%, 100% { transform: translateX(-50%) rotate(0); }
+  5%, 15%, 25%, 35% { transform: translateX(-50%) rotate(-7deg); }
+  10%, 20%, 30% { transform: translateX(-50%) rotate(7deg); }
+}
+.hud-delivery {
+  position: absolute; left: 0; right: 0; margin: 0 auto; top: 70px; z-index: 7;
+  width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column;
+  border-top: 6px solid #c98b4a;
+}
+.hud-delivery h2 { display: flex; align-items: center; gap: 8px; }
+.hud-delivery h2 > * { width: 26px; height: 26px; }
+.dl-body { display: grid; grid-template-columns: minmax(220px, 1fr) 1.3fr; gap: 14px; min-height: 0; overflow: auto; margin-top: 8px; padding-top: 18px; }
+.dl-list { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 4px; }
+.dl-list li { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid #e6dcc6; border-radius: 10px; padding: 4px 8px; }
+.dl-list li > :first-child { width: 22px; height: 22px; flex: none; }
+.dl-list li b { flex: 1; }
+.dl-list li span { font-weight: 900; }
+.dl-list li em { font-style: normal; color: #2e8f5a; font-weight: 900; }
+.dl-list li.is-done { border-color: #5ccf86; background: #effbf3; }
+.dl-box { position: relative; background: linear-gradient(#d9a868, #c28a4c); border: 3px solid #7a5230; border-radius: 6px; min-height: 120px; padding: 26px 10px 10px; }
+.dl-flaps { position: absolute; left: -3px; right: -3px; top: -18px; height: 20px; display: flex; justify-content: space-between; }
+.dl-flaps::before, .dl-flaps::after { content: ''; width: 46%; height: 100%; background: #e6b97a; border: 3px solid #7a5230; border-radius: 4px 4px 0 0; }
+.dl-flaps::before { transform: skewX(-18deg); transform-origin: bottom right; }
+.dl-flaps::after { transform: skewX(18deg); transform-origin: bottom left; }
+.dl-box::after { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 22px; transform: translateX(-50%); background: rgba(255, 240, 200, 0.35); pointer-events: none; }
+.dl-in { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.dl-item { width: 40px; height: 40px; border: 2px solid #7a5230; background: #fff8ea; border-radius: 8px; cursor: pointer; padding: 5px; }
+.dl-item > * { width: 100%; height: 100%; }
+.dl-item:hover { transform: translateY(-2px); background: #fff; }
+.dl-empty { margin: 14px 0; text-align: center; color: #5a3a1c; font-weight: 700; }
+.dl-stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; align-content: start; }
+.dl-prod { display: grid; justify-items: center; gap: 2px; border: 2px solid #e6dcc6; background: #fff; border-radius: 12px; padding: 6px 4px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
+.dl-prod > :first-child { width: 26px; height: 26px; }
+.dl-prod small { font-weight: 900; color: var(--ink-soft); }
+.dl-prod.is-want { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.dl-prod:hover:not(:disabled) { transform: translateY(-2px); }
+.dl-prod:disabled { opacity: 0.45; cursor: default; }
+.dl-msg { min-height: 18px; margin: 8px 0 0; color: var(--accent); font-weight: 800; text-align: center; }
+.dl-msg.is-shake { animation: dl-shake 0.35s; }
+@keyframes dl-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.dl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+@media (max-width: 620px) { .dl-body { grid-template-columns: 1fr; } }

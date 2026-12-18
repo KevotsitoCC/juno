@@ -121,7 +121,8 @@ export class Ledger {
       exact: s.exact ?? 0,
       waste: s.waste ?? 0,
       bills,
-      profit: gross - s.overLoss + s.shortGain - (s.waste ?? 0) - bills,
+      arcade: g.wallet.today.arcade ?? 0,
+      profit: gross - s.overLoss + s.shortGain - (s.waste ?? 0) - bills + (g.wallet.today.arcade ?? 0),
       margin: sales ? Math.round((gross / sales) * 100) : 0,
       income,
       spent,
@@ -169,6 +170,7 @@ export class Ledger {
       this.unlock('gasto_fijo');
       this.events.emit('bill:paid', { amount: bill.total, fridges: bill.fridges });
     }
+    g.arcades?.payout(); // maquinitas: lo que juntaron hoy entra a la caja al cierre
     const r = this.report();
     r.goals = this.goalStatus(r).map(({ id, text, done }) => ({ id, text, done }));
     this.history = this.history.filter((h) => h.day !== r.day);

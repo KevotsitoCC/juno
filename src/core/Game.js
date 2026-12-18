@@ -60,6 +60,8 @@ import { Weather } from '../world/Weather.js';
 import { Visitors } from '../story/Visitors.js';
 import { Staff } from '../story/Staff.js';
 import { Pets } from '../story/Pets.js';
+import { Arcades } from '../story/Arcades.js';
+import { DeliveryPhone } from '../story/DeliveryPhone.js';
 import { ManualPrice } from '../ui/ManualPrice.js';
 import { WorldSounds } from '../audio/WorldSounds.js';
 import { setSfxEnabled } from '../audio/sfx.js';
@@ -177,6 +179,8 @@ export class Game {
     this.visitors = new Visitors(this, canvas); // Etapa 25: perrito, ovni y alien
     this.staff = new Staff(this); // Etapa 26: empleados
     this.pets = new Pets(this); // feedback 2026-12-18: mascotas
+    this.arcades = new Arcades(this); // rep 25: maquinitas de la banqueta con niños
+    this.deliveryPhone = new DeliveryPhone(this, canvas, uiRoot); // rep 40: pedidos a domicilio por teléfono
     this.manualPrice = new ManualPrice(uiRoot, this); // feedback 2026-12-18: en el apagón se cobra a mano
     this.specials = new Specials(this, canvas); // Etapa 24: ratero, billetes falsos, Don Beto, mañosos
     this.cleanRun = new CleanRun(this, uiRoot); // carrito de limpieza: tocas una basura y el gatito va
@@ -270,6 +274,8 @@ export class Game {
     this.visitors.update(dt);
     this.staff.update(dt);
     this.pets.update(dt);
+    this.arcades.update(dt);
+    this.deliveryPhone.update(dt);
     this.eventSounds.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);

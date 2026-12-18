@@ -86,7 +86,8 @@ export class ShopApp {
         const have = c.kind === 'equipment' ? 0 : progress.count(c.type);
         const closedOnly = false; // Etapa 21: se puede comprar con la tienda abierta (llega en caja)
         const afford = wallet.canAfford(c.price);
-        const label = owned ? (c.kind === 'equipment' ? '✓ Ya es tuyo' : 'Sin lugar') : afford ? 'Comprar' : 'No alcanza';
+        const locked = c.minRep && this.game.reputation.value < c.minRep;
+        const label = owned ? (c.kind === 'equipment' || c.arcade ? '✓ Ya es tuyo' : 'Sin lugar') : locked ? `Rep ${c.minRep}` : afford ? 'Comprar' : 'No alcanza';
         const where = c.mount ? `<small class="shop-where">${MOUNT_LABEL[c.mount]}</small>` : '';
         const welcome = c.kind === 'furniture' && dayCycle.day === 1 && STARTER_KIT.includes(c.id) && !progress.welcomeUsed.has(c.id);
         const ship = c.kind !== 'equipment' ? `<small class="shop-ship${welcome ? ' is-today' : ''}">${welcome ? `${px('gift')} Llega HOY (envío de bienvenida)` : `${px('order')} Llega mañana`}</small>` : '';
@@ -97,7 +98,7 @@ export class ShopApp {
           <p>${c.note}</p>${unlocks}
           ${have ? `<small class="shop-have">Tienes ${have}</small>` : ''}${ship}
           <div class="shop-buy"><span class="shop-price">$${formatMoney(c.price)}</span>
-            <button type="button" class="os-btn${!owned && afford && !closedOnly ? ' is-primary' : ''}" data-buy="${c.id}" ${owned || !afford || closedOnly ? 'disabled' : ''}>${label}</button></div>
+            <button type="button" class="os-btn${!owned && !locked && afford && !closedOnly ? ' is-primary' : ''}" data-buy="${c.id}" ${owned || locked || !afford || closedOnly ? 'disabled' : ''}>${label}</button></div>
         </li>`;
       })
       .join('');

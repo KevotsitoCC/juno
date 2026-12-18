@@ -51,6 +51,7 @@ export class DaySummary {
       r.overLoss ? row('− Cambio de más', m(r.overLoss), 'is-bad') : '',
       r.waste ? row('− Café tirado', m(r.waste), 'is-bad') : '',
       r.shortGain ? row('+ Cambio de menos', m(r.shortGain), 'is-bad') : '',
+      r.arcade ? row('+ Maquinitas', m(r.arcade)) : '',
       r.bills ? row('− Luz (gasto fijo)', m(r.bills), 'is-bad') : '',
       cut,
       row(r.profit < 0 ? 'PÉRDIDA DEL DÍA' : 'GANANCIA DEL DÍA', `${r.profit < 0 ? '−' : ''}${m(Math.abs(r.profit))}`, `is-total${r.profit < 0 ? ' is-loss' : ''}`),

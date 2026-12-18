@@ -12,7 +12,7 @@ import { GLB_HEIGHT, GLB_FACING } from '../npcs/Customer.js';
  * (Head o Espalda) en la pose de reposo: así se mueve con la animación de "Idle" sin deformarse.
  *
  * @param {{ color: number, wear: Array<[string, 'Head'|'Espalda']> }} opts
- * @returns {{ group: THREE.Group, mixer: THREE.AnimationMixer|null }}
+ * @returns {{ group: THREE.Group, mixer: THREE.AnimationMixer|null, actions?: {idle, walk} }}  actions: para quien camina (niños)
  */
 export function createVendorModel({ color, wear }) {
   const group = new THREE.Group();
@@ -53,7 +53,8 @@ export function createVendorModel({ color, wear }) {
 
   const mixer = new THREE.AnimationMixer(root);
   const idle = animations.find((a) => a.name === 'Idle') ?? animations[0];
+  const walk = animations.find((a) => a.name === 'Walk');
   if (idle) mixer.clipAction(idle).play();
   mixer.setTime(Math.random() * 2);
-  return { group, mixer };
+  return { group, mixer, actions: { idle: idle && mixer.clipAction(idle), walk: walk && mixer.clipAction(walk) } };
 }

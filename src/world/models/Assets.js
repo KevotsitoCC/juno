@@ -30,7 +30,7 @@ export const Assets = {
   async load(onProgress) {
     const loader = new GLTFLoader();
     const ids = [...new Set([...PRODUCTS.map((p) => p.model).filter(Boolean), ...EXTRA_PRODUCT_MODELS])]; // el café no tiene modelo
-    const total = ids.length + 5;
+    const total = ids.length + 6;
     let loaded = 0;
     const tick = () => onProgress?.(++loaded, total);
 
@@ -105,6 +105,25 @@ export const Assets = {
           }
         } catch (err) {
           console.warn('[Assets] El kit de empleados no cargó; se usan los provisionales.', err);
+        }
+        tick();
+      })(),
+      (async () => {
+        // Maquinitas y gorra del niño (tools/blender/arcade_kit.py): van al mismo mapa que el kit de muebles.
+        try {
+          const gltf = await loader.loadAsync(`${BASE}world/arcade_kit.glb`);
+          for (const child of [...gltf.scene.children]) {
+            child.traverse((o) => {
+              if (o.isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+                if (o.material?.map) o.material.map.magFilter = THREE.NearestFilter;
+              }
+            });
+            kit.set(child.name, child);
+          }
+        } catch (err) {
+          console.warn('[Assets] Las maquinitas no cargaron; se usan las provisionales.', err);
         }
         tick();
       })(),

@@ -27,6 +27,9 @@ const DEFINITIONS = {
   deco_sign_fio: { footprint: { w: 1, d: 1 }, wall: true, create: () => P.createKitDecor('deco_sign_fio', 0xf2cf4a, true) },
   deco_papel_picado: { footprint: { w: 1, d: 1 }, wall: true, create: () => P.createKitDecor('deco_papel_picado', 0xe85d4a, true) },
   deco_talavera: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('deco_talavera', 0x2f5fc0) },
+  // Maquinitas de la banqueta (rep 25): piezas de public/models/world/arcade_kit.glb, cargadas en el mismo kit.
+  arcade_lucha: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('arcade_lucha', 0xd8402e) },
+  arcade_turbo: { footprint: { w: 1, d: 1 }, create: () => P.createKitDecor('arcade_turbo', 0x2f63c8) },
   // Exterior (posición libre, sin grid)
   supplier_crates: { footprint: { w: 1, d: 1 }, create: P.createSupplierCrates },
   bench: { footprint: { w: 2, d: 1 }, create: P.createBench },

@@ -175,11 +175,25 @@ export const VISITORS_CONFIG = {
  * Etapa 26: empleados (story/Staff.js). wage = sueldo por día (se cobra cada mañana).
  *  cleaning.every: cada cuántos minutos de juego busca basura; sweep: minutos barriendo.
  *  delivery.every: minutos entre domicilios; trip: segundos reales fuera; fee: costo de envío que se cobra.
+ *    ringFor: segundos reales que suena el teléfono antes de perderse el pedido; tip: propina si va completo;
+ *    rep: reputación por un pedido completo (story/DeliveryPhone.js).
  *  cashier.queueAt: con cuántos en la fila empieza a cobrar; every: minutos de juego por cliente.
  */
+/**
+ * Maquinitas de la banqueta (rep 25, story/Arcades.js). Un niño por maquinita: llega, juega y se va.
+ *  every: minutos de juego entre niños (cuando la maquinita está libre) · play: minutos jugando
+ *  coin: lo que cuesta una ficha; cada niño echa de 1 a maxCoins. Lo que junten se cobra al cierre (ticket).
+ */
+export const ARCADE_CONFIG = {
+  coin: 5,
+  maxCoins: 3,
+  play: [14, 26],
+  machines: { arcade_lucha: { every: 34 }, arcade_turbo: { every: 22 } },
+};
+
 export const STAFF_CONFIG = {
   cleaning: { wage: 60, every: 6, sweep: 4 },
   security: { wage: 80 },
-  delivery: { wage: 90, every: 90, trip: 12, fee: 25 },
+  delivery: { wage: 90, every: 90, trip: 12, fee: 25, ringFor: 25, tip: 10, rep: 0.5 },
   cashier: { wage: 120, queueAt: 3, every: 12 },
 };

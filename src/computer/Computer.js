@@ -190,6 +190,7 @@ export class Computer {
   }
 
   _click(e) {
+    if (this.game.deliveryPhone?.hits(e)) return; // el teléfono del domicilio también está en el escritorio
     if (this.game.notebookProp?.hits(e)) return; // la libreta está en la repisa del escritorio: abre la libreta, no la compu
     const d = this._drawerAt(e);
     if (d?.egg) return this.drawers.reveal(d.egg);

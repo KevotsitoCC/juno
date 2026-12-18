@@ -108,6 +108,10 @@ function bubble(up = true, gain = 0.05) {
 }
 
 export const SFX = {
+  /** Timbre de teléfono de los de antes (1 s de campanita rápida). Domicilio, rep 40. */
+  phoneRing: () => {
+    for (let i = 0; i < 18; i++) tone(i % 2 ? 1320 : 1100, 0.05, { type: 'triangle', gain: 0.035, delay: i * 0.055 });
+  },
   /** Paso suave sobre el piso de la tienda (golpecito grave de ruido). */
   step: (gain = 0.03) => noise(0.05, { gain, from: 180, to: 650, q: 0.8 }),
   /** "Swoosh" ligero de aire (girar la vista del Plano, abrir/cerrar la libreta). */

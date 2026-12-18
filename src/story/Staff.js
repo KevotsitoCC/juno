@@ -136,7 +136,8 @@ export class Staff {
       this._deliveryT -= gdt;
       if (this._deliveryT <= 0 && !this.moto) {
         this._deliveryT = CFG.delivery.every;
-        this._delivery();
+        // Rep 40 (2026-12-18): el pedido llega por teléfono y tú armas la caja (story/DeliveryPhone.js).
+        if (!this.game.deliveryPhone?.busy) this.game.deliveryPhone ? this.game.deliveryPhone.ring() : this._delivery();
       }
     }
     if (this.has('cashier')) {
@@ -231,12 +232,17 @@ export class Staff {
     }
     if (!count) return;
     total += CFG.delivery.fee;
+    this._sendMoto(total, count, `🛵 Salió un domicilio: ${count} productos.`);
+  }
+
+  /** Sale la moto con el pedido; al regresar paga total (DeliveryPhone la usa al mandar la caja). */
+  _sendMoto(total, count, message) {
     this.moto = { model: makeMoto(), t: 0, total, count, back: false };
     this.moto.model.position.set(1, 0.12, 10.6);
     this.moto.model.rotation.y = Math.PI / 2;
     this.game.world.add(this.moto.model);
     SFX.whoosh?.();
-    this.game.hud?.notices?.toast(`🛵 Salió un domicilio: ${count} productos.`);
+    if (message) this.game.hud?.notices?.toast(message);
   }
 
   _updateMoto(dt) {

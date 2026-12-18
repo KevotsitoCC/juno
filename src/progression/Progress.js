@@ -90,10 +90,10 @@ export class Progress {
 
   /** Cuántos adornos tienes en total: puestos (adentro o en la banqueta), guardados, en caja o por llegar. */
   decorCount() {
-    const isDecor = (id) => CATALOG_BY_ID[id]?.kind === 'decor';
+    const isDecor = (id) => CATALOG_BY_ID[id]?.kind === 'decor' && !CATALOG_BY_ID[id].arcade; // las maquinitas no cuentan
     const placed = [...this.game.furniture.items.values()].filter((f) => isDecor(f.type) && !this.decor.some((d) => d.id === f.id)).length;
     const boxes = this.game.supplier?.crates.filter((c) => isDecor(c.itemId)).length ?? 0;
-    return placed + this.decor.length + boxes + this.stash.filter(isDecor).length + this.incoming.filter(isDecor).length;
+    return placed + this.decor.filter((d) => isDecor(d.type)).length + boxes + this.stash.filter(isDecor).length + this.incoming.filter(isDecor).length;
   }
 
   /** ¿Cabe otro adorno? (máximo PROGRESS_CONFIG.decorMax) */
@@ -132,6 +132,7 @@ export class Progress {
   owned(item) {
     if (item.kind === 'equipment') return this.has(item.id);
     if (item.id === 'trash_bin') return this.count('trash_bin') > 0; // solo uno: luego se mejora
+    if (item.arcade) return this.count(item.type) > 0; // una maquinita de cada una
     return false; // Etapa 21.2: la decoración va al inventario (sin límite)
   }
 
@@ -174,7 +175,8 @@ export class Progress {
     const item = CATALOG_BY_ID[itemId];
     const { wallet } = this.game;
     if (!item) return { ok: false, reason: 'No existe.' };
-    if (this.owned(item)) return { ok: false, reason: item.kind === 'equipment' ? 'Ya lo tienes.' : 'Ya no hay lugar en la banqueta.' };
+    if (this.owned(item)) return { ok: false, reason: item.kind === 'equipment' || item.arcade ? 'Ya lo tienes.' : 'Ya no hay lugar en la banqueta.' };
+    if (item.minRep && this.game.reputation.value < item.minRep) return { ok: false, reason: `Se desbloquea con reputación ${item.minRep}.` };
     if (item.kind === 'decor' && !this.canAddDecor()) return { ok: false, reason: `Ya tienes ${PROGRESS_CONFIG.decorMax ?? 5} adornos, es el máximo.` };
     if (!wallet.canAfford(item.price)) return { ok: false, reason: 'No te alcanza.' };
     wallet.spend(item.price);
@@ -301,8 +303,8 @@ export class Progress {
   /** Pone una decoración en el siguiente lugar libre de la banqueta. Devuelve su id, o null si ya no hay lugar. */
   placeDecor(item) {
     const used = new Set(this.decor.map((d) => d.slot));
-    const slot = EXTERIOR_SLOTS.findIndex((s, i) => !used.has(i) && (item.type === 'bench' ? s.wide : !s.wide));
-    const at = slot >= 0 ? slot : EXTERIOR_SLOTS.findIndex((_, i) => !used.has(i));
+    const slot = EXTERIOR_SLOTS.findIndex((s, i) => !used.has(i) && !!s.arcade === !!item.arcade && (item.type === 'bench' ? s.wide : !s.wide));
+    const at = slot >= 0 || item.arcade ? slot : EXTERIOR_SLOTS.findIndex((s, i) => !used.has(i) && !s.arcade);
     if (at < 0) return null;
     const d = { id: `deco-${at}`, type: item.type, slot: at };
     this.decor.push(d);
