@@ -15,10 +15,13 @@ import { SFX } from '../audio/sfx.js';
  *  - La primera noche (al cerrar el ticket del día 1) sale una tarjeta de qué hacer antes del día 2.
  *
  * Pasos: { title, text, art?, away?(game) (esconde la tarjeta), target?(game) → Element | THREE.Vector3 | null, wait?, when?(payload, game),
- *          skip?(game) (ya está hecho: se salta), enter?(game), next? (botón en vez de esperar) }
+ *          skip?(game) (ya está hecho: se salta), enter?(game), next? (botón en vez de esperar),
+ *          free? (se puede tocar todo), allow?: [selectores CSS que también se pueden tocar] }
+ * Feedback 2026-12-18: durante el tutorial SOLO se puede tocar lo que señala (más la tarjeta y "Saltar tutorial").
+ * Lo demás no responde y el aro da un brinquito. Al acomodar muebles (Plano) se mueve libre hasta tocar Volver.
  * Se guarda en Settings: tutorialDone = TUTORIAL_VERSION, nightTipDone = true.
  */
-const TUTORIAL_VERSION = 4; // 4: arreglado el salto del Mayorista y más explicaciones (feedback 2026-12-18)
+const TUTORIAL_VERSION = 5; // 5: solo se toca lo que señala; Mayorista para mañana // 4: arreglado el salto del Mayorista y más explicaciones (feedback 2026-12-18)
 
 const $ = (sel) => document.querySelector(sel);
 const view = (g) => g.views.current?.id;
@@ -99,17 +102,19 @@ const STEPS = [
     title: 'Así se pide',
     text: 'Toca un producto de la lista y súbele con <b>+</b>. Cada <b>+</b> es un paquete de 12.',
     target: () => $('.oa-detail [data-step="1"]'),
+    allow: ['.oa-list', '.oa-cats', '.oa-detail'],
     wait: 'order:changed',
     when: ({ lines }) => lines.length > 0,
     skip: hasStock,
   },
   {
     title: 'Compra tu mercancía',
-    text: 'Te completé el resto: <b>2 paquetes</b> de lo que va en tus muebles. Mira el <b>total</b>: eso sale de tu dinero. Toca <b>Comprar</b>.',
-    enter: (g) => g.computer.os.apps.order.prefill(2, 'rapido'),
+    text: 'Te completé el resto: <b>2 paquetes</b> de lo que va en tus muebles. Mira el <b>total</b>: eso sale de tu dinero. Lo que pidas llega <b>mañana</b>, pero el día 1 llega <b>hoy</b> (bienvenida). Toca <b>Comprar</b>.',
+    enter: (g) => g.computer.os.apps.order.prefill(2),
     target: () => $('.oa-buy'),
+    allow: ['.oa-list', '.oa-cats', '.oa-detail'],
     wait: 'supplier:changed',
-    when: (_, g) => productCrates(g) > 0,
+    when: (_, g) => productCrates(g) > 0 || g.supplier.scheduledUnits > 0, // después del día 1 llega mañana
     skip: hasStock,
   },
   { title: 'Sal de la computadora', text: 'Toca <b>Salir</b>.', target: () => $('.os-power'), wait: 'computer:close', skip: (g) => !g.computer.isOpen },
@@ -118,6 +123,7 @@ const STEPS = [
     title: 'Mete las cajas',
     text: 'Toca <b>cada caja</b> para meterla. Las de <b>cartón</b> son tu mercancía: van a la <b>bodega</b>. Las <b>azules</b> son tus muebles: van a tu inventario.',
     target: (g) => g.supplier.crates[0]?.object.getWorldPosition(new THREE.Vector3()).setY(0.5) ?? null,
+    allow: ['canvas'], // hay varias cajas: se puede tocar cualquiera
     wait: 'supplier:changed',
     when: (_, g) => g.supplier.crates.length === 0,
     skip: (g) => g.supplier.crates.length === 0,
@@ -133,6 +139,7 @@ const STEPS = [
     title: 'Coloca tus muebles',
     text: 'Abajo está tu <b>inventario</b>. <b>Arrastra</b> cada mueble a la tienda (o tócalo y se pone solo).',
     target: () => $('.pl-items'),
+    free: true, // feedback 2026-12-18: en el Plano se mueve libre hasta tocar Volver
     wait: 'stash:changed',
     when: (_, g) => !g.progress.stash.length,
     skip: (g) => !g.progress.stash.length,
@@ -141,13 +148,15 @@ const STEPS = [
     title: 'Acomódalos a tu gusto',
     text: 'Toca un mueble para <b>moverlo</b>, <b>girarlo</b> o <b>guardarlo</b>. Con la rueda del mouse (o dos dedos) acercas y giras la vista.',
     next: 'Entendido',
+    free: true,
   },
-  { title: 'Vuelve a la compu', text: 'Toca <b>Volver</b>.', target: () => $('.pl-back'), wait: 'view:changed', when: (_, g) => view(g) !== 'manage', skip: (g) => view(g) !== 'manage' },
+  { title: 'Vuelve a la compu', text: 'Cuando tus muebles queden a tu gusto, toca <b>Volver</b>.', free: true, target: () => $('.pl-back'), wait: 'view:changed', when: (_, g) => view(g) !== 'manage', skip: (g) => view(g) !== 'manage' },
   { title: 'Abre Estantes', text: 'Tu mercancía está en la <b>bodega</b>. Aquí ves tus muebles y vas a llenarlos.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
   {
     title: 'Elige un mueble',
     text: 'Tócalo en el mapa y luego <b>Reponer aquí</b>.',
     target: () => $('.os-win-shelves .sh-go') ?? $('.os-win-shelves .smap'),
+    allow: ['.os-win-shelves'],
     wait: 'view:changed',
     when: (_, g) => view(g) === 'restock',
     skip: (g) => view(g) === 'restock',
@@ -157,14 +166,18 @@ const STEPS = [
     title: 'Tú decides qué va',
     text: 'Los lugares están <b>libres</b>. Toca uno y elige qué producto pones ahí: se llena con lo de la bodega.',
     target: (g) => freeSpot(g),
+    allow: ['canvas', '.shelf-pop', '.hud-shelf'],
     wait: 'inventory:changed',
     when: (_, g) => [...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0),
-    skip: (g) => [...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0),
+    // sin nada en la bodega (repetir el tutorial después del día 1: el pedido llega mañana) no hay qué poner
+    skip: (g) => [...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0) || ![...g.inventory.backstock.values()].some((n) => n > 0),
   },
   {
     title: 'Cambia un precio',
     text: 'Toca la <b>etiqueta</b> del producto. Con <b>+</b> y <b>−</b> lo subes o bajas: más caro ganas más, pero si te pasas, no te compran.',
     target: (g) => priceSpot(g),
+    skip: (g) => !priceSpot(g) && ![...g.inventory.sections.values()].some((s) => !s.free && s.qty > 0),
+    allow: ['canvas', '.shelf-pop', '.hud-shelf'],
     wait: 'prices:changed',
   },
   {
@@ -172,6 +185,7 @@ const STEPS = [
     text: 'Toca cada lugar libre y elige. Usa el <b>mapa</b> para ir a otro mueble; <b>Reponer este mueble</b> rellena lo que ya tiene producto.',
     target: () => $('.hud-dock.is-restock .smap'),
     next: 'Sigue',
+    free: true,
   },
   {
     title: 'Cuando algo se acabe',
@@ -202,10 +216,62 @@ export class Tutorial {
     document.body.appendChild(this.spot);
     root.appendChild(this.el);
     this._v = new THREE.Vector3();
+    this._rect = null; // dónde está el objetivo en la pantalla (lo pone update)
+    this._okDown = new Set(); // pointerId que empezaron en un lugar permitido
+    const guard = (e) => this._guard(e);
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'contextmenu', 'wheel']) {
+      window.addEventListener(type, guard, { capture: true, passive: false });
+    }
     // Primera noche: al cerrar el ticket del día 1, qué hacer antes de mañana.
     game.events.on('summary:closed', () => {
       if (game.dayCycle.day === 1 && game.dayCycle.dayOver && !game.settings.get('nightTipDone')) this.showNight();
     });
+  }
+
+  /** ¿Este toque va a algo que el paso deja tocar? */
+  _allowed(e) {
+    const step = STEPS[this.index];
+    const el = e.target instanceof Element ? e.target : null;
+    if (!step || !el) return true;
+    if (el.closest('.hud-tutorial, .tu-big')) return true; // la tarjeta (y "Saltar tutorial")
+    if (step.free || step.away?.(this.game)) return true;
+    if (this.game.screenTransition.active || this.game.cinematic) return false;
+    const t = step.target?.(this.game);
+    if (t instanceof Element && t.contains(el)) return true;
+    if (step.allow?.some((sel) => el.closest(sel))) return true;
+    const r = this._rect;
+    const x = e.clientX ?? e.touches?.[0]?.clientX;
+    const y = e.clientY ?? e.touches?.[0]?.clientY;
+    if (r && x != null && x >= r.x - 8 && x <= r.x + r.w + 8 && y >= r.y - 8 && y <= r.y + r.h + 8) return true;
+    return false;
+  }
+
+  _guard(e) {
+    if (this.index < 0) return;
+    const id = e.pointerId;
+    let ok;
+    if (e.type === 'pointerdown') {
+      ok = this._allowed(e);
+      if (ok) this._okDown.add(id);
+      else this._okDown.delete(id);
+    } else if (e.type === 'pointerup') {
+      ok = this._okDown.has(id) || this._allowed(e);
+      this._okDown.delete(id);
+    } else ok = this._allowed(e);
+    if (ok) return;
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();
+    if (e.type === 'pointerdown') this._nudge();
+  }
+
+  /** El aro da un brinquito para decir "aquí". */
+  _nudge() {
+    for (const el of [this.spot, this.el]) {
+      el.classList.remove('is-nudge');
+      void el.offsetWidth;
+      el.classList.add('is-nudge');
+    }
   }
 
   get active() {
@@ -239,6 +305,7 @@ export class Tutorial {
     this._off?.();
     this._off = null;
     if (i >= STEPS.length) return this.finish();
+    this._rect = null;
     const step = STEPS[i];
     if (step.skip?.(this.game)) return this._go(i + 1);
     this.index = i;
@@ -279,7 +346,7 @@ export class Tutorial {
     const step = STEPS[this.index];
     let rect = null;
     this.el.classList.toggle('is-away', !!step.away?.(this.game));
-    if (this.game.screenTransition.active || this.game.cinematic) return void (this.spot.hidden = true);
+    if (this.game.screenTransition.active || this.game.cinematic) return void ((this.spot.hidden = true), (this._rect = null));
     const t = step.target?.(this.game);
     if (t instanceof Element && t.getClientRects().length && !t.closest('[hidden]')) {
       const r = t.getBoundingClientRect();
@@ -292,6 +359,7 @@ export class Tutorial {
         rect = { x: x - 45, y: y - 45, w: 90, h: 90 };
       }
     }
+    this._rect = rect;
     this.spot.hidden = !rect;
     if (rect) {
       const pad = 8;
@@ -349,7 +417,7 @@ export class Tutorial {
        <p>De noche no llegan clientes: es para <b>prepararte</b> para mañana.</p>
        <ol class="tu-night">
          <li><b>Banco:</b> mira cuánto ganaste hoy.</li>
-         <li><b>Mayorista:</b> pide lo que se acabó. El Mayorista del Centro es más barato y llega mañana.</li>
+         <li><b>Mayorista:</b> pide lo que se acabó: llega mañana al abrir. Con <b>Repetir pedido de ayer</b> pides lo mismo en un toque.</li>
          <li><b>Estantes:</b> llena lo que quedó vacío.</li>
          <li><b>Manage:</b> barre la basura que dejaron los clientes.</li>
          <li><b>MueblesYa:</b> si te alcanza, compra otro mueble o un aparato.</li>

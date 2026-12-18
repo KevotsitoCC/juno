@@ -46,6 +46,11 @@ export class Supplier {
     this.group = new THREE.Group();
     this.group.name = 'Deliveries';
     this.pendingOrders = []; // pedidos que llegan al empezar el día siguiente: [{ productId, units }]
+    // Feedback 2026-12-18: todo se pide para mañana, menos lo del DÍA 1 (bienvenida: llega hoy, si no, el día 1
+    // no tendrías qué vender). Game conecta dayOf.
+    this.dayOf = () => 2;
+    this.orderedToday = new Map(); // productId → paquetes pedidos hoy
+    this.lastOrder = []; // [{ productId, packs }] lo que pediste el último día que pediste ("Repetir pedido")
     this.leaving = []; // cajas que van brincando a la tienda (animación)
     this._time = 0;
     this.truck = null; // world/DeliveryTruck.js: si está, las cajas nuevas llegan en el camión (Game lo conecta)
@@ -54,12 +59,19 @@ export class Supplier {
     this.group.add(this.arrow);
     events.on('day:start', () => {
       this.boughtToday = 0;
+      if (this.orderedToday.size) this.lastOrder = [...this.orderedToday].map(([productId, packs]) => ({ productId, packs }));
+      this.orderedToday.clear();
       this._deliverPending();
     });
   }
 
+  /** ¿Lo que pidas hoy llega hoy? (solo el día 1, envío de bienvenida) */
+  get welcomeOrder() {
+    return this.dayOf() === 1;
+  }
+
   /** Costo de un pedido. lines: [{ productId, packs }] */
-  quote(lines, supplierId = 'rapido') {
+  quote(lines, supplierId = 'mayorista') {
     const supplier = SUPPLIERS_BY_ID[supplierId];
     return lines.reduce((s, l) => s + supplierUnitCost(PRODUCTS_BY_ID[l.productId], supplier) * ECONOMY_CONFIG.packSize * l.packs, 0);
   }
@@ -81,7 +93,7 @@ export class Supplier {
   }
 
   /** Paga el pedido. Llega en cajas al momento o al día siguiente según el proveedor. Devuelve false si no alcanza. */
-  order(lines, supplierId = 'rapido') {
+  order(lines, supplierId = 'mayorista') {
     const supplier = SUPPLIERS_BY_ID[supplierId];
     const valid = lines.filter((l) => l.packs > 0 && PRODUCTS_BY_ID[l.productId]);
     if (!valid.length || !supplier) return false;
@@ -91,8 +103,10 @@ export class Supplier {
     }
     if (!this.wallet.spend(this.quote(valid, supplierId))) return false;
     this.boughtToday += this.unitsOf(valid);
+    for (const l of valid) this.orderedToday.set(l.productId, (this.orderedToday.get(l.productId) ?? 0) + l.packs);
     const units = valid.map((l) => ({ productId: l.productId, units: l.packs * ECONOMY_CONFIG.packSize }));
-    if (supplier.delivery === 'next_day') {
+    const welcome = this.welcomeOrder;
+    if (supplier.delivery === 'next_day' && !welcome) {
       this.pendingOrders.push(...units);
       this.events.emit('supplier:scheduled', { lines: valid, supplier });
       this.events.emit('supplier:changed', { pending: this.crates.length });

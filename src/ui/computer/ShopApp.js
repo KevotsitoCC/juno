@@ -1,5 +1,5 @@
 import { CATALOG, STARTER_KIT, MOUNT_LABEL } from '../../data/catalog.js';
-import { TRASH_CONFIG } from '../../data/gameConfig.js';
+import { TRASH_CONFIG, PETS_CONFIG } from '../../data/gameConfig.js';
 import { PRODUCTS_BY_ID } from '../../data/products.js';
 import { formatMoney } from '../../data/money.js';
 import { SFX } from '../../audio/sfx.js';
@@ -14,7 +14,7 @@ const TABS = [
   { id: 'furniture', label: 'Muebles' },
   { id: 'equipment', label: 'Aparatos' },
   { id: 'decor', label: 'Decoración' },
-  { id: 'pets', label: 'Mascotas' }, // feedback 2026-12-18
+  ...(PETS_CONFIG.enabled ? [{ id: 'pets', label: 'Mascotas' }] : []), // feedback 2026-12-18 (escondidas por ahora)
   { id: 'clocks', label: 'Relojes' }, // feedback 2026-12-18
 ];
 
@@ -52,7 +52,7 @@ export class ShopApp {
     this.grid.addEventListener('click', (e) => {
       const b = e.target.closest('[data-buy]');
       if (b) return this._buy(b.dataset.buy);
-      if (e.target.closest('[data-upgrade-bin]')) return this._upgradeBin();
+      if (e.target.closest('[data-upgrade-bin]')) return this.game.computer?.os?.openApp('upgrades'); // feedback 2026-12-18: ahora en Mejoras
       const pet = e.target.closest('[data-pet]');
       if (pet) return this._pet(pet.dataset.pet);
       const clock = e.target.closest('[data-clock]');
@@ -193,8 +193,8 @@ export class ShopApp {
           <i class="shop-icon" aria-hidden="true">${icon}</i>
           <b>${c.name} · Nivel ${lv}</b>
           <p>${note}</p>
-          <div class="shop-buy"><span class="shop-price">${price == null ? '' : `$${formatMoney(price)}`}</span>
-            <button type="button" class="os-btn${afford ? ' is-primary' : ''}" data-upgrade-bin ${afford ? '' : 'disabled'}>${price == null ? '✓ Al máximo' : afford ? 'Mejorar' : 'No alcanza'}</button></div>
+          <div class="shop-buy"><span class="shop-price"></span>
+            <button type="button" class="os-btn" data-upgrade-bin>${price == null ? '✓ Al máximo' : 'Mejorar en Mejoras ▸'}</button></div>
         </li>`;
   }
 

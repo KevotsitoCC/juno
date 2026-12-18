@@ -7,6 +7,7 @@ import { SolitaireApp } from './SolitaireApp.js';
 import { ShopApp } from './ShopApp.js';
 import { formatMoney } from '../../data/money.js';
 import { StaffApp } from './StaffApps.js';
+import { AppStoreApp, UpgradesApp, MemoApp, WALLPAPER_BY_ID, osAppOwned } from './StoreApps.js';
 import { SFX } from '../../audio/sfx.js';
 
 /**
@@ -24,9 +25,12 @@ const APPS = [
   { id: 'shelves', icon: 'shelves', label: 'Estantes', w: 860, h: 560 },
   { id: 'plan', icon: 'plan', label: 'Plano', launch: true },
   { id: 'staff', icon: 'staff', label: 'Personal', w: 560, h: 470 }, // Etapa 26: empleados
+  { id: 'upgrades', icon: 'upgrade', label: 'Mejoras', w: 540, h: 280 }, // feedback 2026-12-18: el bote (y luego más)
+  { id: 'appstore', icon: 'appstore', label: 'AppTienda', w: 720, h: 520 }, // feedback 2026-12-18: fondos y juegos
   { id: 'mines', icon: 'mines', label: 'Buscaminas', w: 320, h: 450 },
   { id: 'snake', icon: 'snake', label: 'Snake', w: 330, h: 520 }, // Etapa 22.4: minijuegos
   { id: 'solitaire', icon: 'cards', label: 'Solitario', w: 600, h: 560 },
+  { id: 'memo', icon: 'memo', label: 'Memorama', w: 470, h: 540 }, // se compra en la AppTienda
   { id: 'settings', icon: 'settings', label: 'Ajustes', w: 320, h: 250 },
 ];
 
@@ -78,6 +82,9 @@ export class JunoOS {
       solitaire: new SolitaireApp(game),
       shop: new ShopApp(game, { onPlace: () => this.toast('¡Llegó! Ábrelo en el Plano para acomodarlo donde quieras.') }),
       staff: new StaffApp(game),
+      upgrades: new UpgradesApp(game),
+      appstore: new AppStoreApp(game, { onInstall: () => this._icons() }),
+      memo: new MemoApp(game),
       settings: new SettingsApp(game, { onTutorial: () => { computer.close(); game.hud.tutorial.start(); } }),
     };
     this.apps.order.onBought = () => {
@@ -104,6 +111,7 @@ export class JunoOS {
       else computer.close();
     });
     game.events.on('customers:waiting', ({ customer }) => this.setAlert(!!customer));
+    game.events.on('wallpaper:changed', () => !this.el.hidden && this._wallpaper());
     for (const ev of ['wallet:changed', 'reputation:changed']) game.events.on(ev, () => !this.el.hidden && this.renderBar());
   }
 
@@ -115,6 +123,7 @@ export class JunoOS {
   show() {
     this.el.hidden = false;
     this._wallpaper();
+    this._icons();
     this.el.classList.remove('is-off');
     this.screen.classList.remove('is-booting');
     void this.screen.offsetWidth;
@@ -146,6 +155,14 @@ export class JunoOS {
     if (!wall) return;
     wall.querySelector('span').textContent = o.title || 'Mi tienda';
     wall.querySelector('small').textContent = o.subtitle || '';
+    // Feedback 2026-12-18: fondo elegido en la AppTienda.
+    const w = WALLPAPER_BY_ID[this.game.progress?.wallpaper] ?? WALLPAPER_BY_ID.clasico;
+    this.el.querySelector('.os-desktop').style.background = w.css;
+  }
+
+  /** Los juegos de paga solo salen en el escritorio cuando ya los compraste. */
+  _icons() {
+    this.el.querySelectorAll('.os-icons [data-app]').forEach((b) => (b.parentElement.hidden = !osAppOwned(this.game, b.dataset.app)));
   }
 
   openApp(id) {

@@ -98,6 +98,8 @@ export class SaveGame {
       furnitureBoxes: g.supplier.crates.filter((c) => c.itemId).map((c) => c.itemId), // Etapa 21: cajas azules sin meter
       pendingOrders: g.supplier.pendingOrders.map((l) => [l.productId, l.units]),
       boughtToday: g.supplier.boughtToday,
+      orderedToday: [...g.supplier.orderedToday],
+      lastOrder: g.supplier.lastOrder.map((l) => [l.productId, l.packs]),
       furniture: Object.fromEntries([...g.furniture.items.values()].filter((it) => !it.exterior).map((it) => [it.id, [it.col, it.row, it.rot, it.type, it.products ?? []]])),
       progress: g.progress.serialize(),
       vendor: g.vendor?.serialize(),
@@ -162,6 +164,8 @@ export class SaveGame {
     g.inventory.backstock = new Map(Object.entries(data.backstock ?? {}));
     g.supplier.load({ crates: data.crates ?? [], pendingOrders: data.pendingOrders ?? [], furnitureBoxes: data.furnitureBoxes ?? [] });
     g.supplier.boughtToday = data.boughtToday ?? 0;
+    g.supplier.orderedToday = new Map(data.orderedToday ?? []);
+    g.supplier.lastOrder = (data.lastOrder ?? []).map(([productId, packs]) => ({ productId, packs }));
     (data.trash ?? []).forEach(([x, z]) => g.trash.drop(x, z));
     (data.spills ?? []).forEach(([x, z, kind, seed]) => g.trash.spill(x, z, kind, seed));
     if (data.sign) g.store.sign.load(data.sign);

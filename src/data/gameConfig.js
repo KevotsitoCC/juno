@@ -165,7 +165,9 @@ export const WEATHER_CONFIG = {
   outage: { fromDay: 4, chance: 0.15, hours: [16.5, 20.5], minutes: [5, 6] }, // feedback 2026-12-18: apagón cortito (~5 min del reloj), sin planta de luz
 };
 /** Feedback 2026-12-18: mascotas (story/Pets.js). dailyRep = reputación que suma cada mascota cada mañana. */
-export const PETS_CONFIG = { dailyRep: 0.3 };
+// enabled: false = escondidas por ahora (feedback 2026-12-18, "comprarlas no sé qué tan buena idea sea"). El código y los
+// modelos se quedan; las que ya tenías se guardan en la partida y regresan si se vuelve a prender.
+export const PETS_CONFIG = { enabled: false, dailyRep: 0.3 };
 
 export const VISITORS_CONFIG = {
   alien: { ufoDay: 5, ufoChance: 0.5, visitAfter: 2, tip: 80, rep: 2 },

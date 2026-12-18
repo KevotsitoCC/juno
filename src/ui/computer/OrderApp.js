@@ -1,7 +1,7 @@
 import { osIcon, px } from './osIcons.js';
 import { PRODUCTS, CATEGORIES, STORAGE_TYPES } from '../../data/products.js';
 import { ECONOMY_CONFIG } from '../../data/gameConfig.js';
-import { SUPPLIERS, SUPPLIERS_BY_ID, supplierUnitCost } from '../../data/suppliers.js';
+import { ORDER_SUPPLIERS, SUPPLIERS_BY_ID, supplierUnitCost } from '../../data/suppliers.js';
 import { formatMoney } from '../../data/money.js';
 import { ProductViewer } from './ProductViewer.js';
 import { inSupplierCatalog, CATALOG } from '../../data/catalog.js';
@@ -18,7 +18,7 @@ export class OrderApp {
   constructor(game) {
     this.game = game;
     this.packs = new Map(); // productId → paquetes
-    this.supplierId = SUPPLIERS[0].id;
+    this.supplierId = ORDER_SUPPLIERS[0].id;
     this.category = 'all';
     const list = PRODUCTS.filter((p) => !p.noStock);
     this.selected = list[0]?.id;
@@ -48,7 +48,8 @@ export class OrderApp {
       </div>
       <footer class="oa-foot">
         <div class="oa-sup" role="radiogroup" aria-label="Proveedor">
-          ${SUPPLIERS.map((s) => `<button type="button" data-sup="${s.id}" title="${s.note}"><b>${s.name}</b><small>${s.delivery === 'now' ? `${px('bolt')} llega hoy` : `${px('moon')} llega mañana · más barato`}</small></button>`).join('')}
+          ${ORDER_SUPPLIERS.map((s) => `<button type="button" data-sup="${s.id}" title="${s.note}"><b>${s.name}</b><small class="oa-when"></small></button>`).join('')}
+          <button type="button" class="oa-repeat" title="Pone en tu pedido lo mismo que pediste el último día"><b>${px('receipt')} Repetir pedido de ayer</b><small></small></button>
         </div>
         <div class="oa-limit" title="El mayorista te fía más unidades cuando tu tienda tiene mejor reputación."><i><s></s></i><span></span></div>
         <div class="oa-buyrow"><span class="oa-total">$0</span><button type="button" class="os-btn is-primary oa-buy">Comprar</button></div>
@@ -97,6 +98,7 @@ export class OrderApp {
       game.events.emit('order:changed', { lines: this._lines() });
     });
     this.el.querySelector('.oa-buy').addEventListener('click', () => this._buy());
+    this.el.querySelector('.oa-repeat').addEventListener('click', () => this.repeatLast());
     for (const ev of ['wallet:changed', 'inventory:changed', 'prices:changed', 'supplier:changed', 'progress:changed']) game.events.on(ev, () => this.el.isConnected && this.refresh());
   }
 
@@ -186,7 +188,13 @@ export class OrderApp {
     this.el.querySelector('.oa-total').textContent = `$${formatMoney(total)}`;
     const buy = this.el.querySelector('.oa-buy');
     buy.disabled = !total || !wallet.canAfford(total) || over;
-    buy.textContent = over ? 'Pasa tu límite' : total && !wallet.canAfford(total) ? 'No alcanza' : sup.delivery === 'now' ? 'Comprar' : 'Comprar (mañana)';
+    const today = supplier.welcomeOrder || sup.delivery === 'now';
+    buy.textContent = over ? 'Pasa tu límite' : total && !wallet.canAfford(total) ? 'No alcanza' : today ? 'Comprar (llega hoy)' : 'Comprar (llega mañana)';
+    this.el.querySelectorAll('.oa-when').forEach((s) => (s.innerHTML = supplier.welcomeOrder ? `${px('gift')} hoy llega al momento (bienvenida del día 1)` : `${px('moon')} llega mañana al empezar el día`));
+    const rep = this.el.querySelector('.oa-repeat');
+    const last = this._repeatable();
+    rep.disabled = !last.length;
+    rep.querySelector('small').textContent = last.length ? `${last.reduce((n, l) => n + l.packs, 0)} paquetes · $${formatMoney(supplier.quote(last, this.supplierId))}` : 'Aún no has pedido nada';
   }
 
   /**
@@ -201,6 +209,26 @@ export class OrderApp {
     for (const id of ids) if (inSupplierCatalog(id) && !this.packs.get(id)) this.packs.set(id, packs);
     if (supplierId) this.supplierId = supplierId;
     if (this.el.isConnected) this.refresh();
+  }
+
+  /** Lo de tu último pedido que todavía puedes pedir aquí. */
+  _repeatable() {
+    return this.game.supplier.lastOrder.filter((l) => {
+      const p = PRODUCTS.find((x) => x.id === l.productId);
+      return p && this._unlocked(p);
+    });
+  }
+
+  /** Feedback 2026-12-18: "Repetir pedido de ayer" pone en el pedido lo mismo que pediste el último día. */
+  repeatLast() {
+    const last = this._repeatable();
+    if (!last.length) return;
+    this.packs.clear();
+    for (const l of last) this.packs.set(l.productId, Math.min(ECONOMY_CONFIG.maxPacksPerLine, l.packs));
+    this.category = 'all';
+    this.selected = last[0].productId;
+    this.refresh();
+    this.game.events.emit('order:changed', { lines: this._lines() });
   }
 
   _buy() {

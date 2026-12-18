@@ -43,6 +43,7 @@ export class Pets {
   }
 
   buy(id) {
+    if (!CFG.enabled) return false;
     const pet = PETS.find((p) => p.id === id);
     if (!pet || this.owned.has(id)) return { ok: false, reason: 'Ya es tuyo.' };
     if (!this.game.wallet.canAfford(pet.price)) return { ok: false, reason: 'No te alcanza.' };
@@ -193,10 +194,11 @@ export class Pets {
   }
 
   serialize() {
-    return { owned: [...this.owned] };
+    return { owned: [...new Set([...this.owned, ...(this._kept ?? [])])] };
   }
 
   load(data = {}) {
+    if (!CFG.enabled) return void (this._kept = data.owned ?? []); // escondidas: se guardan, no salen
     for (const id of data.owned ?? []) this._add(id);
   }
 }

@@ -114,6 +114,7 @@ export class Game {
 
     // El proveedor necesita la reputación: con más reputación te vende más al día.
     this.supplier = new Supplier({ events: this.events, wallet: this.wallet, inventory: this.inventory, reputation: this.reputation });
+    this.supplier.dayOf = () => this.dayCycle?.day ?? 1; // el día 1 los pedidos llegan al momento (bienvenida)
     this.world.add(this.supplier.group);
 
     // Etapa 2: transcurso del día y clientes autónomos.

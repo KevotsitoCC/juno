@@ -888,3 +888,19 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   - Se aplica con `zoom: var(--hz)` en `#ui-root`. Todas las medidas vw/vh de `styles.css` se dividen entre `--hz` para que nada se salga de la pantalla.
   - En celular acostado se multiplica por 0.62, como antes.
   - Lo que se arrastra con el mouse (mesa de empaque) convierte el movimiento con `hudZoom()`.
+
+### AppTienda, Mejoras, mascotas escondidas, Mayorista para mañana y tutorial bloqueado (2026-12-18)
+- **AppTienda** (`ui/computer/StoreApps.js` → `AppStoreApp`):
+  - Pestaña **Fondos**: 8 fondos de pantalla para la compu. Clásico, Atardecer y Cuadritos son gratis. Papel picado, Nopales, Noche estrellada, Lucha libre y El Arco cuestan de $80 a $200.
+  - Pestaña **Juegos**: Buscaminas, Snake y Solitario siguen gratis. **Memorama** ($120, `MemoApp`: 8 pares de íconos de productos) aparece en el escritorio al comprarlo (`osAppOwned`).
+  - Los fondos son degradados y SVG en línea: no se carga ningún archivo.
+  - Se guarda en Progress: `osOwned` y `wallpaper`. El fondo cambia en vivo con el evento `wallpaper:changed`.
+- **Mejoras** (`UpgradesApp`): la mejora del bote de basura se mudó aquí desde MueblesYa. En MueblesYa la tarjeta del bote ahora abre Mejoras. La app está lista para sumar más mejoras.
+- **Mascotas**: `PETS_CONFIG.enabled = false`. No se venden (sin pestaña en MueblesYa) y no salen en el mundo. Las que ya tenías se guardan en la partida (`Pets._kept`) y regresan si se vuelve a prender.
+- **Mayorista**:
+  - Se quitó Abarrotes El Rápido (`hidden`). Queda solo como precio de referencia para el dinero inicial, el agente y el ambulante.
+  - Todo se pide para el día siguiente, menos lo que pidas el **día 1** (bienvenida, `Supplier.welcomeOrder`), que llega al momento.
+  - **Repetir pedido de ayer**: `Supplier.lastOrder` es lo que pediste el último día que pediste. Se guarda junto con `orderedToday`.
+- **Tutorial v5**:
+  - Mientras corre, solo responde lo que señala (`Tutorial._guard`: captura pointer, click y wheel en `window`), más la tarjeta y "Saltar tutorial". Lo demás no hace nada y el aro da un brinquito.
+  - Pasos con `free: true` (colocar y acomodar muebles en el Plano, hasta tocar Volver, y "Llena los demás") dejan tocar todo. `allow: [...]` agrega zonas permitidas (la lista del Mayorista, la ventana de Estantes, el lienzo 3D para las cajas y los lugares de los muebles).

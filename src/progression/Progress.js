@@ -39,6 +39,8 @@ export class Progress {
     // Feedback 2026-12-18: relojes del HUD (ui/clockStyles.js). Los dos primeros son gratis.
     this.clocks = new Set(['pared', 'digital']);
     this.clock = 'pared';
+    this.osOwned = new Set(); // feedback 2026-12-18: fondos y juegos comprados en la AppTienda
+    this.wallpaper = 'clasico';
     this.decorGlow = []; // [{ rep, days }] novedad de cada adorno que se va pasando (feedback 2026-12-17)
     game.events.on('day:start', () => {
       this._fadeDecor();
@@ -319,6 +321,13 @@ export class Progress {
     this.game.furniture.placeExterior({ id: d.id, type: d.type, x: s.x, z: s.z, rotY: s.rotY });
   }
 
+  /** Fondo de pantalla de la computadora (AppTienda). */
+  setWallpaper(id) {
+    this.wallpaper = id;
+    this.game.events.emit('wallpaper:changed', { id });
+    this._changed();
+  }
+
   _changed() {
     this.applyEquipment();
     this.game.events.emit('progress:changed', { equipment: [...this.equipment] });
@@ -365,6 +374,8 @@ export class Progress {
       binLevel: this.binLevel,
       clocks: [...this.clocks],
       clock: this.clock,
+      osOwned: [...this.osOwned],
+      wallpaper: this.wallpaper,
     };
   }
 
@@ -378,6 +389,8 @@ export class Progress {
     this.binLevel = data.binLevel ?? 1;
     this.clocks = new Set(['pared', 'digital', ...(data.clocks ?? [])]);
     this.setClock(data.clock ?? 'pared');
+    this.osOwned = new Set(data.osOwned ?? []);
+    this.wallpaper = data.wallpaper ?? 'clasico';
     this.decorGlow = (data.decorGlow ?? []).map(([rep, days]) => ({ rep, days }));
     this._stashChanged();
     this.decor = [];
