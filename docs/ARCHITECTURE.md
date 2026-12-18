@@ -856,3 +856,4 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   - **Moto**: escudo alto, columna conectada y manubrio cerca del conductor. La pose del ajolote (`RIDE_POSE`/`RIDE_AT3`, igual que `Staff.js`) se calculó para que la mano caiga en el puño.
   - **Mascotas**: shiba de cabezota con ojitos cerrados, cejitas y cola enroscada de lado; gatito de cabezota con ojos grandes, bigotes y cola de punta blanca; perico al 140 % con percha gruesa; pecera grande sobre un banquito bajo (el pez nada en un círculo más amplio en `Pets.js`).
   - Revisión: `staff_kit.py -- <out> <dir> pets` (lado a lado con la guía) y `... ride` (ajolote en la moto).
+- **v8.1**: cola del shiba que se asoma por un lado de la cabeza, perico con ojitos cerrados de gusto y cola que cuelga de la percha, pecera con agua más clara (pez naranja) y orilla de vidrio. La moto con el ajolote se probó andando por la calle.

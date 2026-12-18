@@ -58,7 +58,7 @@ STRIPS = {
     'p_blue': (0x63a8ff, 0x2f67cf),
     'black': (0x40424c, 0x18191e), 'wood': (0xbb8550, 0x7a4f29), 'straw': (0xffd95e, 0xe0a531), 'metal': (0xe8edf3, 0x99a2ae),
     'tire': (0x44464d, 0x1d1e22), 'tongue': (0xff8da0, 0xe0586c), 'nose': (0x4d4046, 0x1e1a1d),
-    'fish': (0xffa040, 0xf06418), 'gravel': (0xe8cf9a, 0xb99a62), 'plant': (0x6fdc7a, 0x2f9a48),
+    'fish': (0xffa040, 0xf06418), 'glass_rim': (0xd6f2ff, 0x9fd6f0), 'gravel': (0xe8cf9a, 0xb99a62), 'plant': (0x6fdc7a, 0x2f9a48),
 }
 STRIP_NAMES = list(STRIPS)
 assert len(STRIP_NAMES) <= TEX // STRIP_W
@@ -324,7 +324,7 @@ def paint_tiles():
     for s in (-1, 1):
         c.ellipse(0.5 + s * 0.2, 0.34, 0.13, 0.1, 0xffe680)
         c.ellipse(0.5 + s * 0.18, 0.55, 0.11, 0.1, 0xffffff)
-        c.sleepy_eye(0.5 + s * 0.18, 0.55, 0.075, 0.07, iris=0x2a2230, tilt=-s * 0.1)
+        c.arc(0.5 + s * 0.18, 0.5, 0.07, 0.065, 0.25, math.pi - 0.25, 0.018, INK)  # ojitos cerrados de gusto
     out['parrot_face'] = c.done()
 
     # --- Gato atigrado: rayas en la frente, hocico blanco, ojos redondos y ω.
@@ -1109,8 +1109,8 @@ def make_dog(mat):
         P[key].append(rbox((0.08, 0.09, 0.22), (x, y, 0.11), 'd_leg', r=0.5))
     # Cola enroscada de shiba: un rollo gordito arriba del lomo, con la parte de abajo cremita.
     P['tail'] += [
-        noodle([(0.03, 0.2, 0.38), (0.1, 0.28, 0.48), (0.18, 0.24, 0.6), (0.22, 0.14, 0.56), (0.18, 0.1, 0.47)], 0.065, 'd_fur', taper_end=0.75),
-        ball(0.05, (0.15, 0.19, 0.52), 'd_white', seg=10, rings=7),  # se asoma por un lado, como en la imagen
+        noodle([(0.05, 0.2, 0.4), (0.14, 0.27, 0.5), (0.22, 0.24, 0.63), (0.28, 0.14, 0.62), (0.26, 0.09, 0.52)], 0.065, 'd_fur', taper_end=0.75),
+        ball(0.052, (0.21, 0.18, 0.56), 'd_white', seg=10, rings=7),  # rollo que sale por un lado de la cabeza  # se asoma por un lado, como en la imagen
     ]
     return assemble('pet_dog', P, mat, quad_pivots(hy, hz))
 
@@ -1169,8 +1169,8 @@ def make_parrot(mat):
         cyl(0.016, 0.05, (0, 0.06, 1.69), 'p_red', r2=0.003, verts=4, rot=(-0.6, 0, 0)),
     ]
     P['tail'] += [
-        rbox((0.06, 0.03, 0.22), (0, 0.08, 1.3), 'p_red', r=0.6, rot=(0.35, 0, 0), taper=0.6),
-        rbox((0.05, 0.02, 0.16), (0, 0.1, 1.28), 'p_blue', r=0.6, rot=(0.45, 0, 0), taper=0.6),
+        rbox((0.07, 0.03, 0.24), (0, 0.075, 1.24), 'p_red', r=0.6, rot=(0.12, 0, 0), taper=0.6),  # cola que cuelga
+        rbox((0.05, 0.02, 0.17), (0.03, 0.09, 1.25), 'p_blue', r=0.6, rot=(0.15, 0.2, 0), taper=0.6),
     ]
     from mathutils import Matrix  # perico más grande (como la imagen), escalado desde la percha
     bpy.context.view_layer.update()
@@ -1216,8 +1216,8 @@ def bowl(radius, cut, color_mat, segs=14, rings=9):
 
 def make_fishbowl(mat):
     """Pecera redonda en su banquito de madera, con grava, plantita y un pez dorado (pieza 'fish' para nadar)."""
-    glass = glass_material('fishbowl_glass', (0.85, 0.95, 1.0, 1), 0.22)
-    water = glass_material('fishbowl_water', (0.45, 0.75, 1.0, 1), 0.38)
+    glass = glass_material('fishbowl_glass', (0.8, 0.95, 1.0, 1), 0.16)
+    water = glass_material('fishbowl_water', (0.62, 0.9, 1.0, 1), 0.2)  # clarita: el pez se ve naranja a través
     P = {'stand': [], 'fish': []}
     # Banquito bajito y ancho, pecera grande con boca angosta (como la imagen guía).
     P['stand'] += [rbox((0.44, 0.36, 0.05), (0, 0, 0.2), 'wood', r=0.3)]
@@ -1245,6 +1245,11 @@ def make_fishbowl(mat):
         cyl(0.05, 0.06, (0.095, 0, bz), 'fish', r2=0.005, verts=4, rot=(0, -math.pi / 2, 0), scale=(1, 0.3, 1)),
         cyl(0.026, 0.045, (0, 0, bz + 0.065), 'fish', r2=0.004, verts=4, scale=(1.4, 0.4, 1)),
     ]
+    # Orilla de vidrio gruesita en la boca de la pecera (como la imagen guía).
+    rz = 0.23 * 0.72
+    bpy.ops.mesh.primitive_torus_add(major_radius=math.sqrt(0.23 ** 2 - rz ** 2) + 0.004, minor_radius=0.018,
+                                     major_segments=20, minor_segments=6, location=(0, 0, bz + rz))
+    P['stand'].append(_finish(bpy.context.active_object, 'glass_rim', smooth=True))
     R = assemble('pet_fishbowl', P, mat, {'stand': (0, 0, 0), 'fish': (0, 0, bz)})
     for o in (g, w):
         o.parent = R
