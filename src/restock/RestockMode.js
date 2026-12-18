@@ -255,7 +255,18 @@ export class RestockMode {
     const def = section.visual.def;
     const front = def.flip ? -1 : 1;
     const cx = (def.x0 + def.x1) / 2;
-    const anchor = object.localToWorld(new THREE.Vector3(cx, def.y + 0.13, def.z + front * (def.depth / 2 + 0.24)));
+    // Feedback 2026-12-18: la caja tapaba la etiqueta de precio (abajo, en la orilla de la repisa). Ahora la caja y
+    // su letrero van JUNTOS a media altura de la sección, casi pegados a los productos: la caja a la izquierda
+    // y el letrero a la derecha. En secciones angostas la caja se hace más chica.
+    const w = Math.abs(def.x1 - def.x0);
+    // Siempre por encima de la etiqueta de precio (PriceTags: centrada, en el filo o al frente de la canasta).
+    const tagY = def.tag?.y ?? def.y - 0.025;
+    const midY = Math.max(def.y + THREE.MathUtils.clamp(def.height * 0.5, 0.09, 0.2), tagY + 0.2);
+    const out = def.tag?.z != null ? def.tag.z + front * 0.01 : def.z + front * (def.depth / 2 + 0.02); // al ras de la etiqueta: viéndola desde arriba no la tapa
+    const boxX = cx - front * Math.min(0.17, w * 0.3);
+    const labX = cx + front * Math.min(0.07, w * 0.12);
+    const anchor = object.localToWorld(new THREE.Vector3(boxX, midY, out));
+    const labelAt = object.localToWorld(new THREE.Vector3(labX, midY + 0.01, out + front * 0.02));
     const center = object.localToWorld(new THREE.Vector3(cx, def.y + 0.1, def.z));
     const hitBox = new THREE.Box3(
       new THREE.Vector3(def.x0, def.y, def.z - def.depth / 2),
@@ -263,6 +274,7 @@ export class RestockMode {
     ).applyMatrix4(object.matrixWorld);
 
     const box = this._carton();
+    box.scale.setScalar(THREE.MathUtils.clamp(w / 0.55, 0.55, 0.8));
     const hit = new THREE.Mesh(this.hitGeo, this.hitMat);
     hit.userData.sectionKey = section.key;
     box.add(hit);
@@ -278,7 +290,7 @@ export class RestockMode {
     const label = new THREE.Sprite(crisp(new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.5, depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth })));
     // Feedback 2026-12-17: más chico y más abajo (antes tapaba la etiqueta de precio de la repisa de arriba).
     label.scale.set(0.3, 0.103, 1);
-    label.position.copy(anchor).add(_v.set(0, 0.1, 0));
+    label.position.copy(labelAt);
     label.renderOrder = 5;
 
     this.group.add(box, label);

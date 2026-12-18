@@ -904,3 +904,25 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Tutorial v5**:
   - Mientras corre, solo responde lo que señala (`Tutorial._guard`: captura pointer, click y wheel en `window`), más la tarjeta y "Saltar tutorial". Lo demás no hace nada y el aro da un brinquito.
   - Pasos con `free: true` (colocar y acomodar muebles en el Plano, hasta tocar Volver, y "Llena los demás") dejan tocar todo. `allow: [...]` agrega zonas permitidas (la lista del Mayorista, la ventana de Estantes, el lienzo 3D para las cajas y los lugares de los muebles).
+
+## Reponer: encuadre según la pantalla (feedback 2026-12-18)
+"El refri tiene mucho zoom y la parte de abajo no se nota". Antes cada parada usaba un ángulo fijo pensado
+para 16:9 y no sabía qué tapaba la interfaz.
+- **`fitStop(stop, aspect, band)`** (`restock/restockStops.js`): encuadra las secciones del mueble (de la
+  etiqueta de abajo al tope, de orilla a orilla; no las puertas ni el letrero) en la franja que deja libre la
+  interfaz (`hudBand()` en `RestockView`: arriba el nombre, abajo los botones, con la escala del HUD). Si con 74°
+  no cabe, la cámara se aleja, pero nunca más allá de la pared (`fit.room`). Ángulo máximo 80°.
+  `RestockView._framed()` compensa que `CameraRig` vuelve a abrir el ángulo en pantallas angostas.
+- **Partes**: si el mueble no se lee bien en esa pantalla, su cara se parte en paradas que se recorren con ‹ ›:
+  - a lo alto (`splitTall`: "arriba / en medio / abajo"), si el mueble ve a una pared o la pantalla es bajita
+    (celular acostado);
+  - a lo ancho (`splitWide`: "(1/2)", "(2/2)"…), si la pantalla es angosta.
+  Regla: cada etiqueta de precio debe medir ~36 px o más. En un monitor normal no se parte nada.
+  Al cambiar el tamaño de la ventana se recalculan, quedándose en el mismo mueble y la misma cara.
+- **Cajas flotantes**: la caja y su letrero ("Leche 1/18 · En bodega 24") van a media altura de la sección, juntos
+  y al ras de la etiqueta, siempre por encima de ella; ya no tapan el precio.
+- **Clientes**: los que se paran entre la cámara y el mueble se esconden mientras repones (siguen comprando)
+  y reaparecen al moverse o al salir de Reponer (`RestockView.update`).
+- Prueba: 1600×900, 2560×1440, ventana angosta 680×889, celular acostado 844×390; refri en esquina y viendo a una
+  pared; estante doble. En todos los casos cada precio se ve completo en al menos una parada.
+  Capturas: `docs/renders/ingame_reponer_refri.jpg`, `ingame_reponer_canastas.jpg`, `ingame_reponer_celular.jpg`.
