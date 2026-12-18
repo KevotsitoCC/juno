@@ -108,9 +108,24 @@ function bubble(up = true, gain = 0.05) {
 }
 
 export const SFX = {
-  /** Timbre de teléfono de los de antes (1 s de campanita rápida). Domicilio, rep 40. */
-  phoneRing: () => {
-    for (let i = 0; i < 18; i++) tone(i % 2 ? 1320 : 1100, 0.05, { type: 'triangle', gain: 0.035, delay: i * 0.055 });
+  /**
+   * Timbre de teléfono de disco (domicilio, rep 40): el martillito pega ~20 veces por segundo entre DOS
+   * campanas de metal (cada golpe = tono base + parciales inarmónicos que se apagan rápido), así suena el
+   * "rrrriiiing" de los de antes. Al final queda la campana zumbando un poquito.
+   */
+  phoneRing: (seconds = 1.6) => {
+    const strikes = Math.round(seconds / 0.048);
+    for (let i = 0; i < strikes; i++) {
+      const f = i % 2 ? 1046 : 1244; // dos campanas
+      const d = i * 0.048;
+      const swell = Math.min(1, (i + 2) / 5) * (i > strikes - 4 ? 0.7 : 1); // entra y sale suave
+      tone(f, 0.18, { type: 'sine', gain: 0.022 * swell, delay: d });
+      tone(f * 2.76, 0.09, { type: 'sine', gain: 0.012 * swell, delay: d });
+      tone(f * 5.4, 0.04, { type: 'sine', gain: 0.006 * swell, delay: d });
+      tone(f * 0.5, 0.03, { type: 'triangle', gain: 0.008 * swell, delay: d }); // el "clac" del martillo
+    }
+    tone(1046, 0.6, { type: 'sine', gain: 0.012, delay: strikes * 0.048 });
+    tone(1244, 0.5, { type: 'sine', gain: 0.009, delay: strikes * 0.048 });
   },
   /** Paso suave sobre el piso de la tienda (golpecito grave de ruido). */
   step: (gain = 0.03) => noise(0.05, { gain, from: 180, to: 650, q: 0.8 }),

@@ -232,15 +232,10 @@ def paint_cap():
 
 
 def paint_cap_front():
-    """Frente de la gorra: roja con una estrella blanca bordada."""
-    img = paint_cap()
-    c, r1, r2 = (0.5, 0.52), 0.3, 0.13
-    pts = []
-    for k in range(10):
-        a = -math.pi / 2 + k * math.pi / 5
-        r = r1 if k % 2 == 0 else r2
-        pts.append((c[0] + math.cos(a) * r, c[1] + math.sin(a) * r))
-    return put(img, poly(pts), 0xfff6e6)
+    """Frente de la gorra (estilo "trucker"): tela blanca con una costura roja abajo."""
+    img = colorize(hexc(0xfbf6ec), fbm(N, 12, 3, seed=403), 0.06)
+    img[::6] *= 0.97
+    return img
 
 
 def paint_yellow():
@@ -270,7 +265,7 @@ sk.TILES = [
     (paint_coin, None),                # 10 puerta de monedas
     (paint_metal, (0.3, 0.3)),         # 11 metal
     (paint_cap, (0.2, 0.2)),           # 12 tela de la gorra
-    (paint_cap_front, None),           # 13 frente de la gorra
+    (paint_cap_front, (0.2, 0.2)),     # 13 frente blanco de la gorra
     (paint_yellow, (0.3, 0.3)),        # 14 amarillo (botones, canto)
     (paint_green, (0.3, 0.3)),         # 15 verde (botones)
 ]
@@ -356,45 +351,113 @@ def make_turbo():
     return p
 
 
+def curved_brim(p, r_in, depth, y, a0, a1, tile, seg=10, thick=0.012, droop=0.025):
+    """Visera curva: un abanico entre el borde de la gorra (radio r_in) y la orilla, que se curva hacia abajo
+    en las puntas (como las gorras de verdad). Caras de arriba y abajo y el canto de afuera."""
+    def pt(a, t, dy):
+        c = max(0.0, math.cos(a)) ** 1.6
+        r = r_in + depth * t * c
+        side = abs(math.sin(a))
+        return (math.sin(a) * r, y + dy - droop * t * (0.3 + side * 1.5), math.cos(a) * r)
+    for i in range(seg):
+        a, b = a0 + (a1 - a0) * i / seg, a0 + (a1 - a0) * (i + 1) / seg
+        for dy, flip in ((0.0, False), (-thick, True)):
+            q = [pt(a, 0, dy), pt(b, 0, dy), pt(b, 1, dy), pt(a, 1, dy)]
+            if flip:
+                q = q[::-1]
+            p._quad(q, [sk.tile_uv(tile, 0.1 + 0.8 * i / seg, 0.1), sk.tile_uv(tile, 0.1 + 0.8 * (i + 1) / seg, 0.1),
+                        sk.tile_uv(tile, 0.1 + 0.8 * (i + 1) / seg, 0.9), sk.tile_uv(tile, 0.1 + 0.8 * i / seg, 0.9)][::-1 if flip else 1])
+        q = [pt(a, 1, -thick), pt(b, 1, -thick), pt(b, 1, 0), pt(a, 1, 0)]
+        p._quad(q, [sk.tile_uv(tile, 0.2, 0.2), sk.tile_uv(tile, 0.3, 0.2), sk.tile_uv(tile, 0.3, 0.3), sk.tile_uv(tile, 0.2, 0.3)])
+
+
 def make_kid_cap():
-    """Gorra roja con visera y botón. Medidas del cliente a 1.5 m (store_kit.HEAD_CY / HEAD_R).
+    """Gorra de beisbol de niño: corona roja de 6 gajos (con costuras), frente blanco, visera curva roja,
+    botón arriba y el hueco del ajustador atrás. Medidas del cliente a 1.5 m (store_kit.HEAD_CY / HEAD_R).
     Se pega al hueso Head; el niño se escala completo después (gorra incluida)."""
     p = sk.Piece('kid_cap')
     hy, hr = sk.HEAD_CY, sk.HEAD_R
-    sk.head_band(p, hy + 0.035, hy + hr, -math.pi, math.pi, 0.012, CAP, rows=4)  # casco de la gorra
-    zf = math.sqrt(max(0.0, hr ** 2 - 0.07 ** 2))
-    p.box(0.15, 0.07, 0.012, y=hy + 0.04, z=zf + 0.006, tile=CAP, faces={'+z': CAP_F}, rot=(-0.35, 0, 0))  # frente
-    p.box(0.25, 0.014, 0.17, y=hy + 0.03, z=hr + 0.07, tile=CAP, rot=(0.12, 0, 0))  # visera
-    p.prism(0.016, 0.018, 0.014, seg=8, y=hy + hr + 0.008, tile=YELLOW)  # botón de arriba
+    y0 = hy + 0.02
+    # Corona: atrás roja (con el hueco del ajustador), adelante el panel blanco.
+    sk.head_band(p, y0, hy + hr, 0.75, 2 * math.pi - 0.75, 0.016, CAP, rows=5)
+    sk.head_band(p, y0, hy + hr, -0.75, 0.75, 0.02, CAP_F, rows=5)
+    # Costura roja al centro del frente blanco y ribete de abajo.
+    sk.head_band(p, y0 + 0.01, hy + hr - 0.015, -0.025, 0.025, 0.023, CAB_R, rows=4)
+    sk.head_band(p, y0, y0 + 0.012, -math.pi, math.pi, 0.022, CAB_R, rows=1)
+    # Visera curva y su sombrita de abajo (más oscura).
+    curved_brim(p, hr + 0.012, 0.13, y0 + 0.006, -0.9, 0.9, CAB_R, seg=12, droop=0.018)
+    # Botón de arriba.
+    p.prism(0.018, 0.02, 0.016, seg=8, y=hy + hr + 0.012, tile=CAP, cap=CAP)
     return p
 
 
+def tilted_disc(p, r_top, r_bot, h, seg, M, at, tile, cap=None):
+    """Como Piece.prism, pero girado con la matriz M y llevado a `at` (para el disco del teléfono)."""
+    p._gid += 1
+    at = np.array(at, float)
+    tf = lambda q: M @ np.array(q, float) + at
+    side = []
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        q = [(math.sin(a0) * r_bot, 0, math.cos(a0) * r_bot), (math.sin(a1) * r_bot, 0, math.cos(a1) * r_bot),
+             (math.sin(a1) * r_top, h, math.cos(a1) * r_top), (math.sin(a0) * r_top, h, math.cos(a0) * r_top)]
+        p._quad([tf(v) for v in q], [sk.tile_uv(tile, i / seg, 0), sk.tile_uv(tile, (i + 1) / seg, 0),
+                                       sk.tile_uv(tile, (i + 1) / seg, 0.3), sk.tile_uv(tile, i / seg, 0.3)])
+    t = tile if cap is None else cap
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        c = (0, h, 0)
+        p0 = (math.sin(a0) * r_top, h, math.cos(a0) * r_top)
+        p1 = (math.sin(a1) * r_top, h, math.cos(a1) * r_top)
+        uv = lambda q: sk.tile_uv(t, 0.5 + q[0] / (2 * r_top) * 0.9, 0.5 - q[2] / (2 * r_top) * 0.9)
+        p._quad([tf(c), tf(p0), tf(p1), tf(c)], [uv(c), uv(p0), uv(p1), uv(c)], tri=True)
+
+
 def make_phone():
-    """Base del teléfono: cuerpo con el frente inclinado, 12 teclas de metal, horquilla y cordón."""
+    """Teléfono de disco de los 70 (el de toda tiendita): cuerpo rojo redondeado que se angosta hacia arriba,
+    disco de metal inclinado al frente con sus 10 hoyitos y el tope, horquilla de dos cuernos atrás,
+    patitas y el cordón enroscado que sale por un lado hacia la bocina."""
     p = sk.Piece('desk_phone')
-    p.box(0.15, 0.04, 0.17, tile=CAB_R)                                         # cuerpo
-    p.box(0.14, 0.035, 0.1, y=0.03, z=0.025, tile=CAB_R, rot=(0.28, 0, 0))    # frente inclinado
-    p.box(0.1, 0.006, 0.075, y=0.062, z=0.03, tile=PANEL, rot=(0.28, 0, 0))   # placa de las teclas
-    for r in range(4):
-        for c in range(3):
-            z = 0.058 - r * 0.018
-            p.box(0.018, 0.008, 0.012, x=(c - 1) * 0.026, y=0.066 + (0.03 - z) * 0.29, z=z, tile=METAL, rot=(0.28, 0, 0))
+    p.prism(0.105, 0.11, 0.012, seg=12, y=0.0, tile=BLACK, cap=BLACK)              # base de hule
+    p.prism(0.085, 0.108, 0.06, seg=12, y=0.012, tile=CAB_R, cap=CAB_R)            # cuerpo (abajo ancho)
+    p.prism(0.055, 0.085, 0.03, seg=12, y=0.072, tile=CAB_R, cap=CAB_R)            # hombros
+    # Horquilla: dos cuernos donde descansa la bocina (con su hendidura) y el botoncito del gancho.
     for sx in (-1, 1):
-        p.box(0.03, 0.04, 0.035, x=sx * 0.055, y=0.04, z=-0.055, tile=CAB_R)  # horquilla
-    p.box(0.012, 0.004, 0.025, x=-0.035, y=0.04, z=-0.03, tile=YELLOW)        # foquito de "llamada"
-    for k in range(7):  # cordón enroscado que sale por un lado
-        p.box(0.016, 0.016, 0.016, x=-0.085 - k * 0.012, y=0.008 + (k % 2) * 0.01, z=-0.02 - k * 0.01, tile=BLACK)
-    p.box(0.06, 0.004, 0.06, y=-0.004, tile=BLACK)  # patitas de hule (una placa abajo)
+        p.box(0.024, 0.03, 0.036, x=sx * 0.062, y=0.088, z=-0.035, tile=CAB_R, rot=(0, 0, sx * -0.2))
+    p.box(0.02, 0.01, 0.014, y=0.1, z=-0.035, tile=BLACK)  # botón del gancho
+    # Disco inclinado al frente: placa, disco de metal, hoyitos, centro blanco y el tope de los dedos.
+    tilt = 0.8
+    M = sk.rot_matrix(tilt, 0, 0)
+    p.box(0.09, 0.05, 0.03, y=0.022, z=0.07, tile=CAB_R, rot=(tilt, 0, 0))  # frente inclinado donde va el disco
+    at = np.array([0.0, 0.05, 0.092])
+    tilted_disc(p, 0.05, 0.052, 0.006, 16, M, at, CAP_F)                            # placa con los números
+    tilted_disc(p, 0.046, 0.048, 0.006, 16, M, at + M @ np.array([0, 0.006, 0]), METAL)
+    for k in range(10):
+        a = 0.6 + k * 0.42
+        off = M @ np.array([math.sin(a) * 0.033, 0.0125, math.cos(a) * 0.033])
+        tilted_disc(p, 0.0075, 0.0075, 0.002, 8, M, at + off, BLACK)
+    tilted_disc(p, 0.016, 0.016, 0.004, 12, M, at + M @ np.array([0, 0.012, 0]), CAP_F)
+    stop = M @ np.array([0.045, 0.014, 0.03]) + at
+    p.box(0.012, 0.01, 0.006, x=stop[0], y=stop[1], z=stop[2], tile=METAL, rot=(tilt, 0, 0.6))
+    # Cordón enroscado: espiral que sale del costado izquierdo y baja hacia el frente.
+    for k in range(22):
+        t = k / 21
+        c = np.array([-0.1 - t * 0.05, 0.03 - t * 0.022, -0.01 + t * 0.09])
+        a = k * 1.4
+        c = c + np.array([0, math.sin(a) * 0.008, math.cos(a) * 0.008])
+        p.box(0.008, 0.008, 0.008, x=c[0], y=c[1], z=c[2], tile=BLACK)
     return p
 
 
 def make_handset():
-    """Bocina: mango con auricular y micrófono abajo. Origen = centro del mango (descansa en la horquilla)."""
+    """Bocina clásica: mango con curva y dos copas (auricular y micrófono) que miran hacia abajo.
+    Origen = centro del mango (descansa sobre los cuernos de la horquilla)."""
     p = sk.Piece('desk_phone_handset')
-    p.box(0.17, 0.026, 0.036, y=-0.013, tile=CAB_R)
+    p.box(0.13, 0.024, 0.032, y=-0.012, tile=CAB_R)                                       # mango
     for sx in (-1, 1):
-        p.box(0.048, 0.035, 0.055, x=sx * 0.072, y=-0.03, tile=CAB_R)
-        p.box(0.032, 0.004, 0.04, x=sx * 0.072, y=-0.034, tile=BLACK)  # rejillita
+        p.box(0.036, 0.024, 0.032, x=sx * 0.072, y=-0.02, tile=CAB_R, rot=(0, 0, sx * 0.4))   # codo
+        p.prism(0.03, 0.026, 0.022, seg=12, x=sx * 0.092, y=-0.046, tile=CAB_R, cap=CAB_R)     # copa
+        p.prism(0.022, 0.022, 0.002, seg=12, x=sx * 0.092, y=-0.048, tile=BLACK, cap=BLACK)    # rejilla
     return p
 
 
@@ -436,6 +499,47 @@ def review(out_png):
     bpy.ops.render.render(write_still=True)
 
 
+def review_props(out_png):
+    """De cerca: gorra (de frente y de lado) y teléfono con la bocina puesta."""
+    scene = bpy.context.scene
+    scene.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items] else 'BLENDER_EEVEE'
+    scene.render.resolution_x, scene.render.resolution_y = 1000, 560
+    world = bpy.data.worlds.new('rev')
+    world.color = (0.75, 0.78, 0.84)
+    scene.world = world
+    objs = {o.name: o for o in scene.objects}
+    for n in ('arcade_lucha', 'arcade_turbo'):
+        objs[n].hide_render = True
+    hy = sk.HEAD_CY
+    cap = objs['kid_cap']
+    cap.location = (-0.42, 0, -hy + 0.2)
+    cap2 = cap.copy()
+    scene.collection.objects.link(cap2)
+    cap2.location = (-0.05, 0, -hy + 0.2)
+    cap2.rotation_euler = (0, 0, math.radians(70))
+    for n in ('kid_cap',):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=sk.HEAD_R, location=(-0.42, 0, 0.2))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=sk.HEAD_R, location=(-0.05, 0, 0.2))
+    objs['desk_phone'].location = (0.42, 0, 0.12)
+    objs['desk_phone'].scale = (2.2, 2.2, 2.2)
+    hs = objs['desk_phone_handset']
+    hs.location = (0.42, 0.035 * 2.2, 0.12 + 0.128 * 2.2)
+    hs.scale = (2.2, 2.2, 2.2)
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    scene.collection.objects.link(cam)
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = 1.35
+    cam.location = (0.75, -2.0, 1.35)
+    cam.rotation_euler = (math.radians(58), 0, math.radians(18))
+    scene.camera = cam
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sun.data.energy = 3.0
+    sun.rotation_euler = (math.radians(45), 0, math.radians(25))
+    scene.collection.objects.link(sun)
+    scene.render.filepath = out_png
+    bpy.ops.render.render(write_still=True)
+
+
 def main():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     out_dir = args[0] if args else os.getcwd()
@@ -450,7 +554,9 @@ def main():
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_image_format='JPEG',
                               export_jpeg_quality=88, export_yup=True, export_apply=True)
     print('[arcade] listo:', path, os.path.getsize(path) // 1024, 'KB')
-    if len(args) > 1:
+    if len(args) > 2 and args[2] == 'props':
+        review_props(os.path.join(args[1], 'review_props.png'))
+    elif len(args) > 1:
         review(os.path.join(args[1], 'review_arcade_kit.png'))
 
 
