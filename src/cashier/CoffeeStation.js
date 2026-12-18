@@ -160,6 +160,7 @@ export class CoffeeStation {
 
   /** El cliente se fue o empieza otra venta: todo vuelve a su lugar. */
   reset() {
+    this.game.views?.current?.focusStation?.(null);
     this.cup?.group.removeFromParent();
     this.drag?.mesh.removeFromParent();
     this.cup = null;
@@ -263,10 +264,12 @@ export class CoffeeStation {
         p.copy(SLOT);
         this.cup.inSlot = true;
         SFX.click();
+        this.game.views.current?.focusStation?.('coffee'); // feedback 2026-12-17: zoom mientras lo preparas
       } else {
         // Un vaso vacío soltado lejos regresa a la pila.
         d.mesh.removeFromParent();
         this.cup = null;
+        this.game.views.current?.focusStation?.(null);
       }
       this.checkout._emit();
       return;
@@ -287,6 +290,7 @@ export class CoffeeStation {
   // ------------------------------------------------------------------ Botón
 
   _press(type) {
+    if (this.game.weather && !this.game.weather.requirePower('La cafetera')) return false; // Etapa 25: apagón
     if (this.cup?.lid) return this._toast('El vaso ya tiene tapa.'), false;
     if (this.pour.flow > 0.02 && this.pour.type !== type) return false; // espera a que termine el otro
     this.pour.type = type;

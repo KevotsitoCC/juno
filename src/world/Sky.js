@@ -13,6 +13,7 @@ import { Gull } from './Gulls.js';
 
 const DOME_RADIUS = 130;
 const CLOUDS = 10;
+const STORM_CLOUDS = 14; // nubes extra cuando llueve
 const CLOUD_SPEED = 0.7; // m/s
 const CLOUD_SPAN = 110; // las nubes dan la vuelta al pasar de ±SPAN en X
 const BIRD_GAP = [14, 40]; // segundos entre parvadas (al azar)
@@ -23,6 +24,9 @@ const ZENITH_NIGHT = new THREE.Color(0x070b1f);
 const CLOUD_NIGHT = new THREE.Color(0x3a4258);
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
+
+const WEATHER_GREY = new THREE.Color(0x8a939e);
+const WEATHER_CLOUD = new THREE.Color(0x6c7480);
 
 export class Sky {
   constructor({ scene, lighting, camera }) {
@@ -139,6 +143,34 @@ export class Sky {
     }
   }
 
+  /**
+   * Feedback 2026-12-18: con lluvia el cielo se llena de nubes. Se crean una sola vez (la primera vez que llueve)
+   * y después solo se muestran u ocultan.
+   */
+  setStorm(on) {
+    if (on && !this.stormClouds) {
+      this.stormClouds = [];
+      for (let i = 0; i < STORM_CLOUDS; i++) {
+        const parts = [];
+        const puffs = 4 + (i % 3);
+        for (let k = 0; k < puffs; k++) {
+          const g = new THREE.IcosahedronGeometry(2.6 + Math.random() * 2, 0);
+          g.scale(1.4, 0.7, 1);
+          g.translate((k - puffs / 2) * 3 + Math.random(), Math.random(), (Math.random() - 0.5) * 3);
+          parts.push(g);
+        }
+        const mesh = new THREE.Mesh(mergeGeometries(parts), this.cloudMat);
+        const street = i % 3 === 2;
+        mesh.position.set(-CLOUD_SPAN + (i / STORM_CLOUDS) * CLOUD_SPAN * 2 + Math.random() * 8, street ? 15 + Math.random() * 5 : 11 + Math.random() * 6, street ? 32 + Math.random() * 25 : -50 - Math.random() * 30);
+        mesh.scale.setScalar(1 + Math.random() * 0.6);
+        this.group.add(mesh);
+        this.clouds.push(mesh);
+        this.stormClouds.push(mesh);
+      }
+    }
+    this.stormClouds?.forEach((m) => (m.visible = on));
+  }
+
   _birds() {
     // Gaviotas del kit de la ciudad (se crean cuando carga; mientras, no hay parvadas).
     this.birds = [];
@@ -206,6 +238,8 @@ export class Sky {
     const horizon = this.scene.background;
     this.domeMat.uniforms.horizon.value.copy(horizon);
     this.domeMat.uniforms.zenith.value.copy(_c.copy(ZENITH_DAY).lerp(ZENITH_NIGHT, night)).lerp(horizon, 0.25 * (1 - night));
+    const grey = (this.weatherGrey ?? 0) * (1 - night * 0.6); // Etapa 25: nublado / lluvia (world/Weather.js)
+    if (grey) this.domeMat.uniforms.zenith.value.lerp(WEATHER_GREY, grey);
 
     const sunDir = _v.copy(this.lighting.sun.position).normalize();
     this.sun.position.copy(cam).addScaledVector(sunDir, 110);
@@ -219,6 +253,10 @@ export class Sky {
     this.cloudMat.emissiveIntensity = 0.25 * (1 - night) + 0.04;
     this.cloudMat.color.copy(_c.set(0xffffff).lerp(CLOUD_NIGHT, night)); // de noche, nubes gris azulado
     this.cloudKitMat?.color.copy(_c.set(0xffffff).lerp(CLOUD_NIGHT, night * 0.85));
+    if (grey) {
+      this.cloudMat.color.lerp(WEATHER_CLOUD, grey);
+      this.cloudKitMat?.color.lerp(WEATHER_CLOUD, grey);
+    }
 
     for (const c of this.clouds) {
       c.position.x += CLOUD_SPEED * dt;
@@ -229,7 +267,7 @@ export class Sky {
     // Pájaros: de día, de vez en cuando.
     if (!this.flock) {
       this._nextFlock -= dt;
-      if (this._nextFlock <= 0 && night < 0.5) this.spawnFlock();
+      if (this._nextFlock <= 0 && night < 0.5 && (this.weatherGrey ?? 0) < 0.3) this.spawnFlock(); // con lluvia no vuelan pájaros
       if (this._nextFlock <= 0) this._nextFlock = BIRD_GAP[0] + Math.random() * (BIRD_GAP[1] - BIRD_GAP[0]);
       return;
     }

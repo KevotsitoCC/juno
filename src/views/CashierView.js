@@ -32,6 +32,7 @@ export class CashierView extends BaseView {
     this.tilted = false; // mirando al cajón
     this.coffeeMode = false;
     this.microMode = false; // acercado a la cafetera (servir café a mano)
+    this.stationFocus = null; // feedback 2026-12-17: 'coffee' | 'dispenser' mientras preparas (zoom)
     this.nextLook = null; // al entrar, mirar aquí (p. ej. 'computer' al volver de Reponer o Manage)
     this._focusTimer = 0;
     this._mouse = { x: 0, y: 0 };
@@ -116,7 +117,7 @@ export class CashierView extends BaseView {
   get activeLook() {
     if (this.tilted) return CASHIER_DRAWER_LOOK;
     if (this.microMode) return this._microLook();
-    if (this.coffeeMode) return this._coffeeLook();
+    if (this.coffeeMode) return this.stationFocus ? this._stationLook(this.stationFocus) : this._coffeeLook();
     return this.currentLook;
   }
 
@@ -157,9 +158,34 @@ export class CashierView extends BaseView {
     return this._coffeeLookCache;
   }
 
+  /**
+   * Feedback 2026-12-17: "que haya zoom cuando se hacen las actividades". Con el vaso en la cafetera o la sopa
+   * en el dispensador, la cámara se acerca a ese aparato (con sus botones, tapas y accesorios a la vista);
+   * al quitarlo, llevarlo al mostrador o terminar, regresa a la vista de servicio. El microondas ya tenía su
+   * acercamiento (teclado).
+   */
+  _stationLook(id) {
+    const back = this.game.checkout.backCounter;
+    const x = id === 'coffee' ? 0.7 : 1.08;
+    const eye = back.localToWorld(new THREE.Vector3(x, 1.88, 0.92)).toArray();
+    const target = back.localToWorld(new THREE.Vector3(x, 1.18, -0.06)).toArray();
+    return { id: 'coffee', label: id === 'coffee' ? 'Cafetera' : 'Sopas y agua caliente', position: eye, target, fov: 50 };
+  }
+
+  /** Acerca (id) o aleja (null) la cámara del aparato con el que estás preparando. */
+  focusStation(id) {
+    if (!this.coffeeMode || this.microMode || this.tilted) id = null;
+    if (this.stationFocus === id) return;
+    this.stationFocus = id;
+    if (this.game.views.current !== this || !this.coffeeMode) return;
+    this.game.cameraRig.goTo(this.activeLook, { duration: 0.5 });
+    this.game.events.emit('cashier:look', this.activeLook);
+  }
+
   /** Clic en la cafetera desde el mueble de atrás: se acerca para servir el café. */
   focusCoffee() {
     if (this._busy || this.tilted || this.coffeeMode || this.currentLook.id !== 'prep' || !this.game.checkout.backCounter) return;
+    if (this.game.weather && !this.game.weather.requirePower('La cafetera y el microondas')) return; // Etapa 25: apagón
     this._coffeeLookCache = null; // el mueble pudo moverse en modo construcción
     this.coffeeMode = true;
     this._focusTimer = 0;
@@ -172,6 +198,7 @@ export class CashierView extends BaseView {
     const from = this.currentLook;
     this.coffeeMode = false;
     this.microMode = false;
+    this.stationFocus = null;
     this.tilted = false;
     this.lookIndex = 0;
     const to = this.currentLook;
@@ -197,6 +224,7 @@ export class CashierView extends BaseView {
     this.tilted = false;
     this.coffeeMode = false;
     this.microMode = false;
+    this.stationFocus = null;
     super.enter(opts);
     this.game.events.emit('cashier:look', this.currentLook);
   }
@@ -210,6 +238,7 @@ export class CashierView extends BaseView {
     if (this.game.coffee?.carry) return; // con el café en la mano, voltea solo
     this.coffeeMode = false;
     this.microMode = false;
+    this.stationFocus = null;
     const from = this.currentLook;
     const n = this.looks.length;
     this.lookIndex = (this.lookIndex + dir + n) % n;
@@ -227,6 +256,7 @@ export class CashierView extends BaseView {
     this.tilted = false;
     this.coffeeMode = false;
     this.microMode = false;
+    this.stationFocus = null;
     this.game.cameraRig.goTo(this.currentLook, { duration: TURN_DURATION, via: this._sidePoint(from, this.currentLook, 1) });
     this.game.events.emit('cashier:look', this.currentLook);
   }
@@ -247,6 +277,7 @@ export class CashierView extends BaseView {
       if (!this.coffeeMode) return;
       this.coffeeMode = false;
     this.microMode = false;
+    this.stationFocus = null;
       this.game.cameraRig.goTo(this.currentLook, { duration: TILT_DURATION });
       this.game.events.emit('cashier:look', this.currentLook);
       return;

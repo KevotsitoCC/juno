@@ -4,6 +4,8 @@
  * con "Día N" abajo y un solecito o una luna según la hora. A un lado, el estado de la tienda y la velocidad.
  * La hora exacta sale al pasar el mouse (title) para quien la quiera.
  */
+import { CLOCK_BY_ID } from './clockStyles.js';
+
 const SUN = `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="#e8a317" stroke-width="2" stroke-linecap="round"><path d="M10 1.5v2.4M10 16.1v2.4M1.5 10h2.4M16.1 10h2.4M4 4l1.7 1.7M14.3 14.3 16 16M4 16l1.7-1.7M14.3 5.7 16 4"/></g><circle cx="10" cy="10" r="4.2" fill="#ffcf3a" stroke="#e8a317" stroke-width="1.4"/></svg>`;
 const MOON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.6 2.6a7.6 7.6 0 1 0 3.8 12.3A6.2 6.2 0 0 1 13.6 2.6Z" fill="#f4edc9" stroke="#8b87c9" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="9" r="1" fill="#cfc6a0"/><circle cx="10.5" cy="13.5" r="0.8" fill="#cfc6a0"/></svg>`;
 
@@ -51,6 +53,9 @@ const FACE = `
   <circle cx="32" cy="34" r="2.6" fill="#ffd24a" stroke="${INK}" stroke-width="1.8"/>
   <path d="M16.5 27q2.5-7 9-9.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/>`;
 
+/** La carátula de pared (para la vista previa en MueblesYa → Relojes). */
+export const WALL_FACE = FACE;
+
 export class ClockWidget {
   constructor(mount, game) {
     const { dayCycle, events } = game;
@@ -60,6 +65,7 @@ export class ClockWidget {
     this.el.innerHTML = `
       <div class="ck-face-wrap">
         <svg class="ck-face" viewBox="0 0 64 64" role="img" aria-label="Reloj">${FACE}</svg>
+        <div class="ck-digital" hidden><span class="ck-dt">08:00</span></div>
         <div class="ck-day"><i class="ck-sky"></i><b class="hud-clock-day"></b></div>
       </div>
       <div class="ck-side">
@@ -69,6 +75,9 @@ export class ClockWidget {
     `;
     mount.appendChild(this.el);
 
+    this.faceEl = this.el.querySelector('.ck-face');
+    this.digitalEl = this.el.querySelector('.ck-digital');
+    this.digitEl = this.el.querySelector('.ck-dt');
     this.dayEl = this.el.querySelector('.hud-clock-day');
     this.skyEl = this.el.querySelector('.ck-sky');
     this.hHand = this.el.querySelector('.ck-h');
@@ -82,6 +91,7 @@ export class ClockWidget {
     events.on('day:light', ({ night }) => this._sky(night > 0.5));
     events.on('market:status', (s) => this._status(s));
     events.on('day:speed', (speed) => this._speed(speed));
+    events.on('clock:changed', ({ id }) => this.setStyle(id)); // feedback 2026-12-18: relojes de MueblesYa
 
     this._time(dayCycle.day, dayCycle.minutes, dayCycle.label);
     this._sky(dayCycle.night > 0.5);
@@ -89,8 +99,32 @@ export class ClockWidget {
     this._speed(dayCycle.speed);
   }
 
+  /** Cambia el estilo del reloj (ui/clockStyles.js). Los analógicos reusan las manecillas; los digitales, texto. */
+  setStyle(id) {
+    const st = CLOCK_BY_ID[id] ?? CLOCK_BY_ID.pared;
+    this.style = st.id;
+    const digital = st.kind === 'digital';
+    this.faceEl.hidden = digital;
+    this.faceEl.style.display = digital ? 'none' : '';
+    this.digitalEl.hidden = !digital;
+    this.digitalEl.className = `ck-digital ck-d-${st.id}`;
+    if (!digital) this.faceEl.innerHTML = st.svg ?? FACE;
+    this.el.dataset.clock = st.id;
+    this.hHand = this.el.querySelector('.ck-h');
+    this.mHand = this.el.querySelector('.ck-m');
+    this.pupils = [...this.el.querySelectorAll('.ck-pupil')];
+    this._time(this.dayCycle.day, this.dayCycle.minutes, this.dayCycle.label);
+  }
+
   _time(day, minutes, label) {
     this.dayEl.textContent = `Día ${day}`;
+    const hh = Math.floor(minutes / 60) % 24;
+    this.digitEl.textContent = `${String(hh).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
+    // Gato: los ojos van de un lado al otro con los minutos.
+    if (this.pupils?.length) {
+      const dx = Math.sin((minutes % 60) / 60 * Math.PI * 2) * 2.2;
+      this.pupils.forEach((p) => p.setAttribute('transform', `translate(${dx.toFixed(2)} 0)`));
+    }
     const h = (minutes / 60) % 12;
     const m = minutes % 60;
     this.hHand.setAttribute('transform', `rotate(${(h * 30).toFixed(1)} 32 34)`);

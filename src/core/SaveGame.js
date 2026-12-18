@@ -102,6 +102,12 @@ export class SaveGame {
       progress: g.progress.serialize(),
       vendor: g.vendor?.serialize(),
       rep: g.rep?.serialize(),
+      windows: g.windows?.serialize(),
+      specials: g.specials?.serialize(),
+      weather: g.weather?.serialize(),
+      visitors: g.visitors?.serialize(),
+      staff: g.staff?.serialize(),
+      pets: g.pets?.serialize(),
       trash: g.trash.serialize(),
       spills: g.trash.serializeSpills(),
       sign: g.store.sign.serialize(),
@@ -176,6 +182,12 @@ export class SaveGame {
     dc.refresh();
     g.vendor?.load(data.vendor); // después del día: las ofertas dependen de qué día es
     g.rep?.load(data.rep);
+    g.windows?.load(data.windows);
+    g.specials?.load(data.specials);
+    g.weather?.load(data.weather);
+    g.visitors?.load(data.visitors);
+    g.staff?.load(data.staff);
+    g.pets?.load(data.pets);
     g.events.emit('wallet:changed', { money: g.wallet.money, today: { ...g.wallet.today } });
     g.events.emit('reputation:changed', { value: g.reputation.value, delta: 0, reason: 'load', today: g.reputation.today });
     g.events.emit('checkout:stats', { ...g.checkout.stats });

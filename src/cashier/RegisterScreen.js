@@ -63,7 +63,15 @@ export class RegisterScreen {
       ctx.textAlign = 'right';
       ctx.fillText(value, w - 14, y);
     };
-    if (!s || s.phase === 'idle') {
+    if (s?.powerOff) {
+      // Apagón (feedback 2026-12-18): la pantalla de la caja se apaga; se cobra con la calculadora (ui/ManualPrice.js).
+      ctx.fillStyle = '#05070a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.font = '700 16px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SIN LUZ', w / 2, h / 2 + 6);
+    } else if (!s || s.phase === 'idle') {
       ctx.font = '700 26px "Courier New", monospace';
       ctx.textAlign = 'center';
       ctx.fillText('JUNO', w / 2, h / 2 - 16);

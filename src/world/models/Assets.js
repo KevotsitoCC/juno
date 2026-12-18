@@ -23,13 +23,14 @@ const products = new Map(); // id → { parts: [{ geometry, material }], size: V
 let customer = null; // { scene, animations, height }
 let prota = null; // escena del prota (sin esqueleto)
 const kit = new Map(); // nombre → pieza del kit de muebles (store_kit.glb)
+const staffKit = new Map(); // nombre → personaje del kit de empleados y mascotas (staff_kit.glb, tools/blender/staff_kit.py)
 
 export const Assets = {
   /** @param {(loaded:number,total:number)=>void} [onProgress] */
   async load(onProgress) {
     const loader = new GLTFLoader();
     const ids = [...new Set([...PRODUCTS.map((p) => p.model).filter(Boolean), ...EXTRA_PRODUCT_MODELS])]; // el café no tiene modelo
-    const total = ids.length + 4;
+    const total = ids.length + 5;
     let loaded = 0;
     const tick = () => onProgress?.(++loaded, total);
 
@@ -83,6 +84,25 @@ export const Assets = {
         tick();
       })(),
       (async () => {
+        // Feedback 2026-12-18: empleados animalitos, mascotas y la moto (tools/blender/staff_kit.py).
+        try {
+          const gltf = await loader.loadAsync(`${BASE}characters/staff_kit.glb`);
+          for (const child of gltf.scene.children) {
+            child.traverse((o) => {
+              if (o.isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+                if (o.material?.map) o.material.map.magFilter = THREE.NearestFilter;
+              }
+            });
+            staffKit.set(child.name, child);
+          }
+        } catch (err) {
+          console.warn('[Assets] El kit de empleados no cargó; se usan los provisionales.', err);
+        }
+        tick();
+      })(),
+      (async () => {
         try {
           const gltf = await loader.loadAsync(`${BASE}characters/prota.glb`);
           gltf.scene.traverse((o) => {
@@ -125,6 +145,26 @@ export const Assets = {
 
   /** El prota (hay uno solo: se entrega la escena cargada, no un clon). */
   createProta: () => prota,
+
+  /**
+   * Personaje del kit de empleados/mascotas (raccoon, bulldog, axolotl, bunny, pet_dog, pet_parrot, moto).
+   * Devuelve un clon con sus piezas en userData.parts: { head, body, armL, … } (sin el prefijo del nombre).
+   */
+  staffModel(name) {
+    const src = staffKit.get(name);
+    if (!src) return null;
+    const root = src.clone(true);
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    const parts = {};
+    for (const c of root.children) {
+      const key = c.name.startsWith(name + '_') ? c.name.slice(name.length + 1) : c.name;
+      parts[key] = c;
+      c.userData.rest = { pos: c.position.clone(), rot: c.rotation.clone() };
+    }
+    root.userData.parts = parts;
+    return root;
+  },
 
   /** ¿Existe esta pieza en el kit de muebles? (shelf, fridge, counter, back_counter, snack_rack, produce_stand, trash_bin, bench, planter, supplier_crates, carton) */
   hasKit: (name) => kit.has(name),

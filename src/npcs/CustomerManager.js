@@ -175,8 +175,10 @@ export class CustomerManager {
 
   dropTrash(position) {
     if (position.z >= STORE.depth / 2 - 0.3) return;
+    const liquid = Math.random() < TRASH_CONFIG.spillShare;
+    if (this.bins?.tryCatch(position, liquid)) return; // feedback 2026-12-17: el bote sí ayuda
     // Etapa 17: a veces es un líquido (refresco, leche o jugo) que hay que tallar con el trapo.
-    if (Math.random() < TRASH_CONFIG.spillShare) this.trash?.spill(position.x + (Math.random() - 0.5) * 0.4, position.z + (Math.random() - 0.5) * 0.4);
+    if (liquid) this.trash?.spill(position.x + (Math.random() - 0.5) * 0.4, position.z + (Math.random() - 0.5) * 0.4);
     else this.trash?.drop(position.x, position.z);
   }
 
@@ -240,13 +242,36 @@ export class CustomerManager {
 
   /**
    * Feedback 2026-12-16: dos clientes llegaban a quedar uno encima del otro (al cruzarse en un pasillo o
-   * al pararse en celdas vecinas). Si dos están más cerca que PERSONAL_SPACE, se empujan suavemente hacia los
-   * lados, sin meterse en una celda con mueble. Los de la fila de la caja ya tienen su lugar fijo.
+   * al pararse en celdas vecinas). Si dos están más cerca que PERSONAL_SPACE, se empujan suavemente,
+   * sin meterse en una celda con mueble. Los de la fila de la caja ya tienen su lugar fijo.
+   *
+   * Feedback 2026-12-17 ("se bugean por la colisión"): de frente en un paso angosto (la puerta, un pasillo)
+   * cada uno empujaba al otro hacia atrás y ninguno avanzaba: se quedaban temblando. Ahora:
+   *  - el empujón es sobre todo DE LADO (cada quien se hace a su derecha, como al cruzarse en la banqueta);
+   *  - quien lleva más de STUCK_TIME casi sin avanzar mientras camina se vuelve "fantasma" un momento
+   *    (GHOST_TIME): no empuja ni lo empujan, y pasa.
    */
   _separate(dt) {
-    const list = this.customers.filter((c) => c.state !== 'gone' && c.state !== 'queued' && c.state !== 'atCounter');
     const MIN = 0.55;
+    const STUCK_TIME = 0.8;
+    const GHOST_TIME = 1.2;
     const push = Math.min(1, dt * 6);
+    const list = [];
+    for (const c of this.customers) {
+      if (c.state === 'gone' || c.state === 'queued' || c.state === 'atCounter') continue;
+      // ¿Atorado? Camina (tiene ruta) pero casi no se movió desde el cuadro anterior.
+      const p = c.position;
+      const prev = (c._sepPrev ??= { x: p.x, z: p.z });
+      const moved = Math.hypot(p.x - prev.x, p.z - prev.z);
+      const walking = c.route?.length > 0;
+      c._stuck = walking && moved < CUSTOMER_CONFIG.walkSpeed * dt * 0.3 ? (c._stuck ?? 0) + dt : 0;
+      if (c._stuck > STUCK_TIME) {
+        c._ghost = GHOST_TIME;
+        c._stuck = 0;
+      }
+      if (c._ghost > 0) c._ghost -= dt;
+      else list.push(c);
+    }
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i].position;
@@ -261,10 +286,20 @@ export class CustomerManager {
           dz = Math.sin(i + j);
           d = 1;
         }
+        const ux = dx / d;
+        const uz = dz / d;
         const k = ((MIN - (d < 1 ? d : 0)) / 2) * push;
-        this._nudge(list[i], (-dx / d) * k, (-dz / d) * k);
-        this._nudge(list[j], (dx / d) * k, (dz / d) * k);
+        // 30 % separándose, 70 % de lado (perpendicular): A a un lado y B al otro, así se rodean.
+        const sx = -uz;
+        const sz = ux;
+        this._nudge(list[i], (-ux * 0.3 + sx * 0.7) * k, (-uz * 0.3 + sz * 0.7) * k);
+        this._nudge(list[j], (ux * 0.3 - sx * 0.7) * k, (uz * 0.3 - sz * 0.7) * k);
       }
+    }
+    for (const c of this.customers) {
+      if (!c._sepPrev) continue;
+      c._sepPrev.x = c.position.x;
+      c._sepPrev.z = c.position.z;
     }
   }
 
@@ -285,7 +320,7 @@ export class CustomerManager {
     if (this._spawnTimer > 0) return;
     // Etapa 20: los primeros días llegan menos clientes y caben menos a la vez (Progress.ramp).
     const progress = this.progress;
-    this._spawnTimer = this._spawnInterval() * rand(0.6, 1.4) * (this.reputation?.spawnFactor ?? 1) * (progress?.spawnFactor ?? 1);
+    this._spawnTimer = this._spawnInterval() * rand(0.6, 1.4) * (this.reputation?.spawnFactor ?? 1) * (progress?.spawnFactor ?? 1) * (this.weather?.spawnFactor ?? 1); // Etapa 25: el clima
     if (this.customers.length < Math.min(CUSTOMER_CONFIG.maxInStore, progress?.maxInStore ?? Infinity)) this._spawn();
   }
 
@@ -298,6 +333,24 @@ export class CustomerManager {
     const [h0, v0] = keys[i - 1];
     const [h1, v1] = keys[i];
     return v0 + (v1 - v0) * ((h - h0) / (h1 - h0));
+  }
+
+  /**
+   * Etapa 24: manda a un cliente especial (ratero, Don Beto). Devuelve el cliente o null si no hay qué comprar.
+   * @param {{ typeId: string, items?: number, special?: object }} o
+   */
+  spawnSpecial({ typeId, items = 0, special = {} }) {
+    const wants = this._pickWants(items);
+    if (!wants.length) return null;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const spawn = new THREE.Vector3(side * OUTSIDE.spawnX, 0.12, OUTSIDE.laneZ + rand(-0.4, 0.4));
+    const customer = new Customer({ id: `c${this._nextId++}`, manager: this, wants, spawn, typeId, orders: [] });
+    customer.special = special;
+    this.customers.push(customer);
+    this.group.add(customer.model);
+    this._emitCount();
+    this.events.emit('customer:arrived', { customer });
+    return customer;
   }
 
   _spawn() {
@@ -366,7 +419,7 @@ export class CustomerManager {
    * si falta, se pierde esa venta y cuenta como producto que faltó (Checkout._begin).
    */
   _pickOrders() {
-    if (Math.random() >= PREP_CONFIG.orderChance) return [];
+    if (Math.random() >= Math.min(0.9, PREP_CONFIG.orderChance * (this.weather?.prepFactor ?? 1))) return []; // con lluvia piden más café y sopas
     // Etapa 20: solo piden lo que se puede preparar con los aparatos que ya compraste.
     const options = PRODUCTS.filter((p) => p.prep && (this.progress?.canPrepare(p) ?? true));
     return options.length ? [pick(options)] : [];

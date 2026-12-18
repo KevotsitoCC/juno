@@ -49,6 +49,6 @@ export class Lighting {
   /** 0 = de día (lámparas apagadas) · 1 = de noche (lámparas a todo). */
   setNight(n) {
     this.night = n;
-    for (const l of this.interior) l.intensity = n * INTERIOR_INTENSITY;
+    for (const l of this.interior) l.intensity = this.powerOff ? 0 : n * INTERIOR_INTENSITY; // Etapa 25: apagón
   }
 }

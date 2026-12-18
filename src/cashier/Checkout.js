@@ -62,7 +62,7 @@ const BAG_HIT = { w: 0.2, d: 0.15 };
 const SCAN_HIT = { w: 0.15, d: 0.12 };
 /** Los productos en el mostrador se muestran algo más grandes para que se lean bien. */
 const COUNTER_ITEM_SCALE = 1.5;
-const SETTLE_SECONDS = 1.4;
+const SETTLE_SECONDS = 0.6; // lo que tarda en contar su cambio (feedback 2026-12-17: "se la piensan"; antes 1.4)
 
 /** Accesorios que pide un cliente para su café (la tapa casi siempre). */
 function coffeeWants() {
@@ -227,6 +227,8 @@ export class Checkout {
       customer.leave('nothing');
       return;
     }
+    // Etapa 24: los clientes especiales (Don Beto, mañosos) cambian la pregunta aquí (story/Specials.js).
+    this.events.emit('checkout:begin', { customer, checkout: this });
     this._emit();
   }
 
@@ -258,9 +260,11 @@ export class Checkout {
     if (!a) return;
     qs.answered = true;
     qs.good = a.good;
-    this.customer.say(qs.q.reply[a.good ? 0 : 1], a.good ? 'happy' : 'angry');
-    this.events.emit('checkout:answer', { good: a.good });
+    const reply = a.reply ?? qs.q.reply?.[a.good ? 0 : 1];
+    if (reply) this.customer.say(reply, a.mood ?? (a.good ? 'happy' : 'angry'));
+    if (typeof a.good === 'boolean' && !qs.q.special) this.events.emit('checkout:answer', { good: a.good });
     this._emit();
+    qs.q.onAnswer?.(index, a, this); // Etapa 24: preguntas especiales (fiado, mañosos)
   }
 
   /** Clic en un aparato: prepara el siguiente calentable que le toca. */
@@ -464,7 +468,7 @@ export class Checkout {
 
   /** Todo embolsado y nada por preparar: el cliente paga. */
   _checkReady() {
-    if (this.phase === 'bagging' && this.items.every((it) => it.bagged) && this.orders.every((o) => o.state === 'done')) this._timer = 0.45;
+    if (this.phase === 'bagging' && !this.manualItem && this.items.every((it) => it.bagged) && this.orders.every((o) => o.state === 'done')) this._timer = 0.2; // saca su dinero casi luego (antes 0.45)
   }
 
   /** El producto (objeto 3D) de la venta al que pertenece una malla, si se puede arrastrar. */
@@ -490,15 +494,57 @@ export class Checkout {
   /** "¡Bip!": el producto pasó por el escáner y se suma a la cuenta. */
   _scan(item) {
     item.scanned = true;
+    if (this.powerOff) {
+      // Feedback 2026-12-18: en el apagón el escáner no prende. Tecleas el precio en la calculadora (ui/ManualPrice.js).
+      item.typed = null;
+      this.manualItem = item;
+      SFX.click?.();
+      this.events.emit('checkout:manualPrice', { item, product: item.product });
+      this._emit();
+      return;
+    }
     this.scanner.userData.flash();
     SFX.scan();
     this.events.emit('checkout:scanned', { product: item.product });
     this._emit();
   }
 
-  /** Lo escaneado hasta ahora (lo que marca la caja mientras se embolsa). */
+  /** Lo escaneado hasta ahora (lo que marca la caja mientras se embolsa). En el apagón, lo que tú tecleaste. */
   get scannedTotal() {
-    return this.items.reduce((s, it) => s + (it.scanned ? it.product.price : 0), 0);
+    return this.items.reduce((s, it) => s + (it.scanned ? this.chargeOf(it) : 0), 0);
+  }
+
+  /** Lo que se le cobra por un producto: su precio, o lo que tecleaste en el apagón. */
+  chargeOf(it) {
+    return it.typed ?? it.product.price;
+  }
+
+  /**
+   * Apagón: el precio que tecleaste para el producto pendiente.
+   *  - Correcto: se cobra igual.
+   *  - De menos: se cobra lo que pusiste (pierdes la diferencia).
+   *  - De más: el cliente reclama, baja la reputación y se cobra el precio real.
+   * @returns {'ok'|'low'|'high'}
+   */
+  typePrice(value) {
+    const it = this.manualItem;
+    if (!it) return null;
+    const real = it.product.price;
+    let result = 'ok';
+    if (value < real) {
+      result = 'low';
+      this.stats.manualLoss = (this.stats.manualLoss ?? 0) + (real - value);
+      it.typed = value;
+    } else if (value > real) {
+      result = 'high';
+      it.typed = real;
+      this.customer?.say(`¡Oiga! Eso cuesta $${real}, no $${value}.`, 'angry');
+    } else it.typed = real;
+    this.manualItem = this.items.find((x) => x.scanned && x.typed === null) ?? null;
+    this.events.emit('checkout:typed', { item: it, value, result });
+    this._emit();
+    this._checkReady();
+    return result;
   }
 
   /** Coloca el producto arrastrado justo encima de la bolsa. */
@@ -513,6 +559,13 @@ export class Checkout {
 
   /** Suelta el producto: a la bolsa si está encima, si no queda en el mostrador. */
   dropItem(item) {
+    if (this.isOverBag(item) && item.scanned && item.typed === null) {
+      // Apagón: primero teclea su precio.
+      SFX.error();
+      item.object.position.y = COUNTER.top;
+      this.events.emit('checkout:manualPrice', { item, product: item.product });
+      return;
+    }
     if (this.isOverBag(item) && !item.scanned) {
       // Sin escanear no se embolsa: regresa al mostrador junto al escáner.
       SFX.error();
@@ -571,13 +624,40 @@ export class Checkout {
   }
 
   _pay() {
+    // Apagón: la cuenta es lo que tecleaste (más los calentables, que no se teclean).
+    if (this.items.some((it) => it.typed != null)) this.total = this.items.reduce((s, it) => s + this.chargeOf(it), 0) + this.orders.reduce((s, o) => s + o.product.price, 0);
     this.paid = paymentFor(this.total);
     this.phase = 'paying';
     this.paymentOnTray = true;
+    this.fakeBill = null; // Etapa 24: billete falso (lo decide story/Specials.js en 'checkout:pay')
+    this.events.emit('checkout:pay', { customer: this.customer, checkout: this });
     layoutMoney(this.trayMoney, breakDown(this.paid));
+    if (this.fakeBill) this._markFake(this.fakeBill);
     this.customer?.say(`Aquí tienes, $${this.paid}.`, 'neutral');
     this._emit();
     if (this.drawerOpen) this._collectPayment();
+  }
+
+  /** Etapa 24: el billete falso se ve un poquito más deslavado (sin detector, hay que tener buen ojo). */
+  _markFake(value) {
+    const piece = this.trayMoney.children.find((p) => p.userData.value === value || p.userData.denomination === value) ?? this.trayMoney.children[0];
+    piece?.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const fade = (m) => {
+        const c = m.clone();
+        c.color?.offsetHSL(0.04, -0.35, 0.08);
+        return c;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(fade) : fade(o.material);
+    });
+  }
+
+  /** Etapa 24: cambia el billete falso por uno bueno (el detector lo cachó). */
+  swapFake() {
+    if (!this.fakeBill) return;
+    this.fakeBill = null;
+    if (this.paymentOnTray) layoutMoney(this.trayMoney, breakDown(this.paid));
+    this._emit();
   }
 
   /** Al abrir el cajón, el pago del cliente pasa de la charola a la caja. */
@@ -777,7 +857,8 @@ export class Checkout {
     s.cash += cash;
     s.items += this.items.length;
     s.cost = (s.cost ?? 0) + this.items.reduce((n, it) => n + it.product.cost, 0); // costo de lo vendido (capa educativa)
-    this.events.emit('checkout:sale', { customer: c, total: this.total, paid: this.paid, given: this.given, result });
+    this.events.emit('checkout:sale', { customer: c, total: this.total, paid: this.paid, given: this.given, result, fake: this.fakeBill });
+    this.fakeBill = null;
     this._emitStats();
 
     if (c) {
@@ -914,6 +995,7 @@ export class Checkout {
       items: this.items.map((it) => ({ name: it.product.name, price: it.product.price, bagged: it.bagged, scanned: it.scanned })),
       scanned: this.items.filter((it) => it.scanned).length,
       scannedTotal: this.scannedTotal,
+      powerOff: !!this.powerOff,
       bagged: this.items.filter((it) => it.bagged).length,
       orders: this.orders.map((o) => ({ id: o.product.id, wants: o.wants ? { ...o.wants } : null, cook: o.product.prep.cook ?? 0, dur: o.product.prep.seconds ?? 3, deviceId: o.product.prep.device, name: o.wants ? describeCoffee(o).replace(/^un /, '') : o.product.name, price: o.product.price, state: o.state, t: Math.max(0, o.t), device: PREP_DEVICES[o.product.prep.device].label, coffee: !!o.wants })),
       coffeeHint: (this.service ?? this.coffee)?.hint(this._look) ?? null,

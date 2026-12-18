@@ -33,7 +33,7 @@ export class MarketView extends BaseView {
 
   update(dt) {
     super.update?.(dt);
-    if (this.game.views.current !== this || this._mouse.held || this.game.cinematic) return;
+    if (this.game.views.current !== this || this._mouse.held || this.game.cinematic || this.game.windows?.active) return; // limpiando ventanas: la cámara quieta
     const ease = (v) => Math.sign(v) * Math.min(1, Math.abs(v)) ** 1.6; // suave al centro
     const y = ease(this._mouse.y);
     const pitch = y < 0 ? -y * FREE_LOOK.up : -y * FREE_LOOK.down;

@@ -52,7 +52,15 @@ export const REPUTATION_CONFIG = {
 };
 
 /** Basura: probabilidad de que un cliente tire algo y cuántas caben como máximo. */
-export const TRASH_CONFIG = { dropChance: 0.12, max: 30, dirtyAt: 4, spillShare: 0.3 }; // spillShare: parte de lo que tiran que es líquido
+export const TRASH_CONFIG = {
+  dropChance: 0.12,
+  max: 30,
+  dirtyAt: 4,
+  spillShare: 0.3, // parte de lo que tiran que es líquido
+  // Feedback 2026-12-17: el bote sí ayuda. Parte de la basura que va al bote, por nivel (1, 2, 3).
+  binCatch: [0.45, 0.65, 0.8],
+  binUpgrade: [0, 150, 320], // precio para subir al nivel 2 y al 3 (MueblesYa)
+};
 
 /** Mystery Shopper: probabilidad por cliente (máximo uno al día) y cuánto mueve la reputación. */
 export const MYSTERY_CONFIG = { chance: 0.07, maxDelta: 10 };
@@ -70,6 +78,10 @@ export const PROGRESS_CONFIG = {
     [1.15, 6],
     [1, 8],
   ],
+  // Feedback 2026-12-17: "limitar la compra de los objetos decorativos, y que no suban mucho la reputación".
+  decorMax: 5, // adornos en total (puestos, guardados, en caja o por llegar)
+  decorFadeDays: 3, // días en que se le pasa la novedad a cada adorno
+  decorKeep: 0.25, // parte de su reputación que se queda para siempre
 };
 
 /**
@@ -123,4 +135,51 @@ export const ECONOMY_CONFIG = {
   // Recibo de luz (gasto fijo, Etapa 15): se cobra al cerrar CADA día, abras o no la tienda.
   // Los refris nunca se apagan; las lámparas y la caja, casi. Pesos por día.
   electricity: { base: 30, perFridge: 18, perCoffee: 8 },
+};
+
+/**
+ * Etapa 24: personajes especiales (story/Specials.js).
+ *  thief:  ratero desde fromDay; chance por día; llega entre hours; catchRep al cacharlo.
+ *  fake:   billetes falsos de $100+ desde fromDay; chance por pago (con detector se cachan solos).
+ *  beto:   Don Beto (fiado): primer día, cada cuántos días vuelve a pedir, bonus por capítulo (parte de lo fiado
+ *          que te regala al pagar), capítulos de la historia y reputación final.
+ *  tricky: clientes mañosos desde fromDay; chance por venta.
+ */
+export const SPECIALS_CONFIG = {
+  thief: { fromDay: 3, chance: 0.35, hours: [10, 19], catchRep: 1.5 },
+  fake: { fromDay: 4, chance: 0.1 },
+  beto: { firstDay: 2, everyDays: 3, bonus: [0.3, 0.5, 0.8], chapters: 3, finalRep: 3 },
+  tricky: { fromDay: 3, chance: 0.12 },
+};
+
+/**
+ * Etapa 25: clima y apagones (world/Weather.js) y visitantes (story/Visitors.js).
+ *  rain / cloudy: probabilidad de lluvia y de nublado cada día (el resto, soleado).
+ *  outage: apagón desde fromDay, chance por día, entre hours, dura minutes (de juego).
+ *  dog: perrito callejero (chance por día; con lluvia, rainChance). alien: ovni de noche desde ufoDay;
+ *  el alien viene a comprar visitAfter días después.
+ */
+export const WEATHER_CONFIG = {
+  rain: 0.22,
+  cloudy: 0.25,
+  outage: { fromDay: 4, chance: 0.15, hours: [16.5, 20.5], minutes: [5, 6] }, // feedback 2026-12-18: apagón cortito (~5 min del reloj), sin planta de luz
+};
+/** Feedback 2026-12-18: mascotas (story/Pets.js). dailyRep = reputación que suma cada mascota cada mañana. */
+export const PETS_CONFIG = { dailyRep: 0.3 };
+
+export const VISITORS_CONFIG = {
+  alien: { ufoDay: 5, ufoChance: 0.5, visitAfter: 2, tip: 80, rep: 2 },
+};
+
+/**
+ * Etapa 26: empleados (story/Staff.js). wage = sueldo por día (se cobra cada mañana).
+ *  cleaning.every: cada cuántos minutos de juego busca basura; sweep: minutos barriendo.
+ *  delivery.every: minutos entre domicilios; trip: segundos reales fuera; fee: costo de envío que se cobra.
+ *  cashier.queueAt: con cuántos en la fila empieza a cobrar; every: minutos de juego por cliente.
+ */
+export const STAFF_CONFIG = {
+  cleaning: { wage: 60, every: 6, sweep: 4 },
+  security: { wage: 80 },
+  delivery: { wage: 90, every: 90, trip: 12, fee: 25 },
+  cashier: { wage: 120, queueAt: 3, every: 12 },
 };

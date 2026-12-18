@@ -309,19 +309,22 @@ export class ServiceStation {
         s.inSlot = true;
         if (s.fill <= 0.05) s.lidOpen = true; // se levanta la tapa para el agua
         SFX.click();
+        this.game.views.current?.focusStation?.('dispenser'); // feedback 2026-12-17: zoom mientras le pones agua
       } else {
         // Una sopa sin agua soltada lejos regresa a la repisa (y a la bodega).
         this.checkout.returnPrepStock(s.order);
         s.order.state = 'waiting';
         s.group.removeFromParent();
         this.soup = null;
+        this.game.views.current?.focusStation?.(null);
       }
       this.checkout._emit();
       return;
     }
     if (d.kind === 'food') {
       this.checkout.prep?.hoverDoor(false);
-      if (this._overMicrowave(p) && !this.checkout.prep?.busy('microwave')) {
+      const power = !this._overMicrowave(p) || !this.game.weather || this.game.weather.requirePower('El microondas'); // Etapa 25: apagón
+      if (power && this._overMicrowave(p) && !this.checkout.prep?.busy('microwave')) {
         d.mesh.visible = false;
         this._openKeypad(this.food.order);
       } else {

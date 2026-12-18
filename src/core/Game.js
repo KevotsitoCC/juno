@@ -52,6 +52,15 @@ import { ClearView } from '../cleaning/ClearView.js';
 import { CleanRun } from '../cleaning/CleanRun.js';
 import { TrashPick } from '../cleaning/TrashPick.js';
 import { Music } from '../audio/Music.js';
+import { Radio } from '../audio/Radio.js';
+import { TrashBins } from '../cleaning/TrashBins.js';
+import { Windows } from '../cleaning/Windows.js';
+import { Specials } from '../story/Specials.js';
+import { Weather } from '../world/Weather.js';
+import { Visitors } from '../story/Visitors.js';
+import { Staff } from '../story/Staff.js';
+import { Pets } from '../story/Pets.js';
+import { ManualPrice } from '../ui/ManualPrice.js';
 import { WorldSounds } from '../audio/WorldSounds.js';
 import { setSfxEnabled } from '../audio/sfx.js';
 
@@ -159,6 +168,17 @@ export class Game {
     this.spillScrub = new SpillScrub(this, canvas, uiRoot); // Etapa 17: tallar líquidos con el trapo
     this.clearView = new ClearView(this); // nadie tapa la basura cuando la cámara va a verla
     this.trashPick = new TrashPick(this, canvas, uiRoot); // feedback 2026-12-17: minijuego de recoger la basura
+    this.radio = new Radio(this, uiRoot); // feedback 2026-12-17: radio junto a la compu (apagar música, YouTube)
+    this.bins = new TrashBins(this); // feedback 2026-12-17: el bote de basura sí ayuda (y se mejora)
+    this.customers.bins = this.bins;
+    this.windows = new Windows(this, canvas, uiRoot); // feedback 2026-12-17: ventanas sucias para tallar
+    this.weather = new Weather(this); // Etapa 25: clima y apagones
+    this.customers.weather = this.weather;
+    this.visitors = new Visitors(this, canvas); // Etapa 25: perrito, ovni y alien
+    this.staff = new Staff(this); // Etapa 26: empleados
+    this.pets = new Pets(this); // feedback 2026-12-18: mascotas
+    this.manualPrice = new ManualPrice(uiRoot, this); // feedback 2026-12-18: en el apagón se cobra a mano
+    this.specials = new Specials(this, canvas); // Etapa 24: ratero, billetes falsos, Don Beto, mañosos
     this.cleanRun = new CleanRun(this, uiRoot); // carrito de limpieza: tocas una basura y el gatito va
     this.notebookProp = new NotebookProp(this, canvas); // Etapa 17: libreta 3D en el mostrador
     this.cinematics = new Cinematics(this); // amanecer al empezar el día y letrero al abrir
@@ -242,6 +262,14 @@ export class Game {
     this.clearView.update();
     this.trashPick.update(dt);
     this.cleanRun.update(dt);
+    this.radio.update(dt);
+    this.bins.update(dt);
+    this.windows.update();
+    this.specials.update(dt);
+    this.weather.update(dt);
+    this.visitors.update(dt);
+    this.staff.update(dt);
+    this.pets.update(dt);
     this.eventSounds.update(dt);
     this.world.update(dt);
     this.pixelArt.render(this.world.scene, this.cameraRig.camera);

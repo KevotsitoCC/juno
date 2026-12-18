@@ -14,7 +14,7 @@ import { SPILL_KINDS } from './Trash.js';
  * Escucha en fase de captura, así que mientras talla no gira la cámara ni mueve muebles.
  */
 const CLEAN_AT = 0.06; // con menos de 6 % de líquido cuenta como limpio
-const RAG_SVG = (stain) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+export const RAG_SVG = (stain) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <path d="M8 18c6-8 18-12 30-9 9 2 16 7 19 15 2 7-1 14 1 21 1 6-4 11-11 11-9 0-15-5-24-3-7 1-13-3-14-10-1-8 3-12 1-19-1-3-3-4-2-6z" fill="#f6c344" stroke="#8a6a12" stroke-width="2.5" stroke-linejoin="round"/>
   <path d="M14 24c10-4 22-2 32 4M12 36c10-3 22 0 34 6M18 48c8-2 16 0 22 3" fill="none" stroke="#d9a520" stroke-width="2" stroke-linecap="round"/>
   <path d="M38 40c5-2 11 0 13 4 1 4-3 7-8 7-6 0-9-3-9-6 0-2 2-4 4-5z" fill="${stain}" opacity=".75"/>
@@ -98,7 +98,7 @@ export class SpillScrub {
     }
     e.stopImmediatePropagation();
     this.rag.style.transform = `translate(${e.clientX}px, ${e.clientY}px) rotate(${this._wobble}deg)`;
-    if (this._down || e.buttons & 1) this._scrubAt(e);
+    this._scrubAt(e); // feedback 2026-12-18: basta con pasar el trapo (el mouse) encima, sin dar clic
   }
 
   /** Zoom al charco y cambia el cursor por el trapo. */

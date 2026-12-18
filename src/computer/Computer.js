@@ -42,7 +42,7 @@ export class Computer {
 
     canvas.addEventListener('pointermove', (e) => this._move(e));
     canvas.addEventListener('click', (e) => this._click(e));
-    for (const ev of ['wallet:changed', 'reputation:changed', 'customers:waiting', 'day:start', 'market:status']) game.events.on(ev, () => this._drawScreen());
+    for (const ev of ['wallet:changed', 'reputation:changed', 'customers:waiting', 'day:start', 'market:status', 'power:changed', 'sign:changed']) game.events.on(ev, () => this._drawScreen());
     game.events.on('view:changed', ({ view }) => {
       if (view.id !== 'cashier') this.os.hide({ instant: true });
     });
@@ -86,6 +86,7 @@ export class Computer {
 
   open() {
     if (this.isOpen || !this.screen) return;
+    if (this.game.weather && !this.game.weather.requirePower('La compu')) return; // Etapa 25: apagón
     const view = this.game.views.current;
     if (view?.id !== 'cashier') return;
     if (view.activeLook?.id !== 'computer') view.lookAt?.('computer');
@@ -176,15 +177,24 @@ export class Computer {
     return !!this.game.cleanRun?.hitsCart(this.raycaster);
   }
 
+  /** La radio (va sobre el escritorio: se revisa antes que el escritorio, que prende la compu). */
+  _overRadio(e) {
+    if (!this._atDesk || this.isOpen) return false;
+    this._setPointer(e);
+    return !!this.game.radio?.hits(this.raycaster);
+  }
+
   _move(e) {
     if (!this._atDesk || this.isOpen) return;
-    if (this._drawerAt(e) || this._overDesk(e) || this._overCart(e)) this.canvas.style.cursor = CURSORS.point;
+    if (this._drawerAt(e) || this._overRadio(e) || this._overDesk(e) || this._overCart(e)) this.canvas.style.cursor = CURSORS.point;
   }
 
   _click(e) {
+    if (this.game.notebookProp?.hits(e)) return; // la libreta está en la repisa del escritorio: abre la libreta, no la compu
     const d = this._drawerAt(e);
     if (d?.egg) return this.drawers.reveal(d.egg);
     if (d) return this.drawers.toggle(d.drawer);
+    if (this._overRadio(e)) return this.game.radio.panel.open();
     if (this._overDesk(e)) return this.open();
     if (this._overCart(e)) this.game.cleanRun.start();
   }
@@ -195,6 +205,13 @@ export class Computer {
     const ctx = this.texCanvas.getContext('2d');
     const W = this.texCanvas.width;
     const H = this.texCanvas.height;
+    if (this.game.weather && !this.game.weather.power) {
+      // Etapa 25: apagón → pantalla negra.
+      ctx.fillStyle = '#0b0d10';
+      ctx.fillRect(0, 0, W, H);
+      if (this.texture) this.texture.needsUpdate = true;
+      return;
+    }
     ctx.fillStyle = '#1f7f86';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -202,7 +219,9 @@ export class Computer {
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     ctx.font = '900 40px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('JUNO', W / 2 + 34, H / 2 + 6);
+    const title = this.game.store?.sign?.options?.title || 'Mi tienda'; // el nombre del letrero (feedback 2026-12-18)
+    ctx.font = `900 ${title.length > 8 ? Math.max(18, Math.floor(320 / title.length)) : 40}px system-ui, sans-serif`;
+    ctx.fillText(title, W / 2 + 34, H / 2 + 6);
     ['order', 'bank', 'shelves', 'plan'].forEach((icon, i) => drawOsIcon(ctx, icon, 10, 8 + i * 40, 2));
     // Barra de tareas
     ctx.fillStyle = '#c9ccd3';

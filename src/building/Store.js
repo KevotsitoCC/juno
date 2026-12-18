@@ -28,6 +28,7 @@ export class Store {
     this.group.name = 'Store';
     this.walls = {}; // back | left | right | front  → THREE.Group
     this._cutTarget = { back: 1, left: 1, right: 1, front: 1 };
+    this.windowPanes = []; // vidrios de las ventanas (no la puerta): { mesh, win, w, h } — se ensucian (cleaning/Windows.js)
 
     this._floor();
     this._walls();
@@ -198,6 +199,7 @@ export class Store {
       glass.position.set(cx, o.y0 + h / 2, z);
       glass.renderOrder = 2;
       group.add(glass);
+      this.windowPanes.push({ mesh: glass, win: o.x, w: pw - f, h: h - f });
     }
   }
 
@@ -249,8 +251,9 @@ export class Store {
 
   /** De noche las lámparas del techo brillan más y el plafón se ve iluminado. */
   setNight(n) {
-    for (const m of this._lampMaterials ?? []) m.emissiveIntensity = 1.2 + n * 1.8;
-    if (this._ceilingMaterial) this._ceilingMaterial.emissiveIntensity = 0.45 + n * 0.35;
+    const on = this.powerOff ? 0 : 1; // Etapa 25: en el apagón las lámparas se apagan
+    for (const m of this._lampMaterials ?? []) m.emissiveIntensity = on * (1.2 + n * 1.8);
+    if (this._ceilingMaterial) this._ceilingMaterial.emissiveIntensity = on * (0.45 + n * 0.35);
   }
 
   /**

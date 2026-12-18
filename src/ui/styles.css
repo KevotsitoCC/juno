@@ -1807,7 +1807,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-rail.is-plano .pl-item.is-placed em { left: auto; right: 5px; top: auto; bottom: 3px; color: #f6c344; font-size: 9px; text-transform: none; }
 .hud-rail.is-plano .pl-item.is-placed span { margin-bottom: 8px; }
 .pl-sep { flex: none; width: 2px; margin: 6px 2px; background: rgba(63,209,197,.4); border-radius: 2px; }
-#ui-root.is-scrub .hud-rail { display: none; } /* Etapa 21.2: mientras se talla un charco */
+#ui-root.is-scrub .hud-rail, #ui-root.is-scrub .hud-dock { display: none; } /* Etapa 21.2: mientras se talla un charco (o una ventana) */
 
 /* Limpiar desde el carrito (CleanRun): la vista de arriba sin la barra del Plano. */
 #ui-root.is-cleaning .pl-bar, #ui-root.is-cleaning .pl-side, #ui-root.is-cleaning .pl-grid { display: none; }
@@ -1934,3 +1934,126 @@ canvas.is-scrubbing { cursor: none !important; }
 .rs-price-tip { margin: 0; padding: 5px 10px; border-radius: 10px; background: rgba(255,250,240,.92); border: 2px solid var(--ink, #1d2b36); font: 700 12px system-ui, sans-serif; color: var(--ink, #1d2b36); display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .rs-price-tip .px-ico { width: 18px; height: 18px; }
 .sg-tool:disabled { opacity: .4; cursor: default; }
+
+/* Radio de la compu (feedback 2026-12-17) */
+.radio-panel {
+  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; width: min(340px, 92vw);
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-radius: 18px;
+  background: #fff8e8; color: #2a1d45; font: 700 14px/1.2 var(--font-ui, system-ui);
+  box-shadow: 0 0 0 3px #2a1d45, 0 6px 0 3px #2a1d45;
+}
+.radio-panel[hidden] { display: none; }
+.radio-panel header { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 900; }
+.radio-panel header span { display: flex; align-items: center; gap: 6px; }
+.radio-panel .rp-x { border: 0; background: none; font: 900 18px system-ui; color: #2a1d45; cursor: pointer; }
+.radio-panel .rp-power {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; border: 0; border-radius: 14px; cursor: pointer;
+  font: 900 20px/1 var(--font-ui, system-ui); background: #d9d2c2; color: #5a4f66; box-shadow: 0 0 0 2px #2a1d45, 0 4px 0 2px #2a1d45;
+}
+.radio-panel .rp-power.is-on { background: #3fa77a; color: #fff; }
+.radio-panel .rp-power small { font: 600 11px/1 var(--font-ui, system-ui); opacity: .85; }
+.radio-panel .rp-power:active { translate: 0 2px; box-shadow: 0 0 0 2px #2a1d45, 0 2px 0 2px #2a1d45; }
+.radio-panel .rp-track { display: flex; align-items: center; gap: 8px; }
+.radio-panel .rp-title { flex: 1; text-align: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-panel .rp-step {
+  width: 38px; height: 34px; border: 0; border-radius: 10px; cursor: pointer; font: 900 14px system-ui; color: #2a1d45;
+  background: #fff; box-shadow: 0 0 0 2px #2a1d45, 0 3px 0 2px #2a1d45;
+}
+.radio-panel .rp-vol { display: flex; align-items: center; gap: 10px; }
+.radio-panel .rp-vol input { flex: 1; accent-color: #3fa77a; }
+.radio-panel .rp-yt { border-top: 2px dashed #cdbfa5; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.radio-panel .rp-yt h4 { margin: 0; font-size: 13px; }
+.radio-panel .rp-yt-form { display: flex; gap: 6px; }
+.radio-panel .rp-yt-form[hidden], .radio-panel .rp-yt-on[hidden] { display: none; }
+.radio-panel .rp-yt-form input { flex: 1; min-width: 0; padding: 7px 9px; border: 2px solid #2a1d45; border-radius: 10px; font: 600 13px system-ui; }
+.radio-panel .rp-yt-on { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 12px; }
+.radio-panel .rp-note { margin: 0; font: 500 11px/1.2 system-ui; color: #7a6f86; }
+.radio-yt {
+  position: absolute; left: 12px; bottom: 12px; z-index: 25; border-radius: 12px; overflow: hidden;
+  background: #2a1d45; box-shadow: 0 0 0 3px #2a1d45, 0 5px 0 3px #2a1d45;
+}
+.radio-yt[hidden] { display: none; }
+.radio-yt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 10px; color: #fff; font: 700 12px var(--font-ui, system-ui); }
+.radio-yt-bar button { border: 0; background: none; color: #fff; font: 900 14px system-ui; cursor: pointer; }
+.radio-yt-frame iframe { display: block; width: 240px; height: 200px; border: 0; }
+.radio-yt-fold { display: flex; align-items: center; gap: 5px; border: 0; background: none; color: #fff; font: 700 12px var(--font-ui, system-ui); cursor: pointer; padding: 0; }
+.radio-yt-fold i { font-style: normal; opacity: .8; }
+/* Plegada: queda la pestañita; el reproductor sigue cargado y sonando (no se quita del documento). */
+.radio-yt.is-folded .radio-yt-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.radio-yt.is-folded { border-radius: 999px; }
+.radio-panel .rp-vol input:disabled { opacity: .4; }
+
+/* Feedback 2026-12-17 ("que no se empalmen textos"): el consejo del cajero (.hud-coach) salía encima del
+   letrero de la vista ("Mostrador"). Mientras hay consejo, el letrero se esconde: el consejo ya dice qué hacer. */
+#ui-root:has(.hud-coach:not([hidden])) .hud-look { opacity: 0; }
+
+/* Etapa 25: iconito del clima junto al día, en el reloj */
+.hud-weather { font-size: 13px; line-height: 1; margin-left: 2px; filter: drop-shadow(0 1px 0 rgba(0,0,0,.25)); }
+
+/* Etapa 26: tus líneas (saludo y despedida) se distinguen de las del cliente */
+.hud-dialog.is-me .dlg-name { background: #2e8f5a; color: #fff; }
+
+/* Etapa 26: app Personal (JunoOS) */
+.sf { display: flex; flex-direction: column; gap: 8px; }
+.sf-card { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; background: #e9ebef; border: 2px solid; border-color: #fff #4b4f57 #4b4f57 #fff; }
+.sf-card.is-on { background: #d7f3e3; }
+.sf-ico { font-style: normal; font-size: 26px; text-align: center; }
+.sf-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sf-text span { font-size: 12px; color: #4b5563; }
+.sf-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sf-side small { font-size: 12px; color: #374151; white-space: nowrap; }
+.sf-btn { font: inherit; padding: 4px 10px; cursor: pointer; background: #3fa7a0; color: #fff; border: 2px solid; border-color: #7fd3cd #1f6f6a #1f6f6a #7fd3cd; white-space: nowrap; }
+.sf-btn.is-fire { background: #c9ccd3; color: #b2281b; border-color: #fff #4b4f57 #4b4f57 #fff; }
+.sf-note { margin: 2px 0 0; font-size: 12px; color: #4b5563; }
+
+/* Feedback 2026-12-18: al arrastrar en los minijuegos se seleccionaba texto como en una página web.
+   El juego no selecciona texto; solo los campos donde escribes. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+img, svg { -webkit-user-drag: none; }
+/* El fondo de la compu usa el nombre del letrero: los nombres largos se acomodan en varias líneas. */
+.os-wallpaper { max-width: 70%; }
+.os-wallpaper span { overflow-wrap: anywhere; font-size: clamp(40px, 9vmin, 110px); }
+
+/* Feedback 2026-12-18: relojes digitales (ui/clockStyles.js). Mismo tamaño que la carátula de 58 px. */
+.ck-digital { width: 70px; height: 40px; margin: 9px 0; display: grid; place-items: center; border-radius: 8px; border: 3px solid var(--ink); }
+.ck-digital[hidden] { display: none; }
+.ck-dt { font: 700 20px/1 'Courier New', ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.ck-d-digital { background: #c9d6a3; box-shadow: inset 0 2px 0 rgba(0,0,0,.18); }
+.ck-d-digital .ck-dt { color: #24301a; }
+.ck-d-neon { background: #1c1430; }
+.ck-d-neon .ck-dt { color: #ff7eb6; text-shadow: 0 0 6px #ff4f9a, 0 0 12px #ff4f9a; }
+.hud-clock.is-night .ck-d-neon .ck-dt { color: #ffd1e6; }
+@media (max-width: 760px), (max-height: 520px) {
+  .ck-digital { width: 54px; height: 30px; margin: 6px 0; }
+  .ck-dt { font-size: 15px; }
+}
+/* MueblesYa → Relojes */
+.shop-clock { width: 64px; height: 64px; display: grid; place-items: center; }
+.shop-clock svg { width: 100%; height: 100%; }
+.shop-clock .ck-digital { margin: 0; width: 62px; height: 34px; }
+.shop-clock .ck-dt { font-size: 16px; }
+.shop-main.is-clocks .shop-side { display: none; }
+.shop-main.is-clocks { grid-template-columns: 1fr; }
+.sf-card.is-locked { opacity: .78; }
+.sf-lock { font-style: normal; font-size: 12px; color: #b2281b; }
+.sf-btn:disabled { background: #9ca3af; border-color: #d1d5db #6b7280 #6b7280 #d1d5db; cursor: default; }
+
+/* Feedback 2026-12-18: calculadora de pilas del apagón (ui/ManualPrice.js), a la derecha, centrada en alto */
+.mp { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 196px; z-index: 7; padding: 10px;
+  background: #3a3f4a; color: #fff; border: 3px solid #1d2b36; border-radius: 12px; box-shadow: 0 5px 0 #1d2b36; display: flex; flex-direction: column; gap: 8px; }
+.mp[hidden] { display: none; }
+.mp-head { display: flex; flex-direction: column; gap: 1px; }
+.mp-head b { font-size: 14px; } .mp-head small { font-size: 11px; opacity: .8; }
+.mp-tag { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; background: #fff7c2; color: #1d2b36;
+  border-radius: 4px 12px 12px 4px; border: 2px dashed #d99a1e; font-size: 12px; }
+.mp-tag .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mp-tag b { font-size: 16px; color: #b8402f; white-space: nowrap; }
+.mp-screen { background: #c9d6a3; color: #24301a; border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; align-items: flex-end;
+  font-family: 'Courier New', monospace; box-shadow: inset 0 2px 0 rgba(0,0,0,.2); }
+.mp-screen small { font-size: 11px; } .mp-val { font-size: 24px; line-height: 1.1; }
+.mp-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.mp-keys button, .mp-same { font: 700 16px/1 'Courier New', monospace; padding: 8px 0; border-radius: 6px; border: 2px solid #1d2b36; background: #e9ebef; cursor: pointer; box-shadow: 0 2px 0 #1d2b36; }
+.mp-keys button:active, .mp-same:active { transform: translateY(2px); box-shadow: none; }
+.mp-keys .is-ok { background: #5ccf86; }
+.mp-same { font-size: 12px; background: #fff7c2; }

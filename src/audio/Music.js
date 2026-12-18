@@ -17,6 +17,8 @@ import { audio, sfxOutput } from './sfx.js';
 const BASE = `${import.meta.env.BASE_URL}audio/`;
 
 const STORE_TRACKS = ['music/apple_cider.ogg', 'music/urban_shop.ogg', 'music/chill_lofi.mp3', 'music/hot_springs_town.ogg'];
+// Nombres que muestra la radio (feedback 2026-12-17).
+const TRACK_TITLES = ['Sidra de manzana', 'Tiendita urbana', 'Lofi tranquilo', 'Pueblo de aguas termales'];
 const COMPUTER_TRACK = 'music/computer_8bit_bossa.mp3';
 const AMBIENCE = [
   { file: 'ambience/birds_wind.ogg', gain: 1 },
@@ -24,6 +26,9 @@ const AMBIENCE = [
 ];
 // De noche (DayCycle.night) los pájaros se apagan y entran los grillos (loop en buffer: sin hueco al repetir).
 const NIGHT_AMBIENCE = { file: 'ambience/crickets.mp3', gain: 0.8 };
+// Lluvia (feedback 2026-12-18): volumen general y cuánto se oye en cada lugar.
+const RAIN_VOLUME = 0.9;
+const RAIN_MIX = { outside: 1, inside: 0.55, computer: 0.25 };
 const MASTER_VOLUME = 0.8; // Etapa 20: música y ambiente un poquito más bajos
 const SAMPLES = {
   doorbell: 'sfx/doorbell.flac',
@@ -94,6 +99,8 @@ export class Music {
       this._setPlace(this.views?.current?.id === 'market' ? 'outside' : 'inside');
     });
     events.on('settings:changed', ({ key }) => key === 'music' && this._applyVolume());
+    // Radio (feedback 2026-12-17): apagada o con YouTube, la música del juego (tienda y compu) se calla.
+    events.on('settings:changed', ({ key }) => ['radio', 'radioVolume', 'radioLink'].includes(key) && this._applyRadio());
 
     // Pestaña oculta: todo en pausa (también los efectos).
     document.addEventListener('visibilitychange', () => {
@@ -122,7 +129,10 @@ export class Music {
     this.filter.type = 'lowpass';
     this.filter.Q.value = 0.7;
     this.storeGain = ctx.createGain();
-    ctx.createMediaElementSource(this.storeEl).connect(this.filter).connect(this.storeGain).connect(this.master);
+    // Bus de la música (tienda + compu): lo maneja la radio. El ambiente (pájaros, grillos) va aparte.
+    this.musicBus = ctx.createGain();
+    this.musicBus.connect(this.master);
+    ctx.createMediaElementSource(this.storeEl).connect(this.filter).connect(this.storeGain).connect(this.musicBus);
 
     // Capa calle: loops de día (pájaros) y de noche (grillos), mezclados según la hora.
     this.ambienceGain = ctx.createGain();
@@ -146,7 +156,7 @@ export class Music {
     // Capa computadora.
     this.computerEl = this._element(COMPUTER_TRACK, true);
     this.computerGain = ctx.createGain();
-    ctx.createMediaElementSource(this.computerEl).connect(this.computerGain).connect(this.master);
+    ctx.createMediaElementSource(this.computerEl).connect(this.computerGain).connect(this.musicBus);
 
     const mix = MIXES[this.place];
     this.storeGain.gain.value = mix.store;
@@ -155,11 +165,68 @@ export class Music {
     this.cricketsGain.gain.value = mix.crickets;
     this.computerGain.gain.value = mix.computer;
 
+    this._buildRain();
+
     this._failures = 0;
     this._nextStoreTrack();
     this.ambienceEls.forEach((el) => this._playEl(el));
     this._applyVolume();
+    this._applyRadio(true);
     Object.entries(SAMPLES).forEach(([name, file]) => this._loadSample(name, file));
+  }
+
+  /**
+   * Feedback 2026-12-18: sonido de lluvia intenso, hecho con ruido filtrado (sin archivos externos).
+   * Dos capas: el "cuerpo" grave del aguacero y el siseo agudo de las gotas. Afuera fuerte; adentro, apagado.
+   */
+  _buildRain() {
+    const ctx = this.ctx;
+    const len = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.04 * w) / 1.04; // ruido café (grave)
+      d[i] = w * 0.55 + last * 3.2;
+    }
+    this.rainGain = ctx.createGain();
+    this.rainGain.gain.value = 0;
+    this.rainGain.connect(this.master);
+    this.rainPlace = ctx.createGain();
+    this.rainPlace.gain.value = RAIN_MIX[this.place] ?? 1;
+    this.rainPlace.connect(this.rainGain);
+    this.rainLow = ctx.createBiquadFilter(); // adentro se oye amortiguada
+    this.rainLow.type = 'lowpass';
+    this.rainLow.frequency.value = this.place === 'outside' ? 12000 : 1200;
+    this.rainLow.connect(this.rainPlace);
+    const layer = (type, freq, q, gain, rate) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.value = rate;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      src.connect(f).connect(g).connect(this.rainLow);
+      src.start(0, Math.random() * 2);
+    };
+    layer('lowpass', 900, 0.5, 0.55, 1); // cuerpo del aguacero
+    layer('bandpass', 2600, 0.6, 0.5, 1.13); // golpeteo
+    layer('highpass', 6000, 0.3, 0.22, 0.91); // siseo
+    this.setRain(this._rain ?? 0);
+  }
+
+  /** 0 = sin lluvia · 1 = aguacero. Con lluvia los pájaros se callan. */
+  setRain(level) {
+    this._rain = level;
+    if (!this.ready || !this.rainGain) return;
+    const t = this.ctx.currentTime;
+    this.rainGain.gain.setTargetAtTime(level * RAIN_VOLUME, t, 1.2);
+    this._night = null; // update() recalcula los pájaros con la lluvia
   }
 
   _element(file, loop) {
@@ -182,7 +249,42 @@ export class Music {
     if (STORE_TRACKS.length > 1 && i === this._last) i = (i + 1) % STORE_TRACKS.length;
     this._last = i;
     this.storeEl.src = BASE + STORE_TRACKS[i];
+    if (this.radioPlaying) this._playEl(this.storeEl);
+    this.events.emit('radio:track', { title: this.trackTitle });
+  }
+
+  /** ¿Suena la música del juego? (radio prendida y sin link de YouTube). */
+  get radioPlaying() {
+    return this.settings.get('radio') !== false && !this.settings.get('radioLink');
+  }
+
+  /** Nombre de la canción que suena en la radio. */
+  get trackTitle() {
+    return TRACK_TITLES[this._last] ?? '';
+  }
+
+  /** Radio: siguiente (+1) o anterior (-1) canción del juego. */
+  radioStep(dir) {
+    if (!this.ready) return;
+    this._last = (Math.max(0, this._last) + dir + STORE_TRACKS.length) % STORE_TRACKS.length;
+    this.storeEl.src = BASE + STORE_TRACKS[this._last];
     this._playEl(this.storeEl);
+    this.events.emit('radio:track', { title: this.trackTitle });
+  }
+
+  _applyRadio(instant = false) {
+    if (!this.ready) return;
+    const vol = Math.max(0, Math.min(1, Number(this.settings.get('radioVolume') ?? 0.8)));
+    const target = this.radioPlaying ? vol * 1.25 : 0; // 0.8 por defecto ≈ el volumen de antes
+    if (instant) this.musicBus.gain.value = target;
+    else this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+    // Apagada: la pista se pausa (no gasta) y al prender sigue donde iba.
+    if (this.radioPlaying) {
+      if (this.storeEl.paused && this.storeEl.src) this._playEl(this.storeEl);
+    } else {
+      clearTimeout(this._radioPause);
+      this._radioPause = setTimeout(() => !this.radioPlaying && this.storeEl.pause(), 900);
+    }
   }
 
   _setPlace(place) {
@@ -195,6 +297,10 @@ export class Music {
     this.ambienceGain.gain.setTargetAtTime(mix.ambience, t, FADE);
     this.cricketsGain.gain.setTargetAtTime(mix.crickets, t, FADE);
     this.computerGain.gain.setTargetAtTime(mix.computer, t, FADE);
+    if (this.rainPlace) {
+      this.rainPlace.gain.setTargetAtTime(RAIN_MIX[place] ?? 1, t, FADE);
+      this.rainLow.frequency.setTargetAtTime(place === 'outside' ? 12000 : 1200, t, FADE);
+    }
     // La pista retro empieza desde el inicio cada vez que se prende la compu.
     if (place === 'computer') {
       this.computerEl.currentTime = 0;
@@ -237,8 +343,8 @@ export class Music {
     const t = this.ctx.currentTime;
     // Los pájaros se callan en cuanto oscurece (antes seguían al 40 % a las 8 pm) y los grillos entran antes.
     const s = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-    this.dayGain.gain.setTargetAtTime(1 - s(0, 0.45, night), t, 0.8);
-    this.nightGain.gain.setTargetAtTime(s(0.1, 0.6, night), t, 0.8);
+    this.dayGain.gain.setTargetAtTime((1 - s(0, 0.45, night)) * (1 - (this._rain ?? 0)), t, 0.8); // con lluvia, sin pájaros
+    this.nightGain.gain.setTargetAtTime(s(0.1, 0.6, night) * (1 - (this._rain ?? 0) * 0.85), t, 0.8);
   }
 
   async _loadSample(name, file) {

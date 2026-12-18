@@ -4,12 +4,14 @@ import { CURSORS } from './cursors.js';
 import { SFX } from '../audio/sfx.js';
 
 /**
- * Libreta 3D sobre el mostrador (Etapa 17: "la libreta debería ser una libreta real y estar fuera de la PC").
- *  - Pieza 'notebook_prop' del kit de Blender, del lado del cajero, entre el escáner y la caja registradora.
+ * Libreta 3D (Etapa 17: "la libreta debería ser una libreta real y estar fuera de la PC").
+ *  - Pieza 'notebook_prop' del kit de Blender. Feedback 2026-12-17: ya no va en el mostrador (estorbaba al cobrar):
+ *    está en la repisa izquierda bajo la cubierta del escritorio de la compu, como guardada.
  *  - Clic en ella (vista Cajero) = se abre la libreta de papel. El botón "Libreta" y la tecla L siguen funcionando.
+ *    Va antes que el escritorio: tocarla no prende la compu (Computer._click pregunta hits()).
  *  - Al pasar el mouse se levanta un poquito para que se note que se puede tocar.
  */
-const SPOT = { x: 0.2, y: 1.01, z: -0.34, ry: 0.25 }; // en coordenadas del mostrador: entre el escáner y la caja, del lado del cajero
+const SPOT = { x: -0.22, y: 0.48, z: 0.08, ry: -0.18 }; // en el cuerpo del escritorio: repisa izquierda (y = 0.48), al frente
 
 export class NotebookProp {
   constructor(game, canvas) {
@@ -26,7 +28,8 @@ export class NotebookProp {
     this.group.position.set(SPOT.x, SPOT.y, SPOT.z);
     this.group.rotation.y = SPOT.ry;
     this.group.traverse((o) => o.isMesh && (o.castShadow = true));
-    this.game.furniture.items.get('counter')?.object.add(this.group);
+    const desk = this.game.furniture.items.get('desk')?.object;
+    (desk?.userData.body ?? desk ?? this.game.furniture.items.get('counter')?.object)?.add(this.group);
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -38,6 +41,11 @@ export class NotebookProp {
       SFX.click();
       game.hud.notebook.open();
     });
+  }
+
+  /** ¿El puntero está sobre la libreta? (la compu lo pregunta antes de prenderse) */
+  hits(e) {
+    return this._hit(e);
   }
 
   _hit(e) {

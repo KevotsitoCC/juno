@@ -26,6 +26,14 @@ export const REP_REASONS = {
   mystery: 'Mystery Shopper',
   trash: 'Basura en el piso',
   closing: 'Clientes sin atender al cierre',
+  decor: 'Adorno nuevo',
+  decor_fade: 'Ya no es novedad (adorno)',
+  windows: 'Ventanas sucias',
+  thief_caught: 'Cachaste al ratero',
+  beto_paid: 'Don Beto cumplió',
+  pets: 'Tus mascotas',
+  overcharge: 'Cobraste de más (apagón)',
+  alien: 'Cliente de otro planeta',
 };
 
 const UP = [

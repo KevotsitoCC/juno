@@ -245,6 +245,10 @@ export class StreetVendor {
     const o = this.offers[i];
     const { wallet, inventory, progress } = this.game;
     if (!o || this.bought.has(i) || !wallet.canAfford(o.price)) return;
+    if (o.kind === 'decor' && !progress.canAddDecor()) {
+      this.panel.querySelector('.vendor-msg').textContent = '“Uy, ya tiene muchos adornos (5 es el máximo). Otro día, marchante.”';
+      return;
+    }
     wallet.spend(o.price);
     if (o.kind === 'product') inventory.addBackstock(o.productId, o.units);
     else progress.giveDecor(o.itemId); // Etapa 21.2: te la da en mano → inventario (barra del Plano)

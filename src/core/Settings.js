@@ -6,7 +6,9 @@
  * Eventos: 'settings:changed' { key, value }
  */
 const KEY = 'juno-settings-v1';
-const DEFAULTS = { showChange: true, pixelArt: true, tutorialDone: false, music: true, sfx: true };
+// radio / radioVolume / radioLink (feedback 2026-12-17): la radio de la compu prende/apaga la música del juego,
+// su volumen (0..1) y el link de YouTube que pegaste (vacío = música del juego).
+const DEFAULTS = { showChange: true, pixelArt: true, tutorialDone: false, music: true, sfx: true, radio: true, radioVolume: 0.8, radioLink: '' };
 
 export class Settings {
   constructor(events) {

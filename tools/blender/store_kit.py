@@ -1047,10 +1047,52 @@ def make_computer_desk():
     p.box(0.4, 0.025, 0.14, x=mx, y=0.95, z=0.2, rot=(0.06, 0, 0), tile=19, faces={'+y': 10})
     p.box(0.19, 0.006, 0.16, x=0.27, y=0.95, z=0.18, tile=3)  # tapete
     p.box(0.05, 0.026, 0.08, x=0.27, y=0.956, z=0.19, tile=19)
-    # Vaso con lápices
-    p.prism(0.04, 0.036, 0.1, seg=8, x=0.34, y=0.95, z=-0.13, tile=9, open_top=True)
+    # Vaso con lápices (feedback 2026-12-17: se pasa a la izquierda; a la derecha va la radio, pieza desk_radio)
+    p.prism(0.04, 0.036, 0.1, seg=8, x=-0.4, y=0.95, z=-0.15, tile=9, open_top=True)
     for (dx, dz, rz, t) in ((-0.012, 0.0, 0.12, 18), (0.012, 0.01, -0.1, 17), (0.0, -0.014, 0.04, 15)):
-        p.box(0.012, 0.17, 0.012, x=0.34 + dx, y=0.96, z=-0.13 + dz, rot=(0, 0, rz), tile=t)
+        p.box(0.012, 0.17, 0.012, x=-0.4 + dx, y=0.96, z=-0.15 + dz, rot=(0, 0, rz), tile=t)
+    return p
+
+
+def make_desk_radio():
+    """Radio de mesa sobre el escritorio de la compu (feedback 2026-12-17). Origen al centro de la base,
+    frente hacia +Z. Caja de madera gastada con frente crema, bocina de rejilla a la izquierda, carátula con
+    aguja roja y dos perillas a la derecha, asa de metal y antena inclinada. La lucecita de encendido y el
+    rebote al ritmo los pone el juego (Radio.js)."""
+    p = Piece('desk_radio')
+    w, h, d = 0.27, 0.15, 0.11
+    # Caja de madera con la tapa un poco más angosta (orilla redondeada low poly) y dos patitas
+    p.box(w, h, d, y=0.012, tile=15)
+    p.box(w - 0.02, 0.014, d - 0.016, y=0.012 + h, tile=15)
+    for fx in (-0.1, 0.1):
+        p.box(0.04, 0.012, d - 0.02, x=fx, y=0.0, tile=3)
+    # Frente crema
+    fz = d / 2
+    p.box(w - 0.024, h - 0.026, 0.006, y=0.025, z=fz, tile=19)
+    # Bocina: rejilla oscura con cuatro tablitas de madera
+    gx = -0.062
+    p.box(0.108, 0.098, 0.006, x=gx, y=0.036, z=fz + 0.004, tile=12)
+    for i in range(4):
+        p.box(0.104, 0.01, 0.006, x=gx, y=0.046 + i * 0.022, z=fz + 0.008, tile=15)
+    # Carátula: marco, papel crema con rayitas y aguja roja
+    dx = 0.065
+    p.box(0.106, 0.048, 0.006, x=dx, y=0.09, z=fz + 0.004, tile=5)
+    p.box(0.094, 0.036, 0.006, x=dx, y=0.096, z=fz + 0.007, tile=19)
+    for i in range(7):  # rayitas de las estaciones
+        p.box(0.003, 0.012 if i % 2 else 0.007, 0.003, x=dx - 0.036 + i * 0.012, y=0.112, z=fz + 0.011, tile=3)
+    p.box(0.004, 0.034, 0.004, x=dx + 0.012, y=0.097, z=fz + 0.011, tile=9)
+    # Dos perillas octagonales (dos cajas giradas)
+    for kx in (dx - 0.026, dx + 0.026):
+        for a in (0.0, math.pi / 4):
+            p.box(0.03, 0.03, 0.018, x=kx, y=0.038, z=fz + 0.004, rot=(0, 0, a), tile=3)
+        p.box(0.004, 0.012, 0.004, x=kx, y=0.058, z=fz + 0.014, tile=19)  # marquita
+    # Asa de metal arriba
+    for hx in (-0.085, 0.085):
+        p.box(0.012, 0.04, 0.012, x=hx, y=0.012 + h + 0.014, tile=1)
+    p.box(0.182, 0.012, 0.014, x=0.0, y=0.012 + h + 0.05, tile=1)
+    # Antena inclinada atrás a la derecha, con bolita en la punta
+    p.box(0.008, 0.24, 0.008, x=0.11, y=0.012 + h, z=-0.035, rot=(0, 0, -0.45), tile=1)
+    p.box(0.016, 0.016, 0.016, x=0.11 + 0.12 * math.sin(0.45), y=0.012 + h + 0.12 + 0.12 * math.cos(0.45) - 0.008, z=-0.035, tile=9)
     return p
 
 
@@ -1725,7 +1767,8 @@ def main():
     make_vendor_cart().build(mats)  # carrito del vendedor ambulante (Etapa 20)
     make_wall_shelf().build(mats)  # repisa de pared de arranque (Etapa 20.2)
     make_rep_dolly().build(mats)  # diablito del agente de productos nuevos (Etapa 20.2)
-    make_cleaning_cart().build(mats)  # carrito de limpieza junto a la compu (feedback 2026-12-17)
+    make_cleaning_cart().build(mats)
+    make_desk_radio().build(mats)  # radio de la compu (feedback 2026-12-17)  # carrito de limpieza junto a la compu (feedback 2026-12-17)
     for make in (make_deco_monstera, make_deco_nopal, make_deco_catrina, make_deco_frame_arch, make_deco_sign_fio,
                  make_deco_papel_picado, make_deco_talavera):
         make().build(mats)  # decoración (Etapa 21.2)

@@ -12,8 +12,8 @@ import { SFX } from '../audio/sfx.js';
  *   salen como botones DENTRO de la caja, debajo de la pregunta (.hud-answers), en vez de en la tarjeta de la venta.
  *   Con respuestas la caja baja un poco para no tapar el escáner.
  */
-const CPS = 42; // letras por segundo
-const HOLD = 1.3; // s que se queda el texto completo (+ un poco por letra)
+const CPS = 75; // letras por segundo (feedback 2026-12-17: "que hablen un poquito más rápido"; antes 42)
+const HOLD = 1.0; // s que se queda el texto completo (+ un poco por letra)
 const QUEUE = 2;
 
 /** Tono base de voz por tipo de cliente (Hz). */
@@ -75,6 +75,14 @@ export class DialogBox {
     if (!this.current) this._start(this.queue.shift());
   }
 
+  /** Etapa 26: una línea del cajero (tú). Va en la misma caja, con tu nombre. */
+  sayMine(text) {
+    if (!text || this.game.views.current?.id !== 'cashier') return;
+    this.queue.push({ customer: null, me: true, text: String(text), mood: 'happy', typed: 0, hold: 0 });
+    if (this.queue.length > QUEUE) this.queue.shift();
+    if (!this.current) this._start(this.queue.shift());
+  }
+
   clear() {
     this.queue = [];
     this.current = null;
@@ -123,8 +131,8 @@ export class DialogBox {
   _start(line) {
     this.current = line;
     const type = line.customer?.type;
-    this.nameEl.textContent = type?.label ? `Cliente ${type.label.toLowerCase()}` : 'Cliente';
-    this.el.className = `hud-dialog is-${line.mood}`;
+    this.nameEl.textContent = line.me ? 'Tú' : type?.label ? `Cliente ${type.label.toLowerCase()}` : 'Cliente';
+    this.el.className = `hud-dialog is-${line.mood}${line.me ? ' is-me' : ''}`;
     this.el.classList.toggle('has-answers', !!this._question);
     this.el.hidden = false;
     this._render();
@@ -145,7 +153,7 @@ export class DialogBox {
     if (l.customer?.state === 'gone' && l.typed >= l.text.length) l.hold = 99;
     const before = Math.floor(l.typed);
     if (before < l.text.length) {
-      l.typed = Math.min(l.text.length, l.typed + CPS * dt);
+      l.typed = Math.min(l.text.length, l.typed + CPS * this._speed * dt);
       const now = Math.floor(l.typed);
       for (let i = before; i < now; i++) {
         const ch = l.text[i];
@@ -156,12 +164,17 @@ export class DialogBox {
     }
     const cq = this.game.checkout?.question;
     if (cq && !cq.answered && cq.q.text === l.text) return; // la pregunta se queda hasta que la contestes
-    l.hold += dt;
+    l.hold += dt * this._speed;
     if (l.hold >= HOLD + l.text.length * 0.025 || (this.queue.length && l.hold > 0.6)) {
       const next = this.queue.shift();
       if (next) this._start(next);
       else this.clear();
     }
+  }
+
+  /** Etapa 26: velocidad elegida en la app "Charla" (0.7 lenta · 1 normal · 1.5 rápida). */
+  get _speed() {
+    return this.game.settings.get('talkSpeed') || 1;
   }
 
   _blip(line) {

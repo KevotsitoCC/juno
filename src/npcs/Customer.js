@@ -130,13 +130,19 @@ export class Customer {
           this.missing.push(want.product);
           this.say(`No hay ${want.product.name.toLowerCase()}…`, 'sad');
         }
-        if (Math.random() < TRASH_CONFIG.dropChance * (this.type.messy ?? 1)) this.manager.dropTrash(this.position);
+        if (Math.random() < TRASH_CONFIG.dropChance * (this.type.messy ?? 1) * (this.manager.weather?.mudFactor ?? 1)) this.manager.dropTrash(this.position);
         this._nextWant();
       });
     });
   }
 
   _goToQueue() {
+    // Etapa 24: el ratero no hace fila: se va directo con lo que se guardó (story/Specials.js).
+    if (this.special?.thief && this.basket.length) {
+      this._speedFactor = 1.35;
+      this.manager.events.emit('thief:stole', { customer: this });
+      return this.leave('stole');
+    }
     if (!this.basket.length && !this.orders.length) {
       return this.leave(this.missing.length ? 'no_stock' : this.tooExpensive.length ? 'too_expensive' : 'nothing');
     }

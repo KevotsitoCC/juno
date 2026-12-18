@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { box, cylinder } from '../world/meshUtils.js';
-import { surfaceBox } from '../world/surfaces.js';
 import { mat, PALETTE } from '../world/materials.js';
 import { DENOMINATIONS, DENOMINATION_BY_VALUE } from '../data/money.js';
 import { createDenominationLabel } from './counterProps.js';
@@ -12,27 +11,126 @@ import { crisp } from '../core/crisp.js';
  * Coordenadas locales: +Z hacia el cliente, base en y = 0.
  */
 
-const PAPER = 0xd9b382;
-const PAPER_DARK = 0xb8925f;
 
-/** Bolsa de papel abierta (vista desde arriba se ve el hueco). */
+/**
+ * Bolsa de papel kraft (feedback 2026-12-18: "la caja de cartón… que se vea mejor").
+ * Ahora sí parece bolsa del súper: borde de arriba en zigzag (cortado con sierra), costados con el doblez hacia
+ * adentro (fuelle), papel con fibras y un sellito impreso "¡GRACIAS!" en las dos caras grandes.
+ * Mismo tamaño que antes (userData.size): ahí caen los productos al embolsar.
+ */
 export function createPaperBag() {
   const g = new THREE.Group();
   const W = 0.3;
   const D = 0.18;
   const H = 0.32;
-  const t = 0.008;
-  // Papel kraft con arrugas (textura) o color liso si no cargó.
-  const pb = (o, dark) => surfaceBox('paper', { ...o, color: dark ? 0xe2d2bb : 0xffffff }) ?? box({ ...o, material: mat(dark ? PAPER_DARK : PAPER) });
-  g.add(pb({ w: W, h: t, d: D }));
-  g.add(pb({ w: W, h: H, d: t, z: D / 2 }));
-  g.add(pb({ w: W, h: H, d: t, z: -D / 2 }));
-  g.add(pb({ w: t, h: H, d: D, x: W / 2 }, true));
-  g.add(pb({ w: t, h: H, d: D, x: -W / 2 }, true));
-  // Borde doblado
-  g.add(pb({ w: W + 0.01, h: 0.025, d: t * 2, y: H - 0.025, z: D / 2 }, true));
+  const face = bagMaterial(true);
+  const plain = bagMaterial(false);
+  const inside = new THREE.MeshStandardMaterial({ color: 0x9c7446, emissive: 0x9c7446, emissiveIntensity: 0.2, roughness: 1, side: THREE.BackSide });
+  const panel = (w, h, material) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+  // Caras grandes (frente y atrás), con la sierra arriba y el sello.
+  for (const side of [1, -1]) {
+    const p = panel(W, H, face);
+    p.position.set(0, H / 2, (side * D) / 2);
+    p.rotation.y = side > 0 ? 0 : Math.PI;
+    g.add(p);
+    const back = panel(W, H, inside); // por dentro, más oscuro
+    back.position.copy(p.position);
+    back.position.z -= side * 0.003; // un pelito adentro: sin parpadeo con la cara de afuera
+    back.rotation.copy(p.rotation);
+    g.add(back);
+  }
+  // Costados con fuelle: dos mitades que se doblan un poquito hacia adentro.
+  const fold = 0.035;
+  const half = Math.hypot(D / 2, fold);
+  const ang = Math.atan2(fold, D / 2);
+  for (const sx of [1, -1]) {
+    for (const sz of [1, -1]) {
+      const p = panel(half, H, plain);
+      p.position.set(sx * (W / 2 - fold / 2), H / 2, (sz * D) / 4);
+      p.rotation.y = sx * Math.PI / 2 + sx * sz * ang;
+      p.material.side = THREE.DoubleSide;
+      g.add(p);
+    }
+  }
+  // Fondo y la marca del doblez abajo.
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(W, 0.008, D), plain);
+  bottom.position.y = 0.004;
+  bottom.receiveShadow = true;
+  g.add(bottom);
   g.userData.size = { w: W, d: D, h: H };
   return g;
+}
+
+const bagMats = {};
+/** Papel kraft dibujado en un canvas: fibras, sierra arriba (alphaTest) y, en las caras grandes, el sello. */
+function bagMaterial(stamp) {
+  const key = stamp ? 'face' : 'plain';
+  if (bagMats[key]) return bagMats[key];
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 136;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c99a62';
+  ctx.fillRect(0, 0, c.width, c.height);
+  // Fibras y arruguitas.
+  let seed = stamp ? 7 : 3;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,240,210,0.16)' : 'rgba(90,55,20,0.12)';
+    ctx.fillRect(rnd() * 128, rnd() * 136, 1 + rnd() * 6, 1);
+  }
+  ctx.strokeStyle = 'rgba(90,55,20,0.18)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    const x = rnd() * 128;
+    ctx.moveTo(x, 20 + rnd() * 30);
+    ctx.lineTo(x + (rnd() - 0.5) * 20, 80 + rnd() * 50);
+    ctx.stroke();
+  }
+  // Doblez de arriba (más oscuro) y abajo.
+  ctx.fillStyle = 'rgba(110,70,30,0.22)';
+  ctx.fillRect(0, 12, 128, 6);
+  ctx.fillRect(0, 128, 128, 8);
+  if (stamp) {
+    // Sello "¡GRACIAS!" con corazoncito, tinta roja un poco gastada.
+    ctx.save();
+    ctx.translate(64, 76);
+    ctx.rotate(-0.08);
+    ctx.strokeStyle = 'rgba(200,60,45,0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(200,60,45,0.85)';
+    ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('¡GRACIAS!', 0, -4);
+    ctx.beginPath(); // corazón
+    ctx.moveTo(0, 18);
+    ctx.bezierCurveTo(-11, 9, -8, 2, 0, 7);
+    ctx.bezierCurveTo(8, 2, 11, 9, 0, 18);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Sierra de arriba: se recortan triangulitos (transparentes).
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let x = 0; x <= 128; x += 8) ctx.lineTo(x + 4, 7), ctx.lineTo(x + 8, 0);
+  ctx.closePath();
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // Feedback 2026-12-18: de noche la cara que mira al cajero quedaba negra (las lámparas le pegan por atrás).
+  // Un poquito de brillo propio con la misma textura la mantiene legible sin verse fosforescente.
+  bagMats[key] = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.32, roughness: 0.95, alphaTest: 0.5, side: stamp ? THREE.FrontSide : THREE.DoubleSide });
+  return bagMats[key];
 }
 
 /** Charola (bandeja) del cambio, estilo japonés: poco profunda con borde. */

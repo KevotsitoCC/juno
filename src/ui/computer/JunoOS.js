@@ -6,6 +6,7 @@ import { SnakeApp } from './SnakeApp.js';
 import { SolitaireApp } from './SolitaireApp.js';
 import { ShopApp } from './ShopApp.js';
 import { formatMoney } from '../../data/money.js';
+import { StaffApp } from './StaffApps.js';
 import { SFX } from '../../audio/sfx.js';
 
 /**
@@ -22,6 +23,7 @@ const APPS = [
   { id: 'bank', icon: 'bank', label: 'Banco', w: 460, h: 500 },
   { id: 'shelves', icon: 'shelves', label: 'Estantes', w: 860, h: 560 },
   { id: 'plan', icon: 'plan', label: 'Plano', launch: true },
+  { id: 'staff', icon: 'staff', label: 'Personal', w: 560, h: 470 }, // Etapa 26: empleados
   { id: 'mines', icon: 'mines', label: 'Buscaminas', w: 320, h: 450 },
   { id: 'snake', icon: 'snake', label: 'Snake', w: 330, h: 520 }, // Etapa 22.4: minijuegos
   { id: 'solitaire', icon: 'cards', label: 'Solitario', w: 600, h: 560 },
@@ -43,7 +45,7 @@ export class JunoOS {
     this.el.innerHTML = `
       <div class="os-screen">
         <div class="os-desktop">
-          <div class="os-wallpaper" aria-hidden="true"><span>JUNO</span><small>mini súper</small></div>
+          <div class="os-wallpaper" aria-hidden="true"><span></span><small></small></div>
           <ul class="os-icons">${APPS.map((a) => `<li><button type="button" class="os-icon" data-app="${a.id}"><i>${osIcon(a.icon)}</i><span>${a.label}</span></button></li>`).join('')}</ul>
           <div class="os-wins"></div>
           <div class="os-alert" hidden>
@@ -75,6 +77,7 @@ export class JunoOS {
       snake: new SnakeApp(game),
       solitaire: new SolitaireApp(game),
       shop: new ShopApp(game, { onPlace: () => this.toast('¡Llegó! Ábrelo en el Plano para acomodarlo donde quieras.') }),
+      staff: new StaffApp(game),
       settings: new SettingsApp(game, { onTutorial: () => { computer.close(); game.hud.tutorial.start(); } }),
     };
     this.apps.order.onBought = () => {
@@ -111,6 +114,7 @@ export class JunoOS {
   /** Prende la pantalla (animación de tubo que se enciende). */
   show() {
     this.el.hidden = false;
+    this._wallpaper();
     this.el.classList.remove('is-off');
     this.screen.classList.remove('is-booting');
     void this.screen.offsetWidth;
@@ -133,6 +137,15 @@ export class JunoOS {
       this.el.hidden = true;
       this.el.classList.remove('is-off');
     }, 260);
+  }
+
+  /** Feedback 2026-12-18: el fondo dice el nombre de TU tienda (el del letrero), no "JUNO mini súper". JUNO es el sistema. */
+  _wallpaper() {
+    const o = this.game.store?.sign?.options ?? {};
+    const wall = this.el.querySelector('.os-wallpaper');
+    if (!wall) return;
+    wall.querySelector('span').textContent = o.title || 'Mi tienda';
+    wall.querySelector('small').textContent = o.subtitle || '';
   }
 
   openApp(id) {

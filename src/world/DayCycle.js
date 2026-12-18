@@ -183,6 +183,7 @@ export class DayCycle {
     const p = THREE.MathUtils.clamp((h - 6) / 15, 0, 1); // 6:00 → 21:00
     const angle = p * Math.PI;
     sun.position.set(Math.cos(angle) * 18, 8 + Math.sin(angle) * 16, 14);
+    this.weather?.apply(this); // Etapa 25: el clima oscurece el día (world/Weather.js)
   }
 
   /**
@@ -206,5 +207,6 @@ export class DayCycle {
     this.events.emit('day:light', { night });
     const angle = THREE.MathUtils.lerp(-0.35, 0.42, k); // de bajo el horizonte a las 8:00
     sun.position.set(Math.cos(angle) * 18, 8 + Math.sin(angle) * 16, 14);
+    this.weather?.apply(this); // Etapa 25: el clima oscurece el día (world/Weather.js)
   }
 }

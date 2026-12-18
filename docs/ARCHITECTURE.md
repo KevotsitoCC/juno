@@ -647,3 +647,152 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
 - **Entregar** (o Espacio).
 
 **Price tags hidden (fix):** in some kit models (for example the snack rack) the shelf lip sticks out farther than `d.depth/2`, so the tag ended up inside the lip and couldn't be seen. `PriceTags._build` now measures the real lip with a ray (`frontOf`) and puts the tag just in front of it. A section with a fixed `d.tag` position (the fridge) stays the same.
+
+### Comentarios del equipo (2026-12-17, segunda ronda): radio, teclas y choques
+
+**Radio de la compu** (`audio/Radio.js`, `ui/RadioPanel.js`, pieza `desk_radio` en `store_kit.py`)
+- La radio va sobre el escritorio, a la derecha del monitor; el vaso de lápices se pasó a la izquierda.
+- Al darle clic se abre un panel: prender/apagar, ◀ ▶ para cambiar de canción, volumen y "Tu música de YouTube".
+- `Music.js` tiene un `musicBus` (tienda + compu) que obedece a `settings.radio`, `radioVolume` y `radioLink`. Los pájaros y los grillos no pasan por ahí.
+- Apagada, la pista se pausa. Prendida, la radio rebota al ritmo, se prende su lucecita y le salen notitas.
+- YouTube es un recurso externo, aprobado por el equipo:
+  - solo cuando pegas un link se carga `www.youtube.com/iframe_api`;
+  - el reproductor se ve en una ventanita abajo a la izquierda, de 240 × 200: las reglas de YouTube piden mínimo 200 × 200 y no esconderlo;
+  - mientras suena, la música del juego se calla;
+  - el link se guarda y, al volver a abrir el juego, arranca con el primer clic.
+
+**Teclas:** si un cliente te pregunta algo, 1/2/3 eligen la respuesta y ya no cambian de vista (`HUD._onKey`).
+
+**Choques entre clientes** (`CustomerManager._separate`)
+- Antes, al cruzarse de frente, cada uno empujaba al otro hacia atrás y se quedaban trabados.
+- Ahora el empujón es 70 % de lado y 30 % hacia atrás.
+- Si un cliente lleva 0.8 s caminando sin avanzar, pasa como "fantasma" durante 1.2 s.
+
+### Etapa 23 (2026-12-17): música, zoom, libreta, adornos, botes y ventanas
+
+**Tu música: YouTube o Spotify** (`audio/Radio.js`, `ui/RadioPanel.js`)
+- `parseMusicLink` reconoce links de YouTube (video, playlist, `youtu.be`, shorts, music) y de Spotify (`open.spotify.com/…` o `spotify:tipo:id`).
+- Spotify se carga solo si pegas un link (`open.spotify.com/embed/iframe-api/v1`). Se usa play, pausa y "siguiente" (adelanta la canción).
+  - Su volumen no se controla desde la radio: el slider se apaga.
+  - Sin sesión de Spotify en ese navegador, solo suenan 30 s por canción.
+- **Arreglo de playlists de YouTube:** con un link de solo playlist se mandaba `videoId` vacío y YouTube marcaba "Invalid video id". Ahora `videoId` solo va si hay video, y la lista va en `playerVars` (`listType`, `list`, `index`).
+- Las "Mix" (`list=RD…`) no se pueden incrustar: suena solo el video o sale un aviso.
+- **Ventanita plegable:** las reglas de YouTube y Spotify piden que el reproductor se vea, así que no se esconde.
+  - A los 3 s de sonar se pliega a una pestañita "♪ YouTube / Spotify" abajo a la izquierda y sigue sonando.
+  - Un clic la despliega.
+
+**Zoom al preparar** (`CashierView.focusStation`)
+- Con el vaso en la cafetera, o la sopa en la charola del dispensador, la cámara se acerca a ese aparato.
+- Al quitarlo, llevarlo al mostrador o terminar, regresa a la vista de servicio.
+- El microondas ya tenía su acercamiento al teclado.
+
+**Libreta:** ahora está en la repisa izquierda bajo la cubierta del escritorio de la compu, como guardada (`NotebookProp.SPOT`). Tocarla abre la libreta, no la compu: `Computer._click` revisa primero `notebookProp.hits`.
+
+**Adornos** (`Progress.decorCount`, `canAddDecor`, `_decorRep`, `_fadeDecor`; `PROGRESS_CONFIG.decorMax/decorFadeDays/decorKeep`)
+- Máximo 5 en total: puestos, guardados, en caja o por llegar. Esto aplica tanto en MueblesYa como con Don Chuy.
+- La reputación de cada adorno sube al comprarlo. Luego la novedad se pasa en 3 días y solo se queda el 25 %. La RepCard lo muestra como "Ya no es novedad".
+
+**Bote de basura que sí sirve** (`cleaning/TrashBins.js`, `TRASH_CONFIG.binCatch/binUpgrade`)
+- Solo hay uno. Ya comprado, MueblesYa muestra "Mejorar" en su lugar: nivel 2 por $150 y nivel 3 por $320.
+- Con el bote puesto, esta parte de la basura va al bote en vez de al piso:
+
+  | Nivel | Basura al bote |
+  |---|---|
+  | 1 | 45 % |
+  | 2 | 65 % |
+  | 3 | 80 % |
+
+  Con los líquidos ayuda la mitad.
+- Cuando cae algo al bote, este da un brinquito. Cada nivel se ve un poco más grande.
+- El nivel se guarda en `progress.binLevel`.
+
+**Ventanas sucias** (`cleaning/Windows.js`; `Store.windowPanes`)
+- Cada vidrio de las ventanas (no la puerta) tiene una capa de mugre: un canvas pixeleado con polvo, escurridos y manitas.
+- Desde el día 2, cada día amanecen más sucias. Si están muy sucias, la reputación baja 1 al empezar el día y sale un aviso.
+- Para limpiarlas hay dos caminos:
+  - con el carrito de limpieza, cuando ya no hay basura (su globito cuenta basura + ventanas sucias);
+  - tocando una ventana sucia desde la calle.
+- La cámara se acerca a la ventana y tallas con el trapo. Al terminar una ventana pasa sola a la siguiente; Esc o "Listo" salen.
+- Se guarda el nivel de cada vidrio (`save.windows`).
+
+### Feedback 2026-12-17: clientes más rápidos y revisión de textos encimados
+- `DialogBox`: escriben a 75 letras/s (antes 42) y cada línea se queda 1.0 s (antes 1.3).
+- `Checkout`: `SETTLE_SECONDS` 0.6 (antes 1.4); el cliente pasa de la bolsa a pagar en 0.2 s.
+- `tools/overlap-check.js` (solo desarrollo): `findOverlaps(root, minArea)` lista textos cuyos rectángulos visibles se enciman
+  (respeta el recorte de los contenedores con scroll). Uso en la consola: `(await import('/tools/overlap-check.js')).findOverlaps(document.getElementById('ui-root'), 20)`.
+  Se revisaron mercado, caja, Manage, toasts, diálogo, venta completa, apps de la compu, Plano y radio. Único choque real: la pista del
+  tutorial sobre la etiqueta "Mostrador" → se oculta la etiqueta mientras hay pista (`:has(.hud-coach…)`).
+
+### Etapa 24 (2026-12-17): ratero, billetes falsos, Don Beto y clientes mañosos — `src/story/Specials.js`
+- Ajustes en `SPECIALS_CONFIG` (gameConfig). Tipos nuevos de cliente con `weight: 0` (solo salen por evento): `ratero`, `beto`.
+- `CustomerManager.spawnSpecial({ typeId, items, special })` crea un cliente con `customer.special`.
+- Ratero (desde el día 3): agarra cosas y en vez de formarse se va corriendo (`thief:stole`). Lo tocas para atraparlo (regresa la
+  mercancía a bodega, +rep). Con el guardia contratado (E26) lo atrapa solo.
+- Billetes falsos (desde el día 4): con el detector (equipo `detector`, $320) la luz se pone roja y el cliente cambia el billete;
+  sin detector, al día siguiente el banco te lo descuenta (`wallet.lose`).
+- Don Beto (fiado): aparece el día 2 y cada 3 días. Si le fías, regresa a pagar con un extra que crece por capítulo; al tercer
+  capítulo, +3 de reputación. Si le niegas, no vuelve.
+- Clientes mañosos: piden descuento o dicen que pagaron con un billete más grande. Si te dejas, pierdes.
+- `Checkout`: emite `checkout:begin` y `checkout:pay`; las preguntas pueden traer `onAnswer`, `reply` y `mood` por respuesta.
+- Guarda `save.specials` (Beto, billetes falsos pendientes).
+
+### Etapa 25 (2026-12-17): clima, apagón y visitantes — `src/world/Weather.js`, `src/story/Visitors.js`
+- `WEATHER_CONFIG` / `VISITORS_CONFIG` en gameConfig.
+- Clima del día (soleado / nublado / lluvia): icono junto al día en el reloj, cielo gris (`Sky.weatherGrey`), menos sol.
+  `DayCycle` llama `weather.apply(this)` después de su curva de luz. Con lluvia: gotas que siguen a la cámara (solo en la calle),
+  llegan menos clientes, piden más café/sopa, tiran más basura y se ensucian las ventanas.
+- Apagón (desde el día 4, en la tarde): se apagan las luces interiores y las lámparas, la pantalla de la compu queda negra y no se
+  puede usar la compu, la cafetera ni el microondas (`weather.requirePower(qué)`). La planta de luz (equipo `generator`, $900) lo evita.
+- Perrito callejero (más probable con lluvia): se pasea por la tienda; si lo tocas se va contento (+rep); si no, tira algo al irse.
+- Ovni: una noche desde el día 5 pasa un platillo con su rayo. Dos días después llega el cliente `alien` a comprar: habla raro,
+  deja propina y +2 de reputación (una sola vez).
+- Guarda `save.weather` y `save.visitors`.
+
+### Etapa 26 (2026-12-17): empleados y charla — `src/story/Staff.js`, `src/ui/computer/StaffApps.js`
+- App "Personal" en JunoOS: contratar/despedir. Sueldos en `STAFF_CONFIG`; se cobran solos cada mañana (`wallet.payBill`).
+  - Limpieza: camina a la basura más cercana y la barre.
+  - Seguridad: guardia afuera junto a la puerta; atrapa al ratero solo.
+  - Domicilio: cada rato saca 2–4 productos de los estantes, sale en moto por la calle y regresa con el dinero + envío.
+  - Segunda caja: la tienda es chica, así que no hay otra caja: una ayudante junto a la registradora cobra sola al segundo
+    de la fila cuando hay 3 o más (solo compras sin café ni sopas; cuenta en las ventas del día).
+- App "Charla": qué dices al saludar y al despedir (frases listas o la tuya, máx. 40 letras; "Nada" = no decir nada) y la velocidad
+  a la que hablan los clientes (lenta / normal / rápida). Tus líneas salen en el mismo diálogo con el nombre "Tú" en verde
+  (`DialogBox.sayMine`). Se guardan en las preferencias (`greet`, `bye`, `talkSpeed`).
+- Guarda `save.staff`.
+
+### Etapa 27 (2026-12-18): ajustes del equipo
+- Minijuegos de tallar (manchas y ventanas): basta con pasar el mouse encima; ya no hay que dar clic y arrastrar.
+  El juego ya no selecciona texto (`user-select: none` global; los campos de texto sí).
+- Radio: el panel se cierra al entrar a la compu o al mirar a otro lado (`cashier:look`).
+- JunoOS: el fondo muestra el nombre del letrero de la tienda (`store.sign.options`), también en la pantalla 3D.
+- Se quitaron la app Charla y la planta de luz. El apagón dura ~5 minutos del reloj (`WEATHER_CONFIG.outage.minutes`).
+- Lluvia: 14 nubes extra (`Sky.setStorm`), sin parvadas de pájaros, sonido de lluvia sintetizado con ruido filtrado
+  (`Music.setRain`: fuerte afuera, apagado adentro; calla los pájaros) y charcos en la banqueta y la calle que se forman
+  poco a poco (`Weather._makePuddles`, se crean en `update` para no correr antes de que el mundo esté armado).
+- Relojes (`src/ui/clockStyles.js`): De pared y Digital gratis; Despertador, Neón, De la abuelita y Gato se compran en
+  MueblesYa → Relojes. `Progress.clocks` / `Progress.clock`, evento `clock:changed`, `ClockWidget.setStyle`.
+- Mascotas (`src/story/Pets.js`, MueblesYa → Mascotas): perrito que se pasea y mueve la cola, perico en su percha junto a la
+  puerta. Cada una suma `PETS_CONFIG.dailyRep` de reputación cada mañana. Se quitó el perrito callejero que había que tocar.
+- Bolsa de la caja (`createPaperBag`): bolsa kraft con borde en zigzag, costados con fuelle y sello "¡GRACIAS!".
+- `docs/DIALOGOS.md` (generado con `node tools/dialog-list.mjs`): todas las frases de los clientes para reescribirlas.
+
+### Etapa 27.1 (2026-12-18): animalitos en Blender, niveles de empleados y cobro a mano en el apagón
+- `tools/blender/staff_kit.py` → `public/models/characters/staff_kit.glb`  y renders de revisión en `docs/renders/`.
+  Versión 2 (con las referencias del equipo): cabeza grande de caja redondeada como la del prota, cara PINTADA en la
+  textura (ojos con brillo, boquita ω, chapitas), degradados suaves, brazos de fideo con mitones. Textura única de 1024 px:
+  tiras de color arriba y recuadros pintados abajo (caras y frentes de ropa) que se proyectan de frente
+  (copia en docs/renders/staff_kit_texture.png). Unas 14 mil caras en total, ~620 KB.
+  Personajes:
+  mapache (limpieza, con escoba), bulldog (seguridad, gorra y placa), ajolote (domicilio, casco y chaleco),
+  conejita (segunda caja, mandil y moño), perrito, perico en su percha y la moto. Cada pieza móvil tiene su pivote.
+  Regenerar: `"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -b --factory-startup --python tools/blender/staff_kit.py -- <ruta absoluta>/public/models/characters <ruta absoluta>/docs/renders`
+  (las rutas de salida deben ser absolutas: con relativas Blender guarda los renders en C:\docs).
+- `Assets.staffModel(nombre)` clona un personaje con `userData.parts`; `src/story/critterAnim.js` los anima
+  (pasos con easing, brazos y cola con retraso, cabeza con resorte, respiración). Si el GLB no carga, quedan los provisionales.
+- Empleados bloqueados por reputación (`Staff.lockReason`): 10 limpieza y seguridad · 40 domicilio · 60 segunda caja
+  (además necesita la ampliación, que llega en otra etapa). Los que ya estaban contratados en partidas viejas se quedan.
+- Apagón = cobro a mano (`ui/ManualPrice.js`, `Checkout.typePrice`): el escáner no prende y la pantalla de la caja dice
+  "SIN LUZ"; al pasar cada producto sale una calculadora de pilas con la etiqueta y tecleas el precio (teclado o mouse,
+  botón "Igual que el anterior"). De menos: pierdes la diferencia (`stats.manualLoss`). De más: el cliente reclama, baja la
+  reputación y se cobra el precio real. Mientras el cliente pregunta algo, las teclas 1/2 contestan la pregunta.
+- Bolsa de la caja: brillo propio leve para que de noche no se vea negra.

@@ -44,6 +44,18 @@ export class Wallet {
     this._emit();
   }
 
+  /** Etapa 24: dinero que se pierde (billete falso, robo…). Siempre se descuenta. */
+  lose(amount) {
+    this.money -= amount;
+    this.today.spent += amount;
+    this._emit();
+  }
+
+  /** Etapa 24: dinero que entra fuera de la caja (Don Beto paga lo fiado). */
+  receive(amount) {
+    this._add(amount);
+  }
+
   _add(amount) {
     this.money += amount;
     this.today.income += amount;

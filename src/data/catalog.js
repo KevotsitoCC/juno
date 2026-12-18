@@ -8,7 +8,7 @@
  *  - kind 'decor' (Etapa 21.2): se guarda en el inventario (barra del Plano) y se acomoda donde quieras.
  *      mount: 'floor' (piso, ocupa una celda) · 'wall' (se pega a la pared) · 'outside' (banqueta, EXTERIOR_SLOTS).
  *      seller: 'shop' (MueblesYa, llega mañana en caja azul) · 'chuy' (solo Don Chuy, te la da en mano).
- *      rep: reputación que sube UNA vez al comprarla.
+ *      rep: reputación que sube al comprarla; la novedad se pasa en unos días (ver PROGRESS_CONFIG.decorKeep). Máximo 5 adornos.
  *
  * Precios en pesos. Equilibrio: un día normal deja ~$300–600; el primer aparato se junta en 2–3 días.
  */
@@ -48,11 +48,12 @@ export const CATALOG = [
       ['manzana', 'tomate', 'limon', 'platano', 'manzana', 'limon'],
     ],
   },
-  { id: 'trash_bin', kind: 'furniture', type: 'trash_bin', name: 'Bote de basura', price: 60, icon: '🗑️', note: 'Los clientes tiran menos al piso.' },
+  { id: 'trash_bin', kind: 'furniture', type: 'trash_bin', name: 'Bote de basura', price: 60, icon: '🗑️', note: 'Los clientes tiran menos al piso. Solo uno: después lo mejoras.' },
 
   // Aparatos (mueble de atrás)
   { id: 'microwave', kind: 'equipment', name: 'Microondas', price: 450, icon: '📟', note: 'Pizza y hot dogs: los clientes los piden en la caja.', unlocks: ['pizza', 'hotdog'] },
   { id: 'water', kind: 'equipment', name: 'Garrafón de agua caliente', price: 280, icon: '💧', note: 'Sopas instantáneas.', unlocks: ['maruchan'] },
+  { id: 'detector', kind: 'equipment', name: 'Detector de billetes', price: 320, icon: '🔦', note: 'Luz morada junto a la charola: caza los billetes falsos.' }, // Etapa 24
   { id: 'coffee', kind: 'equipment', name: 'Cafetera', price: 600, icon: '☕', note: 'Café negro y con leche, con sus accesorios. Sube la luz.', unlocks: ['cafe', 'cafe_leche'] },
 
   // Decoración — MueblesYa

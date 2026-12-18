@@ -1,6 +1,7 @@
 import { CATALOG_BY_ID, EXTERIOR_SLOTS, STARTER_KIT, STARTER_PACKS } from '../data/catalog.js';
+import { CLOCK_BY_ID } from '../ui/clockStyles.js';
 import { PRODUCTS_BY_ID } from '../data/products.js';
-import { ECONOMY_CONFIG, PROGRESS_CONFIG } from '../data/gameConfig.js';
+import { ECONOMY_CONFIG, PROGRESS_CONFIG, TRASH_CONFIG } from '../data/gameConfig.js';
 import { SUPPLIERS, supplierUnitCost } from '../data/suppliers.js';
 import { ModelLibrary } from '../world/models/ModelLibrary.js';
 
@@ -34,7 +35,13 @@ export class Progress {
     this.stash = []; // Etapa 21: ids del catálogo de muebles guardados (barra del Plano)
     this.incoming = []; // Etapa 21: muebles comprados que llegan mañana
     this.welcomeUsed = new Set(); // kit de arranque ya enviado el mismo día
+    this.binLevel = 1; // nivel del bote de basura (feedback 2026-12-17)
+    // Feedback 2026-12-18: relojes del HUD (ui/clockStyles.js). Los dos primeros son gratis.
+    this.clocks = new Set(['pared', 'digital']);
+    this.clock = 'pared';
+    this.decorGlow = []; // [{ rep, days }] novedad de cada adorno que se va pasando (feedback 2026-12-17)
     game.events.on('day:start', () => {
+      this._fadeDecor();
       const ids = this.incoming;
       this.incoming = [];
       for (const id of ids) game.supplier.deliverFurniture(id);
@@ -64,6 +71,58 @@ export class Progress {
     return placed + boxes + this.stash.filter((id) => id === type).length + this.incoming.filter((id) => id === type).length;
   }
 
+  /** Precio para subir el bote al siguiente nivel (null si ya está al máximo). */
+  binUpgradePrice() {
+    const p = TRASH_CONFIG.binUpgrade[this.binLevel];
+    return p == null ? null : p;
+  }
+
+  /** Mejora el bote de basura (MueblesYa). */
+  upgradeBin() {
+    const price = this.binUpgradePrice();
+    if (price == null) return { ok: false, reason: 'Ya está al máximo.' };
+    if (!this.game.wallet.canAfford(price)) return { ok: false, reason: 'No te alcanza.' };
+    this.game.wallet.spend(price);
+    this.binLevel += 1;
+    this._changed();
+    return { ok: true };
+  }
+
+  /** Cuántos adornos tienes en total: puestos (adentro o en la banqueta), guardados, en caja o por llegar. */
+  decorCount() {
+    const isDecor = (id) => CATALOG_BY_ID[id]?.kind === 'decor';
+    const placed = [...this.game.furniture.items.values()].filter((f) => isDecor(f.type) && !this.decor.some((d) => d.id === f.id)).length;
+    const boxes = this.game.supplier?.crates.filter((c) => isDecor(c.itemId)).length ?? 0;
+    return placed + this.decor.length + boxes + this.stash.filter(isDecor).length + this.incoming.filter(isDecor).length;
+  }
+
+  /** ¿Cabe otro adorno? (máximo PROGRESS_CONFIG.decorMax) */
+  canAddDecor() {
+    return this.decorCount() < (PROGRESS_CONFIG.decorMax ?? 5);
+  }
+
+  /**
+   * Reputación de un adorno nuevo: sube al comprarlo, pero la novedad se pasa en decorFadeDays días y
+   * solo se queda decorKeep (feedback 2026-12-17: los adornos "rompen el juego").
+   */
+  _decorRep(rep) {
+    if (!rep) return;
+    this.game.reputation.add?.(rep, 'decor');
+    this.decorGlow.push({ rep, days: PROGRESS_CONFIG.decorFadeDays ?? 3 });
+  }
+
+  _fadeDecor() {
+    const days = PROGRESS_CONFIG.decorFadeDays ?? 3;
+    const keep = PROGRESS_CONFIG.decorKeep ?? 0.25;
+    let total = 0;
+    for (const g of this.decorGlow) {
+      total += (g.rep * (1 - keep)) / days;
+      g.days -= 1;
+    }
+    this.decorGlow = this.decorGlow.filter((g) => g.days > 0);
+    if (total > 0) this.game.reputation.add?.(-Math.round(total * 100) / 100, 'decor_fade');
+  }
+
   /** Cuántos de un tipo hay en la barra del Plano. */
   inStash(itemId) {
     return this.stash.filter((id) => id === itemId).length;
@@ -72,6 +131,7 @@ export class Progress {
   /** ¿Ya lo compraste? (aparatos y decoración agotan su lugar; los muebles se pueden repetir). */
   owned(item) {
     if (item.kind === 'equipment') return this.has(item.id);
+    if (item.id === 'trash_bin') return this.count('trash_bin') > 0; // solo uno: luego se mejora
     return false; // Etapa 21.2: la decoración va al inventario (sin límite)
   }
 
@@ -115,6 +175,7 @@ export class Progress {
     const { wallet } = this.game;
     if (!item) return { ok: false, reason: 'No existe.' };
     if (this.owned(item)) return { ok: false, reason: item.kind === 'equipment' ? 'Ya lo tienes.' : 'Ya no hay lugar en la banqueta.' };
+    if (item.kind === 'decor' && !this.canAddDecor()) return { ok: false, reason: `Ya tienes ${PROGRESS_CONFIG.decorMax ?? 5} adornos, es el máximo.` };
     if (!wallet.canAfford(item.price)) return { ok: false, reason: 'No te alcanza.' };
     wallet.spend(item.price);
     let arrives = null;
@@ -131,7 +192,7 @@ export class Progress {
     }
     if (item.kind === 'equipment') this.equipment.add(item.id);
     if (item.kind === 'decor') {
-      if (item.rep) this.game.reputation.add?.(item.rep, 'decor');
+      this._decorRep(item.rep);
       this.incoming.push(item.id); // llega mañana en caja azul, como los muebles
       arrives = 'tomorrow';
     }
@@ -161,7 +222,7 @@ export class Progress {
   giveDecor(itemId) {
     const item = CATALOG_BY_ID[itemId];
     if (!item) return;
-    if (item.rep) this.game.reputation.add?.(item.rep, 'decor');
+    this._decorRep(item.rep);
     this.stash.push(itemId);
     this._stashChanged();
   }
@@ -270,6 +331,26 @@ export class Progress {
 
   // ------------------------------------------------------------------ Partida
 
+  /** Compra un reloj (si hace falta) y lo pone. */
+  buyClock(id) {
+    const st = CLOCK_BY_ID[id];
+    if (!st) return { ok: false, reason: 'Ese reloj no existe.' };
+    if (!this.clocks.has(id)) {
+      if (!this.game.wallet.canAfford(st.price)) return { ok: false, reason: 'No te alcanza.' };
+      this.game.wallet.spend(st.price);
+      this.clocks.add(id);
+    }
+    this.setClock(id);
+    return { ok: true };
+  }
+
+  setClock(id) {
+    if (!this.clocks.has(id) || !CLOCK_BY_ID[id]) id = 'pared';
+    this.clock = id;
+    this.game.events.emit('clock:changed', { id });
+    this._changed();
+  }
+
   serialize() {
     return {
       equipment: [...this.equipment],
@@ -278,6 +359,10 @@ export class Progress {
       stash: [...this.stash],
       incoming: [...this.incoming],
       welcome: [...this.welcomeUsed],
+      decorGlow: this.decorGlow.map((g) => [g.rep, g.days]),
+      binLevel: this.binLevel,
+      clocks: [...this.clocks],
+      clock: this.clock,
     };
   }
 
@@ -288,6 +373,10 @@ export class Progress {
     this.incoming = (data.incoming ?? []).filter(STASHABLE);
     // Partidas viejas (antes de la Etapa 21): si ya tenían muebles, el envío de bienvenida ya se usó.
     this.welcomeUsed = new Set(data.welcome ?? (this.game.furniture.items.size ? STARTER_KIT : []));
+    this.binLevel = data.binLevel ?? 1;
+    this.clocks = new Set(['pared', 'digital', ...(data.clocks ?? [])]);
+    this.setClock(data.clock ?? 'pared');
+    this.decorGlow = (data.decorGlow ?? []).map(([rep, days]) => ({ rep, days }));
     this._stashChanged();
     this.decor = [];
     for (const [type, slot] of data.decor ?? []) {

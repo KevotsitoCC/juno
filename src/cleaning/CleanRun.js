@@ -42,7 +42,7 @@ export class CleanRun {
     this._t = 0;
 
     const refresh = () => this._refreshBubble();
-    for (const ev of ['trash:changed', 'view:changed', 'computer:open', 'computer:close']) game.events.on(ev, refresh);
+    for (const ev of ['trash:changed', 'view:changed', 'computer:open', 'computer:close', 'day:start', 'windows:cleaned']) game.events.on(ev, refresh);
     game.events.on('clean:minigameEnd', () => this._afterMinigame());
     game.events.on('view:changed', ({ view }) => {
       if (view?.id !== 'manage') this._end();
@@ -60,7 +60,7 @@ export class CleanRun {
   }
 
   _refreshBubble() {
-    const n = this.count;
+    const n = this.count + (this.game.windows?.dirtyWindows.length ?? 0); // basura + ventanas sucias
     const cart = this.cart;
     this.bubble.visible = !!cart && n > 0 && this.game.views.current?.id === 'cashier' && !this.game.computer?.isOpen;
     if (!this.bubble.visible) return;
@@ -100,6 +100,8 @@ export class CleanRun {
     const g = this.game;
     if (this.active) return;
     if (!this.count) {
+      // Feedback 2026-12-17: sin basura, el carrito sirve para limpiar las ventanas.
+      if (g.windows?.dirtyWindows.length) return SFX.click(), g.windows.start();
       g.hud.notices.toast('Todo está limpio. Cuando caiga basura, ven al carrito.');
       return;
     }
@@ -142,7 +144,7 @@ export class CleanRun {
     if (!this.busy) return;
     this._release(true);
     if (this.active && !this.count) {
-      this.game.hud.notices.toast('¡Quedó limpio!');
+      this.game.hud.notices.toast(this.game.windows?.dirtyWindows.length ? '¡Quedó limpio! Las ventanas también están sucias: toca el carrito otra vez.' : '¡Quedó limpio!');
       SFX.sparkle();
       clearTimeout(this._doneTimer);
       this._doneTimer = setTimeout(() => this.active && !this.count && this.finish(), 1400);

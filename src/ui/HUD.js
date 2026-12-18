@@ -212,6 +212,8 @@ export class HUD {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.repeat) return;
       if (game.buildMode?.active) return; // R y Esc los usa el modo construcción
       if (game.computer?.isOpen) return; // en la compu, las teclas son de la compu
+      // Feedback 2026-12-17: si un cliente te pregunta algo, 1/2/3 son la respuesta (DialogBox), no cambian de vista.
+      if (this.dialog?._question && /^[1-9]$/.test(e.key)) return;
       const view = game.views.list().find((v) => v.key === e.key);
       if (view) return game.views.switchTo(view.id);
       if (TURN_LEFT_KEYS.includes(e.key)) this._turn(-1);
