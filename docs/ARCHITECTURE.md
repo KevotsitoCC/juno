@@ -871,3 +871,20 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   - Al contestar se abre la **mesa de empaque**: la nota del pedido (2–3 productos de tus estantes; a veces piden algo que no tienes), una mesa con lo pedido revuelto con otros productos que no pidieron, y la caja de cartón abierta. Los productos se **arrastran** a la caja (o se tocan): si no lo pidieron, rebota con un aviso; si sí, sale del estante. Sacarlo de la caja lo regresa al estante. Las fotos de los productos son sus modelos 3D, dibujados una sola vez (`ui/productThumbs.js`, renderer temporal que se suelta al terminar).
   - "Enviar" manda la moto (`Staff._sendMoto`). Al regresar se cobra lo empacado + envío, y + propina ($10 y +0.5 de reputación) si iba completo. También se puede mandar incompleto.
   - Si se acaba el día sin mandarlo, se cancela (−1 de reputación) y lo empacado regresa a su estante.
+
+### Tutorial v4 y escala del HUD (2026-12-18)
+- **Tutorial** (`ui/Tutorial.js`, `TUTORIAL_VERSION = 4`; quien ya lo terminó lo vuelve a ver una vez):
+  - Se arregló un error: `hasStock` contaba las cajas **azules** de muebles como mercancía. Al comprar la repisa se saltaba todo el Mayorista y luego te mandaba a llenar estantes sin nada que poner. Ahora solo cuentan las cajas de mercancía (`productCrates`).
+  - Pasos nuevos o más claros:
+    - "Así funciona tu tiendita": muebles → mercancía → precio → cobrar.
+    - "Los muebles vienen vacíos", antes del Mayorista.
+    - Cartón = bodega, azul = muebles.
+    - El total del pedido sale de tu dinero.
+    - "Cuando algo se acabe": reponer, pedir más, Banco.
+  - Mientras corre el tutorial se esconde **Abrir tienda** (`.is-day` del dock del Mercado). Antes se podía tocar y abría la tienda con su animación a mitad del tutorial. La tienda se abre al final, en la pantalla "Día 1".
+- **Escala del HUD** (`ui/hudScale.js`, setting `hudScale`, en la compu → Ajustes → "Tamaño de la interfaz"):
+  - Opciones: Auto, 80 %, 100 %, 125 %, 150 % y 175 %.
+  - Auto crece con la pantalla: 1× hasta ~1700×950, 1.15× en 1920×1080 y 1.5× en 2560×1440.
+  - Se aplica con `zoom: var(--hz)` en `#ui-root`. Todas las medidas vw/vh de `styles.css` se dividen entre `--hz` para que nada se salga de la pantalla.
+  - En celular acostado se multiplica por 0.62, como antes.
+  - Lo que se arrastra con el mouse (mesa de empaque) convierte el movimiento con `hudZoom()`.

@@ -15,7 +15,7 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 #app { position: fixed; inset: 0; }
 #game-canvas { display: block; width: 100%; height: 100%; outline: none; }
-#ui-root { position: absolute; inset: 0; pointer-events: none; }
+#ui-root { position: absolute; inset: 0; pointer-events: none; zoom: var(--hz, 1); } /* escala del HUD (ui/hudScale.js) */
 #ui-root > * { pointer-events: auto; }
 
 .hud-top {
@@ -289,7 +289,7 @@ kbd {
 /* Pedido al proveedor */
 .hud-order {
   position: absolute; left: 0; right: 0; margin: 0 auto; top: 80px;
-  width: min(720px, calc(100vw - 28px)); max-height: calc(100vh - 120px);
+  width: min(720px, calc(calc(100vw / var(--hz, 1)) - 28px)); max-height: calc(calc(100vh / var(--hz, 1)) - 120px);
   display: flex; flex-direction: column; border-top: 6px solid var(--gold); z-index: 5;
 }
 .md-scroll { overflow: auto; min-height: 0; flex: 1; border-radius: 8px; }
@@ -317,7 +317,7 @@ kbd {
 
 /* Ficha del mueble (Manage) */
 .hud-shelf {
-  position: absolute; right: 14px; top: 84px; width: 290px; max-height: calc(100vh - 150px);
+  position: absolute; right: 14px; top: 84px; width: 290px; max-height: calc(calc(100vh / var(--hz, 1)) - 150px);
   display: flex; flex-direction: column; border-top: 6px solid var(--accent-2);
 }
 .sp-list { overflow: auto; min-height: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
@@ -400,7 +400,7 @@ kbd {
 .hud-sign {
   /* Centrado en la pantalla (horizontal y vertical) */
   position: absolute; inset: 0; margin: auto; height: fit-content;
-  width: min(860px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto;
+  width: min(860px, calc(calc(100vw / var(--hz, 1)) - 28px)); max-height: calc(calc(100vh / var(--hz, 1)) - 40px); overflow: auto;
   border-top: 6px solid var(--accent); z-index: 5;
 }
 .se-stage { background: #2f3a45; border-radius: 10px; padding: 10px; }
@@ -479,10 +479,10 @@ canvas.is-pointing { cursor: pointer; }
 
 .hud-notebook, .hud-summary {
   position: absolute; inset: 0; margin: auto; height: fit-content; z-index: 6;
-  width: min(680px, calc(100vw - 28px)); max-height: calc(100vh - 100px);
+  width: min(680px, calc(calc(100vw / var(--hz, 1)) - 28px)); max-height: calc(calc(100vh / var(--hz, 1)) - 100px);
   display: flex; flex-direction: column; border-top: 6px solid var(--gold);
 }
-.hud-summary { width: min(780px, calc(100vw - 28px)); border-top-color: var(--accent-2); }
+.hud-summary { width: min(780px, calc(calc(100vw / var(--hz, 1)) - 28px)); border-top-color: var(--accent-2); }
 .hud-notebook[hidden], .hud-summary[hidden] { display: none; }
 .nb-tabs { display: flex; gap: 6px; margin: 10px 0; }
 .nb-tabs button {
@@ -539,7 +539,7 @@ canvas.is-pointing { cursor: pointer; }
 
 .hud-tutorial {
   position: absolute; top: 74px; left: 0; right: 0; margin: 0 auto; z-index: 7;
-  width: min(520px, calc(100vw - 28px)); display: flex; gap: 12px; align-items: flex-start;
+  width: min(520px, calc(calc(100vw / var(--hz, 1)) - 28px)); display: flex; gap: 12px; align-items: flex-start;
   background: var(--paper); border: 3px solid var(--ink); border-radius: var(--radius); padding: 12px 14px;
   box-shadow: 0 6px 0 var(--ink), var(--shadow);
 }
@@ -569,7 +569,7 @@ canvas.is-pointing { cursor: pointer; }
 /* Caja abajo al centro, como en los juegos retro: el texto se escribe letra por letra (DialogBox.js). */
 .hud-dialog {
   position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
-  width: min(640px, calc(100vw - 460px)); min-width: 300px;
+  width: min(640px, calc(calc(100vw / var(--hz, 1)) - 460px)); min-width: 300px;
   background: #2a1d45; color: #fff4e0; padding: 16px 22px 14px; pointer-events: none !important;
   border-radius: 4px; z-index: 6;
   box-shadow: 0 0 0 3px #f3e6ff, 0 0 0 6px #2a1d45, 0 10px 0 6px rgba(42, 29, 69, 0.35);
@@ -610,7 +610,7 @@ canvas.is-pointing { cursor: pointer; }
 @keyframes dlg-dot { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px); } }
 
 @media (max-width: 900px) {
-  .hud-dialog { width: calc(100vw - 32px); bottom: 46px; font-size: 15px; padding: 12px 16px 10px; }
+  .hud-dialog { width: calc(calc(100vw / var(--hz, 1)) - 32px); bottom: 46px; font-size: 15px; padding: 12px 16px 10px; }
 }
 
 /* ---------------------------------------------------------------- Girar el teléfono (Etapa 14) */
@@ -634,9 +634,7 @@ canvas.is-pointing { cursor: pointer; }
 
 /* Celular en horizontal (pantalla baja): la interfaz se encoge para dejar ver la tienda.
    Arreglo provisional: el equipo va a rediseñar la interfaz (la computadora del escritorio). */
-@media (max-height: 500px) {
-  #ui-root { zoom: 0.62; }
-}
+/* (la escala 0.62 ahora la pone ui/hudScale.js, multiplicada por la escala que elija el jugador) */
 .hud-look.is-low { top: 160px; }
 
 /* ---------------------------------------------------------------- Taller de rótulos (Etapa 14) */
@@ -807,7 +805,7 @@ canvas.is-pointing { cursor: pointer; }
 .hud-notebook {
   --pencil: #3b3f4a; --rule: #a9c6e8; --margin: #e48a8a; --sheet: #fdfaf0;
   background: none !important; box-shadow: none; padding: 34px 0 0; border: 0 !important; overflow: visible;
-  width: min(720px, calc(100vw - 28px)); max-height: calc(100vh - 90px);
+  width: min(720px, calc(calc(100vw / var(--hz, 1)) - 28px)); max-height: calc(calc(100vh / var(--hz, 1)) - 90px);
   font-family: 'Gochi Hand', 'Comic Sans MS', cursive; color: var(--pencil); font-size: 18px;
   transform: rotate(-0.6deg); animation: nb-open 0.35s cubic-bezier(.2,.9,.3,1.3);
 }
@@ -898,7 +896,7 @@ canvas.is-pointing { cursor: pointer; }
 .nb-tutorial { border: 0; background: none; font: inherit; font-size: 17px; color: #4b6fb0; cursor: pointer; text-decoration: underline dotted; }
 .nb-tutorial:hover { color: #c0392b; }
 @media (max-width: 700px), (max-height: 520px) {
-  .hud-notebook { font-size: 16px; max-height: calc(100vh - 20px); }
+  .hud-notebook { font-size: 16px; max-height: calc(calc(100vh / var(--hz, 1)) - 20px); }
   .nb-page { padding: 22px 12px 8px 46px; }
   .nb-page::before { left: 36px; }
   .nb-title h2 { font-size: 22px; }
@@ -1231,7 +1229,7 @@ canvas.is-pointing { cursor: pointer; }
 
 /* ── Cierre del día como ticket impreso (Etapa 16) ── */
 .hud-summary.tk {
-  width: min(340px, calc(100vw - 28px)); background: none; box-shadow: none; border: 0; padding: 0;
+  width: min(340px, calc(calc(100vw / var(--hz, 1)) - 28px)); background: none; box-shadow: none; border: 0; padding: 0;
   inset: 92px 0 auto; height: auto; max-height: calc(100% - 104px); margin: 0 auto; display: flex; flex-direction: column; align-items: center;
   animation: none;
 }
@@ -1293,7 +1291,7 @@ body:has(.hud-summary.tk:not([hidden])) .hud-dock { opacity: 0; pointer-events: 
 
 /* ── Cajones: notita del secreto (Etapa 17) ── */
 .egg-note {
-  position: absolute; left: 50%; top: 18%; z-index: 6; width: min(300px, calc(100vw - 40px)); transform: translateX(-50%) rotate(-1.5deg);
+  position: absolute; left: 50%; top: 18%; z-index: 6; width: min(300px, calc(calc(100vw / var(--hz, 1)) - 40px)); transform: translateX(-50%) rotate(-1.5deg);
   padding: 14px 16px 12px; background: #fff7b8; color: #2f3a45; cursor: pointer;
   font-family: 'Gochi Hand', 'Comic Sans MS', cursive; box-shadow: 0 10px 22px rgba(0,0,0,.3);
   background-image: repeating-linear-gradient(transparent 0 23px, rgba(80,110,170,.25) 23px 24px);
@@ -1307,7 +1305,7 @@ body:has(.hud-summary.tk:not([hidden])) .hud-dock { opacity: 0; pointer-events: 
 @keyframes egg-in { from { transform: translateX(-50%) translateY(30px) rotate(6deg) scale(.6); opacity: 0; } }
 
 /* ── Libreta: los separadores salen por el lado derecho, lejos de la espiral (Etapa 17) ── */
-.hud-notebook { width: min(680px, calc(100vw - 110px)); transform: translateX(-22px); overflow: visible; }
+.hud-notebook { width: min(680px, calc(calc(100vw / var(--hz, 1)) - 110px)); transform: translateX(-22px); overflow: visible; }
 .hud-notebook .nb-page { z-index: 1; }
 .hud-notebook .nb-tabs { top: 92px; right: -64px; flex-direction: column; gap: 8px; z-index: 0; align-items: flex-end; }
 .hud-notebook .nb-tabs button {
@@ -1364,7 +1362,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-clock.is-night .ck-day { background: #e4e1f5; }
 @media (max-width: 760px), (max-height: 520px) { .ck-face { width: 46px; height: 46px; } }
 .ck-dial { fill: url(#ckDial); } /* gana a la regla de la Etapa 16 */
-.hud-notebook { width: min(680px, calc(100vw - 170px)); transform: translateX(-48px); }
+.hud-notebook { width: min(680px, calc(calc(100vw / var(--hz, 1)) - 170px)); transform: translateX(-48px); }
 .hud-notebook .nb-tabs { right: -106px; }
 .hud-notebook .nb-tabs button { min-width: 118px; padding: 9px 12px 9px 22px; text-align: left; font-size: 18px; }
 @media (max-width: 760px), (max-height: 520px) { .hud-notebook .nb-tabs { right: -100px; } .hud-notebook .nb-tabs button { min-width: 110px; font-size: 15px; padding: 5px 8px 5px 18px; } }
@@ -1385,8 +1383,8 @@ canvas.is-scrubbing { cursor: none !important; }
 /* Libreta (Etapa 18): sube desde abajo al abrir, baja al cerrar; las hojas vuelan hacia arriba o bajan */
 .hud-notebook { animation: nb-slide-in 0.42s cubic-bezier(.2,.9,.3,1.12) both; }
 .hud-notebook.is-closing { animation: nb-slide-out 0.32s cubic-bezier(.5,0,.9,.5) both; pointer-events: none; }
-@keyframes nb-slide-in { from { translate: 0 105vh; rotate: 3deg; } to { translate: 0 0; rotate: 0deg; } }
-@keyframes nb-slide-out { from { translate: 0 0; } to { translate: 0 105vh; rotate: -3deg; } }
+@keyframes nb-slide-in { from { translate: 0 calc(105vh / var(--hz, 1)); rotate: 3deg; } to { translate: 0 0; rotate: 0deg; } }
+@keyframes nb-slide-out { from { translate: 0 0; } to { translate: 0 calc(105vh / var(--hz, 1)); rotate: -3deg; } }
 .nb-ghost { position: absolute !important; z-index: 3 !important; pointer-events: none; margin: 0; transform-origin: 50% 0; }
 .nb-ghost.is-up { animation: nb-page-up 0.45s cubic-bezier(.4,0,.7,.4) forwards; }
 @keyframes nb-page-up { to { transform: translateY(-112%) rotate(-4deg); opacity: 0.4; } }
@@ -1435,7 +1433,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-notebook-btn:hover .nb-art-pencil { transform: rotate(10deg) translateX(4px); }
 .hud-notebook-btn .hud-badge { position: absolute; top: -4px; right: -2px; }
 /* Tutorial arriba a la izquierda (en la caja, debajo de "Salir") */
-.hud-tutorial { top: 14px; left: 14px; right: auto; margin: 0; width: min(470px, calc(100vw - 150px)); }
+.hud-tutorial { top: 14px; left: 14px; right: auto; margin: 0; width: min(470px, calc(calc(100vw / var(--hz, 1)) - 150px)); }
 #ui-root[data-view="cashier"] .hud-tutorial { top: 70px; }
 /* "Caja del cambio" / "Mostrador": más discretos; en celular solo queda la flechita */
 .hud-tilt-zone span { opacity: 0.22; font-size: 13px; }
@@ -1447,7 +1445,7 @@ canvas.is-scrubbing { cursor: none !important; }
   .hud-tilt-zone span { font-size: 0; opacity: 0.35; display: block; }
   .hud-tilt-zone span::first-letter { font-size: 18px; }
   .hud-notebook-btn, .hud-notebook-btn:hover { width: 66px; height: 77px; top: auto; bottom: 10px; }
-  .hud-tutorial { top: 10px; width: min(420px, calc(100vw - 140px)); }
+  .hud-tutorial { top: 10px; width: min(420px, calc(calc(100vw / var(--hz, 1)) - 140px)); }
   #ui-root[data-view="cashier"] .hud-tutorial { top: 62px; }
 }
 .egg-note.is-out { transition: opacity .25s, translate .25s; opacity: 0; translate: 0 20px; }
@@ -1529,7 +1527,7 @@ canvas.is-scrubbing { cursor: none !important; }
 /* ---------- Etapa 20: tarjeta del vendedor ambulante (estilo dibujado, como la libreta) ---------- */
 .vendor { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 40; }
 .vendor[hidden] { display: none; }
-.vendor-card { pointer-events: auto; position: relative; width: min(420px, 92vw); padding: 18px 20px 14px; background: #fff7e2;
+.vendor-card { pointer-events: auto; position: relative; width: min(420px, calc(92vw / var(--hz, 1))); padding: 18px 20px 14px; background: #fff7e2;
   border: 3px solid #3a2a1a; border-radius: 14px 10px 16px 8px; transform: rotate(-1deg); box-shadow: 6px 8px 0 rgba(58,42,26,.25);
   font-family: 'Gochi Hand', cursive; color: #3a2a1a; animation: vendor-in .28s ease-out; }
 @keyframes vendor-in { from { transform: rotate(-4deg) translateY(30px); opacity: 0; } }
@@ -1553,7 +1551,7 @@ canvas.is-scrubbing { cursor: none !important; }
 /* Tarjeta grande y corta. Va arriba al centro, o abajo si el objetivo está arriba (.is-top = el objetivo está abajo). */
 #ui-root .hud-tutorial.hud-tutorial.hud-tutorial {
   position: fixed; z-index: 90; left: 50%; right: auto; top: auto; bottom: 28px; margin: 0; transform: translateX(-50%);
-  width: min(560px, calc(100vw - 28px)); padding: 18px 22px; gap: 16px; align-items: center;
+  width: min(560px, calc(calc(100vw / var(--hz, 1)) - 28px)); padding: 18px 22px; gap: 16px; align-items: center;
   border-width: 4px; box-shadow: 0 8px 0 var(--ink), 0 18px 40px rgba(0,0,0,.35);
 }
 #ui-root .hud-tutorial.hud-tutorial.is-top { top: 22px; bottom: auto; }
@@ -1586,11 +1584,12 @@ canvas.is-scrubbing { cursor: none !important; }
 
 /* Durante el tutorial el reloj no corre: se esconde. */
 #ui-root.is-tutorial .hud-clock-slot { visibility: hidden; }
+#ui-root.is-tutorial .hud-dock.is-market .is-day { display: none; } /* la tienda se abre al final del tutorial */
 
 /* Pantallas grandes: "Día 1" y "La noche". */
 .tu-big { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(15,18,30,.6); animation: os-fade .3s ease-out; }
 .tu-big-card {
-  width: min(560px, calc(100vw - 32px)); text-align: center; padding: 26px 30px 24px;
+  width: min(560px, calc(calc(100vw / var(--hz, 1)) - 32px)); text-align: center; padding: 26px 30px 24px;
   background: var(--paper); border: 4px solid var(--ink); border-radius: var(--radius);
   box-shadow: 0 10px 0 var(--ink), 0 24px 60px rgba(0,0,0,.4); animation: tu-in .45s cubic-bezier(.3,1.5,.6,1);
 }
@@ -1608,7 +1607,7 @@ canvas.is-scrubbing { cursor: none !important; }
 
 /* ---------------------------------------------------------------- Globito de la repisa (Etapa 20.2) */
 .shelf-pop {
-  position: fixed; z-index: 80; width: 250px; max-height: min(360px, calc(100vh - 16px)); overflow: auto;
+  position: fixed; z-index: 80; width: 250px; max-height: min(360px, calc(calc(100vh / var(--hz, 1)) - 16px)); overflow: auto;
   background: var(--paper, #fffaf0); color: var(--ink, #1d2b36); border: 3px solid var(--ink, #1d2b36); border-radius: 14px;
   box-shadow: 0 5px 0 var(--ink, #1d2b36), 0 14px 30px rgba(0,0,0,.3); padding: 10px 12px;
   font: 600 14px system-ui, sans-serif; animation: tu-in .2s cubic-bezier(.3,1.5,.6,1);
@@ -1685,7 +1684,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-coach {
   position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 6; pointer-events: none !important;
   display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
-  max-width: min(460px, calc(100vw - 340px)); padding: 10px 16px 8px 12px; border-radius: 14px;
+  max-width: min(460px, calc(calc(100vw / var(--hz, 1)) - 340px)); padding: 10px 16px 8px 12px; border-radius: 14px;
   background: #fff8e8; color: #2a1d45; box-shadow: 0 0 0 3px #2a1d45, 0 6px 0 3px #2a1d45;
   font: 600 15px/1.3 var(--font-ui, system-ui);
 }
@@ -1746,7 +1745,7 @@ canvas.is-scrubbing { cursor: none !important; }
 
 /* ------------------------------------------------- Consejos de primera vez (Etapa 20.2) */
 .hud-tip {
-  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 9; width: min(400px, calc(100vw - 32px));
+  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 9; width: min(400px, calc(calc(100vw / var(--hz, 1)) - 32px));
   display: grid; grid-template-columns: auto 1fr; column-gap: 12px; padding: 14px 16px 12px; border-radius: 16px;
   background: #fff8e8; color: #2a1d45; box-shadow: 0 0 0 3px #2a1d45, 0 7px 0 3px #2a1d45; font: 600 15px/1.35 var(--font-ui, system-ui);
   animation: cc-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
@@ -1797,7 +1796,7 @@ canvas.is-scrubbing { cursor: none !important; }
   .pl-item i svg { width: 30px; height: 30px; }
 }
 /* La ficha del mueble no tapa la barra del Plano. */
-#ui-root:has(.hud-rail.is-plano:not([hidden])) .hud-shelf { max-height: calc(100vh - 84px - 128px); }
+#ui-root:has(.hud-rail.is-plano:not([hidden])) .hud-shelf { max-height: calc(calc(100vh / var(--hz, 1)) - 84px - 128px); }
 .hud-rail.is-plano .pl-back { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; font-size: 15px; }
 .hud-rail.is-plano .pl-back small { line-height: 1; }
 /* Etapa 21.2: cartas de decoración en la barra del Plano */
@@ -1815,7 +1814,7 @@ canvas.is-scrubbing { cursor: none !important; }
 #ui-root.is-cleaning .pl-back small::after { content: 'Listo'; font-size: 11px; }
 
 /* Feedback 2026-12-16: el panel del mueble en el Plano queda en una barrita con Mover · Girar · Guardar. */
-.hud-shelf.is-compact { left: 50%; right: auto; top: 76px; transform: translateX(-50%); width: auto; max-width: min(520px, 92vw); padding: 10px 12px; gap: 6px; }
+.hud-shelf.is-compact { left: 50%; right: auto; top: 76px; transform: translateX(-50%); width: auto; max-width: min(520px, calc(92vw / var(--hz, 1))); padding: 10px 12px; gap: 6px; }
 .hud-shelf.is-compact .md-head h2 { font-size: 15px; }
 .hud-shelf.is-compact .sp-build { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .hud-shelf.is-compact .sp-build[hidden] { display: none; }
@@ -1897,7 +1896,7 @@ canvas.is-scrubbing { cursor: none !important; }
 .hud-dock .hud-action.is-clean .px-ico { width: 22px; height: 22px; vertical-align: middle; }
 
 /* Feedback 2026-12-17: tarjeta grande para cambiar el precio (ShelfPopup en modo precio). */
-.shelf-pop.is-card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 14px 16px; }
+.shelf-pop.is-card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(calc(100vw / var(--hz, 1)) - 24px)); max-height: calc(calc(100vh / var(--hz, 1)) - 24px); padding: 14px 16px; }
 .pc-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .pc-head b { font-size: 20px; }
 .pc-head small { opacity: .6; }
@@ -1937,7 +1936,7 @@ canvas.is-scrubbing { cursor: none !important; }
 
 /* Radio de la compu (feedback 2026-12-17) */
 .radio-panel {
-  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; width: min(340px, 92vw);
+  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; width: min(340px, calc(92vw / var(--hz, 1)));
   display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-radius: 18px;
   background: #fff8e8; color: #2a1d45; font: 700 14px/1.2 var(--font-ui, system-ui);
   box-shadow: 0 0 0 3px #2a1d45, 0 6px 0 3px #2a1d45;
@@ -2075,7 +2074,7 @@ img, svg { -webkit-user-drag: none; }
 /* ---- Domicilio (rep 40): mesa de empaque. Se arrastran a la caja solo los productos que pidieron. ---- */
 .hud-delivery {
   position: absolute; left: 0; right: 0; margin: 0 auto; top: 64px; z-index: 7;
-  width: min(820px, calc(100vw - 20px)); max-height: calc(100vh - 84px); display: flex; flex-direction: column;
+  width: min(820px, calc(calc(100vw / var(--hz, 1)) - 20px)); max-height: calc(calc(100vh / var(--hz, 1)) - 84px); display: flex; flex-direction: column;
   padding: 0; overflow: hidden; border: 4px solid #5b3a22; border-radius: 18px; background: #fff7e8;
   box-shadow: 0 10px 0 rgba(60, 35, 15, 0.35), 0 18px 40px rgba(0, 0, 0, 0.35);
 }

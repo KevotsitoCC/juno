@@ -18,14 +18,20 @@ import { SFX } from '../audio/sfx.js';
  *          skip?(game) (ya está hecho: se salta), enter?(game), next? (botón en vez de esperar) }
  * Se guarda en Settings: tutorialDone = TUTORIAL_VERSION, nightTipDone = true.
  */
-const TUTORIAL_VERSION = 3;
+const TUTORIAL_VERSION = 4; // 4: arreglado el salto del Mayorista y más explicaciones (feedback 2026-12-18)
 
 const $ = (sel) => document.querySelector(sel);
 const view = (g) => g.views.current?.id;
 const look = (g) => g.views.current?.activeLook?.id;
 const osOpen = (g, id) => !!g.computer?.os?.windows?.has(id);
-/** Ya tiene mercancía (en la bodega, en los muebles o en cajas afuera). */
-const hasStock = (g) => g.supplier.crates.length > 0 || [...g.inventory.backstock.values()].some((n) => n > 0) || [...g.inventory.sections.values()].some((s) => s.qty > 0);
+/** Cajas de MERCANCÍA afuera (las azules de muebles no cuentan). */
+const productCrates = (g) => g.supplier.crates.filter((c) => !c.itemId).length;
+/**
+ * Ya tiene mercancía (en cajas afuera, en la bodega o en los muebles).
+ * Feedback 2026-12-18: antes contaba también las cajas AZULES de muebles, y al comprar la repisa se saltaba
+ * todo el Mayorista: luego te mandaba a llenar estantes sin nada que poner.
+ */
+const hasStock = (g) => productCrates(g) > 0 || [...g.inventory.backstock.values()].some((n) => n > 0) || [...g.inventory.sections.values()].some((s) => s.qty > 0);
 
 /** Un lugar libre de la parada de Reponer (su letrero), para señalarlo en 3D. */
 const freeSpot = (g) => {
@@ -40,6 +46,12 @@ const priceSpot = (g) => {
 
 const STEPS = [
   { art: 'market', title: '¡Bienvenido a JUNO!', text: 'Tu tiendita está <b>vacía</b>. Te guío paso a paso para abrir tu primer día.', next: '¡Vamos!' },
+  {
+    art: 'market',
+    title: 'Así funciona tu tiendita',
+    text: '<b>1.</b> Compras <b>muebles</b> (MueblesYa). <b>2.</b> Compras <b>mercancía</b> para venderla (Mayorista). <b>3.</b> La acomodas en los muebles y le pones <b>precio</b>. <b>4.</b> Abres y <b>cobras</b>. Lo que ganas es lo que vendes menos lo que te costó.',
+    next: 'Entendido',
+  },
 
   // 0. Tu tienda (Etapa 20.2: lo primero es hacerla tuya)
   {
@@ -54,7 +66,7 @@ const STEPS = [
   { title: 'Entra a la tienda', text: 'Toca <b>Entrar a la tienda</b>.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
   { title: 'Voltea a la derecha', text: 'Ahí está la <b>computadora</b> de la tienda.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
   { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
-  { title: 'Abre MueblesYa', text: 'Es la tienda de muebles.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
+  { title: 'Abre MueblesYa', text: 'Es la tienda de muebles: sin muebles no tienes dónde poner lo que vendes.', target: () => $('.os-icon[data-app="shop"]'), wait: 'os:app', when: ({ id }) => id === 'shop', skip: (g) => osOpen(g, 'shop') },
   {
     title: 'Compra una Repisa de pared',
     text: 'Es chica y de un lado: ahí van las latas. Tu primer pedido llega <b>hoy</b> (envío de bienvenida); después, los muebles llegan <b>al día siguiente</b>.',
@@ -75,7 +87,13 @@ const STEPS = [
   },
 
   // 2. Mercancía
-  { title: 'Abre el Mayorista', text: 'Ahí compras lo que vas a vender.', target: () => $('.os-icon[data-app="order"]'), wait: 'os:app', when: ({ id }) => id === 'order', skip: (g) => osOpen(g, 'order') || hasStock(g) },
+  {
+    title: 'Los muebles vienen vacíos',
+    text: 'Ya tienes dónde poner las cosas, pero <b>no tienes qué vender</b>. Ahora compras tu <b>mercancía</b> en el Mayorista.',
+    next: 'Sigue',
+    skip: hasStock,
+  },
+  { title: 'Abre el Mayorista', text: 'Ahí compras lo que vas a vender, por paquete y a precio de mayoreo.', target: () => $('.os-icon[data-app="order"]'), wait: 'os:app', when: ({ id }) => id === 'order', skip: (g) => osOpen(g, 'order') || hasStock(g) },
   // Feedback 2026-12-16: antes el pedido salía lleno y nunca aprendías a pedir. Primero lo haces tú.
   {
     title: 'Así se pide',
@@ -87,18 +105,18 @@ const STEPS = [
   },
   {
     title: 'Compra tu mercancía',
-    text: 'Te completé el resto: <b>2 paquetes</b> de lo que va en tus muebles. Toca <b>Comprar</b>.',
+    text: 'Te completé el resto: <b>2 paquetes</b> de lo que va en tus muebles. Mira el <b>total</b>: eso sale de tu dinero. Toca <b>Comprar</b>.',
     enter: (g) => g.computer.os.apps.order.prefill(2, 'rapido'),
     target: () => $('.oa-buy'),
     wait: 'supplier:changed',
-    when: (_, g) => g.supplier.crates.length > 0,
+    when: (_, g) => productCrates(g) > 0,
     skip: hasStock,
   },
   { title: 'Sal de la computadora', text: 'Toca <b>Salir</b>.', target: () => $('.os-power'), wait: 'computer:close', skip: (g) => !g.computer.isOpen },
   { title: 'Sal a la calle', text: 'Las cajas llegaron <b>afuera</b>.', target: () => $('.hud-exit'), wait: 'view:changed', when: (_, g) => view(g) === 'market', skip: (g) => view(g) === 'market' },
   {
     title: 'Mete las cajas',
-    text: 'Toca <b>cada caja</b> para meterla. Las <b>azules</b> son tus muebles: van a tu inventario.',
+    text: 'Toca <b>cada caja</b> para meterla. Las de <b>cartón</b> son tu mercancía: van a la <b>bodega</b>. Las <b>azules</b> son tus muebles: van a tu inventario.',
     target: (g) => g.supplier.crates[0]?.object.getWorldPosition(new THREE.Vector3()).setY(0.5) ?? null,
     wait: 'supplier:changed',
     when: (_, g) => g.supplier.crates.length === 0,
@@ -106,7 +124,7 @@ const STEPS = [
   },
 
   // 3. Surtir
-  { title: 'Entra otra vez', text: 'Ahora a llenar los muebles.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
+  { title: 'Entra otra vez', text: 'Primero pones tus muebles y luego los llenas con lo de la bodega.', target: () => $('.hud-dock.is-market .is-enter'), wait: 'view:changed', when: (_, g) => view(g) === 'cashier', skip: (g) => view(g) === 'cashier' },
   { title: 'Voltea a la computadora', text: 'A la derecha.', target: () => $('.hud-turn-zone.is-right'), wait: 'cashier:look', when: (_, g) => look(g) === 'computer', skip: (g) => look(g) === 'computer' || g.computer.isOpen },
   { title: 'Usa la computadora', text: 'Toca <b>Usar computadora</b>.', target: () => $('.hud-action.is-pc'), wait: 'computer:open', skip: (g) => g.computer.isOpen },
   // 3b. Colocar los muebles (Etapa 21: llegan al inventario, no se ponen solos)
@@ -125,7 +143,7 @@ const STEPS = [
     next: 'Entendido',
   },
   { title: 'Vuelve a la compu', text: 'Toca <b>Volver</b>.', target: () => $('.pl-back'), wait: 'view:changed', when: (_, g) => view(g) !== 'manage', skip: (g) => view(g) !== 'manage' },
-  { title: 'Abre Estantes', text: 'Ves qué tan llenos están tus muebles.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
+  { title: 'Abre Estantes', text: 'Tu mercancía está en la <b>bodega</b>. Aquí ves tus muebles y vas a llenarlos.', target: () => $('.os-icon[data-app="shelves"]'), wait: 'os:app', when: ({ id }) => id === 'shelves', skip: (g) => osOpen(g, 'shelves') },
   {
     title: 'Elige un mueble',
     text: 'Tócalo en el mapa y luego <b>Reponer aquí</b>.',
@@ -153,6 +171,11 @@ const STEPS = [
     title: 'Llena los demás',
     text: 'Toca cada lugar libre y elige. Usa el <b>mapa</b> para ir a otro mueble; <b>Reponer este mueble</b> rellena lo que ya tiene producto.',
     target: () => $('.hud-dock.is-restock .smap'),
+    next: 'Sigue',
+  },
+  {
+    title: 'Cuando algo se acabe',
+    text: 'Lo que vendes sale del mueble. Si se vacía, <b>repón</b> con lo de la bodega; si la bodega se acaba, <b>pide más</b> al Mayorista. En la compu, <b>Banco</b> te dice cuánto vas ganando.',
     next: 'Sigue',
   },
   {

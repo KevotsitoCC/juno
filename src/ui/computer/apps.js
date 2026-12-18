@@ -1,4 +1,5 @@
 import { formatMoney } from '../../data/money.js';
+import { hudScaleLabel, nextHudScale } from '../hudScale.js';
 import { PRODUCTS_BY_ID } from '../../data/products.js';
 import { furnitureName } from '../../data/furnitureLabels.js';
 import { StoreMap } from '../StoreMap.js';
@@ -116,6 +117,7 @@ export class SettingsApp {
       const a = e.target.closest('[data-a]')?.dataset.a;
       const { settings } = this.game;
       if (a === 'pixel') settings.set('pixelArt', !settings.get('pixelArt'));
+      if (a === 'scale') settings.set('hudScale', nextHudScale(settings.get('hudScale')));
       if (a === 'music') settings.set('music', settings.get('music') === false);
       if (a === 'sfx') settings.set('sfx', settings.get('sfx') === false);
       if (a === 'reto') settings.set('showChange', !settings.get('showChange'));
@@ -131,6 +133,7 @@ export class SettingsApp {
     const sfx = this.game.settings.get('sfx') !== false;
     const reto = this.game.settings.get('showChange') === false;
     this.el.innerHTML = `
+      <button type="button" class="st-row" data-a="scale"><span>${px('magnifier')} Tamaño de la interfaz</span><b class="st-toggle is-on">${hudScaleLabel(this.game.settings.get('hudScale'))}</b></button>
       <button type="button" class="st-row" data-a="pixel"><span>${px('palette')} Filtro pixel art</span><b class="st-toggle ${on ? 'is-on' : ''}">${on ? 'SÍ' : 'NO'}</b></button>
       <button type="button" class="st-row" data-a="music"><span>${px('music')} Música</span><b class="st-toggle ${music ? 'is-on' : ''}">${music ? 'SÍ' : 'NO'}</b></button>
       <button type="button" class="st-row" data-a="sfx"><span>${px('bell')} Sonidos</span><b class="st-toggle ${sfx ? 'is-on' : ''}">${sfx ? 'SÍ' : 'NO'}</b></button>

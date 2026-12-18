@@ -43,6 +43,7 @@ import { RegisterScreen } from '../cashier/RegisterScreen.js';
 import { STORE } from '../building/storeConfig.js';
 import { Computer } from '../computer/Computer.js';
 import { Cinematics } from '../camera/Cinematics.js';
+import { applyHudScale } from '../ui/hudScale.js';
 import { Prota } from '../world/Prota.js';
 import { DeliveryTruck } from '../world/DeliveryTruck.js';
 import { EventSounds } from '../audio/EventSounds.js';
@@ -77,7 +78,11 @@ export class Game {
     this.settings = new Settings(this.events); // preferencias del jugador (aparte de la partida)
     // Filtro pixel art: solo el mundo 3D (la interfaz HTML queda nítida).
     this.pixelArt = new PixelArt(this.renderer, { enabled: this.settings.get('pixelArt') });
+    // Escala del HUD (feedback 2026-12-18): se aplica al empezar, al cambiarla y al cambiar el tamaño de la ventana.
+    applyHudScale(uiRoot, this.settings.get('hudScale'));
+    window.addEventListener('resize', () => applyHudScale(uiRoot, this.settings.get('hudScale')));
     this.events.on('settings:changed', ({ key, value }) => {
+      if (key === 'hudScale') applyHudScale(uiRoot, value);
       if (key === 'pixelArt') this.pixelArt.enabled = !!value;
       if (key === 'sfx') setSfxEnabled(value !== false);
     });

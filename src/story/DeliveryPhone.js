@@ -7,6 +7,7 @@ import { SFX } from '../audio/sfx.js';
 import { CURSORS } from '../ui/cursors.js';
 import { px } from '../ui/computer/osIcons.js';
 import { makeProductThumbs, productThumb } from '../ui/productThumbs.js';
+import { hudZoom } from '../ui/hudScale.js';
 
 const CFG = STAFF_CONFIG.delivery;
 const CAT_ICON = { meat: 'cat_meat', dairy: 'cat_dairy', produce: 'cat_produce', canned: 'cat_canned', candy: 'cat_candy', chips: 'cat_chips', drinks: 'cat_drinks', hot: 'fire' };
@@ -306,7 +307,7 @@ export class DeliveryPhone {
     if (!d.moved && Math.hypot(mx, my) < 6) return;
     if (!d.moved) SFX.swish?.(0.015);
     d.moved = true;
-    d.el.style.translate = `${mx}px ${my}px`;
+    d.el.style.translate = `${mx / hudZoom()}px ${my / hudZoom()}px`;
     this.el.querySelector('.dl-box')?.classList.toggle('is-over', this._overBox(e));
   }
 

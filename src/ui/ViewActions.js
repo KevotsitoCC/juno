@@ -53,7 +53,7 @@ export class ViewActions {
   _buildMarket() {
     const { dayCycle } = this.game;
     const day = this._button(() => (dayCycle.dayOver ? dayCycle.startNextDay() : dayCycle.toggle()));
-    day.classList.add('is-big');
+    day.classList.add('is-big', 'is-day'); // en el tutorial se esconde: la tienda se abre al final ("Día 1")
     const sign = this._button(() => this.game.hud.signEditor.open(), DOODLES.pencil, 'Letrero');
     sign.classList.add('is-big', 'is-soft');
     const enter = this._button(() => this.game.views.switchTo('cashier'), DOODLES.door, 'Entrar a la tienda');
