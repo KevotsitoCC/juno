@@ -327,10 +327,11 @@ function makeMoto() {
   if (moto) {
     const rider = Assets.staffModel('axolotl');
     if (rider) {
-      rider.position.set(0, 0.4, -0.03);
+      rider.position.set(0, 0.32, 0.02); // = RIDE_AT3 de tools/blender/staff_kit.py
       const p = rider.userData.parts;
-      p.legL.rotation.x = p.legR.rotation.x = -1.3; // sentado
-      p.armL.rotation.x = p.armR.rotation.x = -1.35; // manos al manubrio
+      p.legL.rotation.x = p.legR.rotation.x = -1.2; // sentado
+      p.armL.rotation.set(-1.76, 0.04, -0.1); // manos en los puños del manubrio (= RIDE_POSE del kit)
+      p.armR.rotation.set(-1.76, -0.04, 0.1);
       moto.add(rider);
     }
     moto.userData.wheels = [moto.userData.parts.wheelF, moto.userData.parts.wheelB].filter(Boolean);

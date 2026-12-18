@@ -93,6 +93,12 @@ export const Assets = {
                 o.castShadow = true;
                 o.receiveShadow = true;
                 if (o.material?.map) o.material.map.magFilter = THREE.NearestFilter;
+                if (o.material?.transparent) {
+                  // Vidrio y agua de la pecera: sin sombra y sin tapar lo que hay detrás.
+                  o.material.depthWrite = false;
+                  o.castShadow = false;
+                  o.renderOrder = 2;
+                }
               }
             });
             staffKit.set(child.name, child);

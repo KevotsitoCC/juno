@@ -12,13 +12,18 @@ import { PETS_CONFIG as CFG } from '../data/gameConfig.js';
  *
  *  - Perrito: se pasea por los pasillos, se sienta un rato y mueve la cola cuando pasa un cliente cerca.
  *  - Perico: en su percha afuera, junto a la puerta. Mueve la cabeza y de vez en cuando silba.
+ *  - Gatito (feedback 2026-12-18, imagen guía): se pasea más despacio y se sienta seguido.
+ *  - Pecera: en su banquito afuera, junto a la ventana; el pez dorado nada en círculos.
  */
 export const PETS = [
   { id: 'perro', name: 'Perrito', icon: '🐕', price: 350, note: 'Se pasea por la tienda y saluda a los clientes moviendo la cola.' },
   { id: 'perico', name: 'Perico', icon: '🦜', price: 280, note: 'En su percha junto a la puerta: silba cuando llega gente.' },
+  { id: 'gato', name: 'Gatito', icon: '🐈', price: 320, note: 'Se pasea por la tienda y se echa a descansar donde quiere.' },
+  { id: 'pecera', name: 'Pecera', icon: '🐠', price: 220, note: 'Un pez dorado en su banquito junto a la ventana.' },
 ];
 
 const DOG_SPEED = 1.3;
+const CAT_SPEED = 1.0;
 
 export class Pets {
   constructor(game) {
@@ -26,6 +31,8 @@ export class Pets {
     this.owned = new Set();
     this.dog = null;
     this.parrot = null;
+    this.cat = null;
+    this.fishbowl = null;
     game.events.on('day:start', ({ day }) => {
       if (day > 1 && this.owned.size) game.reputation?.add(CFG.dailyRep * this.owned.size, 'pets');
     });
@@ -65,16 +72,37 @@ export class Pets {
       this.game.world.add(model);
       this.parrot = { model, kit: !!kit, phase: 0, whistle: 6 };
     }
+    if (id === 'gato' && !this.cat) {
+      const model = Assets.staffModel('pet_cat');
+      if (model) {
+        const { x, z } = this.game.grid.cellToWorld(4, 6);
+        model.position.set(x, this.game.customers.floorHeightAt(z), z);
+        this.game.world.add(model);
+        this.cat = { model, kit: true, route: [], t: 3, phase: 0, sit: 0, happy: 0, speed: CAT_SPEED, sitChance: 0.65 };
+      }
+    }
+    if (id === 'pecera' && !this.fishbowl) {
+      const model = Assets.staffModel('pet_fishbowl');
+      if (model) {
+        const { x } = this.game.grid.cellToWorld(10, 10);
+        model.position.set(x - 2.45, this.game.customers.floorHeightAt(7.15), 7.15);
+        model.rotation.y = 0.2;
+        this.game.world.add(model);
+        this.fishbowl = { model, t: 0 };
+      }
+    }
   }
 
   update(dt) {
     const gdt = dt * this.game.dayCycle.speed;
-    if (this.dog) this._updateDog(gdt);
+    if (this.dog) this._updateDog(this.dog, gdt);
+    if (this.cat) this._updateDog(this.cat, gdt);
     if (this.parrot) this._updateParrot(dt);
+    if (this.fishbowl) this._updateFish(dt);
   }
 
-  _updateDog(dt) {
-    const d = this.dog;
+  /** Perrito y gatito: se pasean, se sientan y se alegran cuando pasa un cliente. */
+  _updateDog(d, dt) {
     const m = d.model;
     const cm = this.game.customers;
     let moving = false;
@@ -83,7 +111,7 @@ export class Pets {
       const target = d.route[0];
       const to = new THREE.Vector3(target.x - m.position.x, 0, target.z - m.position.z);
       const dist = to.length();
-      const step = DOG_SPEED * dt;
+      const step = (d.speed ?? DOG_SPEED) * dt;
       if (dist <= step) {
         m.position.x = target.x;
         m.position.z = target.z;
@@ -99,7 +127,7 @@ export class Pets {
       d.t -= dt;
       if (d.t <= 0) {
         d.t = 4 + Math.random() * 8;
-        d.sit = Math.random() < 0.4 ? d.t : 0; // a veces se sienta en vez de caminar
+        d.sit = Math.random() < (d.sitChance ?? 0.4) ? d.t : 0; // a veces se sienta en vez de caminar
         if (!d.sit) {
           const cell = this._randomCell();
           const route = cell && cm.routeToCell(m.position, cell);
@@ -118,6 +146,18 @@ export class Pets {
     p.legs[2].rotation.x = p.legs[3].rotation.x = sitting ? -1.2 : p.legs[2].rotation.x;
     p.tail.rotation.y = Math.sin(d.phase * (d.happy > 0 ? 4 : 1)) * (d.happy > 0 ? 0.9 : 0.3);
     p.head.rotation.z = d.happy > 0 ? Math.sin(d.phase * 2) * 0.15 : 0;
+  }
+
+  /** El pez dorado nada en círculos, con vueltas lentas y un meneíto de cola. */
+  _updateFish(dt) {
+    const f = this.fishbowl;
+    const fish = f.model.userData.parts?.fish;
+    if (!fish) return;
+    f.t += dt;
+    const a = f.t * 0.9 + Math.sin(f.t * 0.37) * 0.6;
+    const r = fish.userData.rest.pos;
+    fish.position.set(r.x + Math.cos(a) * 0.085, r.y + Math.sin(f.t * 1.3) * 0.02 - 0.03, r.z + Math.sin(a) * 0.085); // pecera más grande (kit v7)
+    fish.rotation.y = -a + Math.sin(f.t * 9) * 0.15;
   }
 
   _randomCell() {

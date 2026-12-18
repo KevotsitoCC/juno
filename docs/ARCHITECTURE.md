@@ -796,3 +796,63 @@ pero de día y con paleta de colonia tijuanense: no tan oscuro.
   botón "Igual que el anterior"). De menos: pierdes la diferencia (`stats.manualLoss`). De más: el cliente reclama, baja la
   reputación y se cobra el precio real. Mientras el cliente pregunta algo, las teclas 1/2 contestan la pregunta.
 - Bolsa de la caja: brillo propio leve para que de noche no se vea negra.
+
+### Etapa 27.2 (2026-12-18): animalitos v3 según la imagen guía, gatito y pecera
+- `tools/blender/staff_kit.py` v3: low poly facetado (sombreado plano), cabezas de trapecio redondeado, ojos de flojera como
+  el prota (párpado recto e iris en media luna; el bulldog con ojos verdes), boquita ":3", manos grandes de mitón con deditos.
+  Conejita con overol verde y moño de listón; ajolote sin casco; caja de la moto amarilla con tapa roja.
+- Mascotas nuevas en MueblesYa → Mascotas: Gatito ($320, `pet_cat`, se pasea y se sienta seguido) y Pecera ($220,
+  `pet_fishbowl`, afuera junto a la ventana; el pez nada en círculos). Vidrio y agua usan un material transparente aparte
+  (en Assets: sin sombra y sin escribir profundidad).
+- `Pets._updateDog(d, dt)` ahora sirve para el perrito y el gatito (velocidad y ganas de sentarse por mascota).
+
+### Etapa 27.3 (2026-12-18) — personal animalito v4
+
+- `tools/blender/staff_kit.py`: los 4 trabajadores se rehicieron pieza por pieza contra la imagen guía.
+  - Sombreado suave con normales ponderadas (caras planas, orillas redondeadas) en lugar del facetado.
+  - Ojos `guide_eye`: párpado grueso recto, iris en media luna y brillito.
+  - Manos `mitten4`: guante gordito con tres dedos hacia abajo y pulgar.
+  - Pies `paw` con deditos; cuerpo `biped4` con piernas de pilar y dobladillo.
+- Revisión por personaje: `blender ... staff_kit.py -- <out> <renders> raccoon` renderiza solo ese personaje de frente, sin exportar.
+- Ajuste contra la imagen guía (comparaciones lado a lado en `docs/renders/compare_*.png`): cabezas de domo (bisel grande, 4 segmentos), brazos y manos más gruesos, colas visibles a un lado, pancita del ajolote, gorra encajada con escudo al frente y gris del mapache más oscuro.
+- Fundido estilo prota: `fuse()` junta las piezas de cada parte (cabeza, torso, brazo, pierna, cola) con remallado por vóxeles, suavizado y reducción de polígonos.
+  - Las orillas entre colores se protegen al reducir, para que queden limpias.
+  - Los UV se recalculan por la cara original más cercana: tiras con degradado por parte y recuadros pintados sin salirse.
+  - Las piezas finas marcadas con `keep()` (escoba, orejas, gorra, moño, branquias, botones) no se funden.
+- Manos y pies: un solo bulto con chichoncitos, sin dedos sueltos (como el prota).
+- Detalles: botones del overol, cerdas en abanico, radio y cuello del guardia, hombreras, cierre del chaleco, botones y colitas del moño, colita esponjada.
+- Cabezas esculpidas `head4()`: caja redondeada y subdividida que se deforma antes de pintarse (cachetes, hocico al frente, domo); la cara pintada sigue la forma.
+- Orejas, mechones y colas se funden con la cabeza; solo el interior de la oreja queda nítido encima.
+- Al pasar colores se ignoran las caras enterradas (la cabeza dentro de la oreja), así cada parte conserva su color.
+- Pecho que se angosta a los hombros y short/overol con pancita redonda.
+- Orillas de color limpias: filtro de mayoría por cara, la orilla se alisa a lo largo y se regresa a la superficie; la región viaja en material_index al reducir.
+- Manos con chichones (menos suavizado en brazos y piernas), orejas de conejo de una pieza con `bent()` (doblez en la punta), gorra más baja que se abre arriba, estrella y botones más grandes.
+
+### Etapa 27.4 (2026-12-18) — personal animalito v5 (caras y detalles)
+- **Caras con personalidad**: `Canvas.lid_eye` (párpado grueso + media luna, con esclera/iris, sombra y pestañas) y `mouth_flat` (ω ancha). Proporciones medidas en recortes 5× de la imagen guía.
+- **Proyección cuadrada de la cara** (`_uv(..., square=True)` en `head4`): la misma escala en u y v, así los ojos ya no salen aplastados en cabezas más anchas que altas.
+- **Cabeza al 82 %** (`HEAD_S`, se escala desde el cuello en `assemble`): el cuerpo se ve más largo, como en la referencia.
+- **Brazos rectos** de delgado (hombro) a ancho (muñeca) y manos a la altura de la cadera.
+- **Detalles por personaje**:
+  - Mapache: orejas de tabla cuadrada giradas con interior grande, dos pelitos en V.
+  - Bulldog: gorra de copa redonda que se abre, visera y escudo dorado.
+  - Ajolote: branquias de tablitas gruesas en abanico.
+  - Conejita: cuerpo más delgado (`slim`), moño esponjado encima de la cabeza y oreja doblada solo en la punta.
+- Revisión con `blender ... staff_kit.py -- <out> <dir> <nombre> [face]` (`face` = primer plano); comparaciones en `docs/renders/compare_*.png`.
+- **v6 (misma fecha)**:
+  - `LEG_EXT = 0.08`: todo lo de arriba de la rodilla sube y la pierna se estira; el pie y el dobladillo se quedan en el piso. La escoba (`floor()`) no se mueve.
+  - `HEAD_S = 0.86`; el ajolote usa 0.95 (`head_s`) porque es el cabezón del grupo.
+  - Short de caja, pulgar hacia adentro (ya no sube color de mano al antebrazo) y colita del perrito más visible.
+- **v7 (misma fecha)**:
+  - Regresan las caras v5 que se aprobaron, con la proyección original de la cara (sin `square`).
+  - Torso alto (la mitad del cuerpo) y short como banda delgada (0.115).
+  - Brazos más cortos y abiertos: la mano queda a la altura de la cintura.
+  - **Bug corregido**: `bent()` creaba el cubo en el cursor 3D (que `part()` mueve al pivote) y las orejas de la conejita salían flotando en el GLB. Ahora se crea en el origen y `assemble` actualiza `matrix_world` antes de hornear.
+  - Moto: el ajolote baja la cadera a 0.32 y los brazos van a (-1.2, 0, ±0.25) para alcanzar el manubrio.
+  - Revisión dentro del juego en `docs/renders/ingame_*.jpg`.
+- **v8 (misma fecha)**:
+  - Ojos del bulldog (orilla oscura, media luna más alta) y del ajolote más grandes, para que se noten.
+  - Manos al 82 %, gorra encima de la cabeza (ya no se mete), moño de lazos con nudo y cerdas de la escoba que se abren hacia el piso.
+  - **Moto**: escudo alto, columna conectada y manubrio cerca del conductor. La pose del ajolote (`RIDE_POSE`/`RIDE_AT3`, igual que `Staff.js`) se calculó para que la mano caiga en el puño.
+  - **Mascotas**: shiba de cabezota con ojitos cerrados, cejitas y cola enroscada de lado; gatito de cabezota con ojos grandes, bigotes y cola de punta blanca; perico al 140 % con percha gruesa; pecera grande sobre un banquito bajo (el pez nada en un círculo más amplio en `Pets.js`).
+  - Revisión: `staff_kit.py -- <out> <dir> pets` (lado a lado con la guía) y `... ride` (ajolote en la moto).
